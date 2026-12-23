@@ -45,6 +45,37 @@ public partial class MainWindow : Window
         WalkBakerTab.Initialize(_workspace, walkBakerService, message => StatusTextBlock.Text = message);
     }
 
+    /// <summary>
+    /// Loads an existing character pack directory into the Studio workspace and syncs all UI controls.
+    /// </summary>
+    public void LoadStartupCharacterPack(string characterPackDirectory)
+    {
+        var loader = new CharacterPackLoaderService();
+        LoadedCharacterPackInfo info = loader.LoadIntoWorkspace(characterPackDirectory, _workspace);
+
+        if (!string.IsNullOrWhiteSpace(info.CharacterId))
+        {
+            CharacterIdTextBox.Text = info.CharacterId;
+        }
+
+        if (!string.IsNullOrWhiteSpace(info.DisplayName))
+        {
+            DisplayNameTextBox.Text = info.DisplayName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(info.OutputRootDirectory))
+        {
+            OutputFolderTextBox.Text = info.OutputRootDirectory;
+        }
+
+        RefreshPartOverridesList();
+        RiggingView.AttachWorkspace(_workspace);
+        MiniView.ReloadFromWorkspace();
+        PreviewSurface.InvalidateVisual();
+
+        StatusTextBlock.Text = $"Đã mở gói nhân vật '{info.DisplayName}' ({info.LoadedPartCount} ảnh bộ phận).";
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         WalkBakerTab.DisposeResources();
