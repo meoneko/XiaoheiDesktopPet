@@ -1,0 +1,17 @@
+[
+  {
+    "id": "sky_cloud",
+    "name": "Mèo Mây Xanh",
+    "bodyColor": "#7EC8E3",
+    "bodyHighlightColor": "#B9E8F9",
+    "outlineColor": "#2A5B72",
+    "innerEarColor": "#FFE0EC",
+    "eyeScleraColor": "#FFFFFF",
+    "pupilColor": "#17313E",
+    "blushColor": "#FF9EB5",
+    "miniBlobColor": "#72C0DC",
+    "miniBlobHighlightColor": "#ACE2F5",
+    "hasTabbyStripes": false,
+    "hasCalicoPatches": false
+  }
+]
