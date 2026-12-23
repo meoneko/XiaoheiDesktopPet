@@ -192,6 +192,33 @@ public sealed class WalkSheetAndRenderCacheTests : IDisposable
     }
 
     [Fact]
+    public void Slingshot_power_buckets_and_color_brushes_are_frozen_and_reused_across_frames()
+    {
+        var cache = new FrozenRenderPaletteCache();
+
+        SlingshotPowerVisuals lowPowerFirst = cache.GetSlingshotPowerVisuals(0.2);
+        SlingshotPowerVisuals lowPowerSecond = cache.GetSlingshotPowerVisuals(0.2);
+        SlingshotPowerVisuals highPower = cache.GetSlingshotPowerVisuals(0.95);
+
+        Assert.Same(lowPowerFirst, lowPowerSecond);
+        Assert.NotSame(lowPowerFirst, highPower);
+        Assert.True(lowPowerFirst.DotBrush.IsFrozen);
+        Assert.True(lowPowerFirst.RingPen.IsFrozen);
+        Assert.True(lowPowerFirst.BackBandPen.IsFrozen);
+        Assert.True(lowPowerFirst.FrontBandPen.IsFrozen);
+        Assert.True(cache.HitTargetBrush.IsFrozen);
+        Assert.True(cache.HitTargetRingPen.IsFrozen);
+        Assert.True(cache.DefaultPillBackgroundBrush.IsFrozen);
+        Assert.True(cache.PillBorderPen.IsFrozen);
+
+        var pink = System.Windows.Media.Color.FromRgb(255, 143, 163);
+        var pinkFirst = cache.GetFrozenBrush(pink);
+        var pinkSecond = cache.GetFrozenBrush(pink);
+        Assert.Same(pinkFirst, pinkSecond);
+        Assert.True(pinkFirst.IsFrozen);
+    }
+
+    [Fact]
     public void Character_pack_manager_populates_frozen_walk_sheet_frames_from_anim_json()
     {
         string packDir = Path.Combine(_tempRoot, "walker");

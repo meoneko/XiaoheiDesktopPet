@@ -663,8 +663,7 @@ public sealed class PetRenderer
     private void DrawSlingshotTrajectory(DrawingContext dc, PetWorld world, double dpiScale)
     {
         var traj = world.GetSlingshotTrajectoryPreview(42);
-        Color powerColor = GetSlingshotPowerColor(traj.PowerFraction);
-        var dotBrush = new SolidColorBrush(powerColor);
+        SlingshotPowerVisuals powerVisuals = _palette.GetSlingshotPowerVisuals(traj.PowerFraction);
 
         // 1. Parabolic dotted trajectory up to first impact
         for (int i = 0; i < traj.Dots.Count; i++)
@@ -673,7 +672,7 @@ public sealed class PetRenderer
             double radius = 2.6 + frac * 2.6;
             dc.PushOpacity(0.38 + frac * 0.60);
             dc.DrawEllipse(_palette.TrajectoryHaloBrush, null, traj.Dots[i], radius + 1.4, radius + 1.4);
-            dc.DrawEllipse(dotBrush, null, traj.Dots[i], radius, radius);
+            dc.DrawEllipse(powerVisuals.DotBrush, null, traj.Dots[i], radius, radius);
             dc.Pop();
         }
 
@@ -681,14 +680,14 @@ public sealed class PetRenderer
         if (traj.ImpactPoint.HasValue)
         {
             Point hit = traj.ImpactPoint.Value;
-            Color ringColor = traj.HitPet ? Color.FromRgb(255, 86, 114) : powerColor;
             double outerR = traj.HitPet ? 14.0 : 10.5;
-            var ringPen = new Pen(new SolidColorBrush(ringColor), traj.HitPet ? 2.6 : 2.0);
+            Pen ringPen = traj.HitPet ? _palette.HitTargetRingPen : powerVisuals.RingPen;
+            Brush ringBrush = traj.HitPet ? _palette.HitTargetBrush : powerVisuals.DotBrush;
             Pen haloPen = traj.HitPet ? _palette.TrajectoryHitHaloPen : _palette.TrajectoryHaloPen;
 
             dc.DrawEllipse(null, haloPen, hit, outerR, outerR);
             dc.DrawEllipse(null, ringPen, hit, outerR, outerR);
-            dc.DrawEllipse(new SolidColorBrush(ringColor), null, hit, 3.2, 3.2);
+            dc.DrawEllipse(ringBrush, null, hit, 3.2, 3.2);
 
             if (traj.HitPet)
             {
@@ -711,7 +710,7 @@ public sealed class PetRenderer
                 anchor.X + 42,
                 anchor.Y - 18,
                 11.5,
-                powerColor,
+                powerVisuals.PowerColor,
                 dpiScale,
                 withPill: true,
                 pillColor: Color.FromArgb(228, 20, 23, 34));
@@ -742,16 +741,10 @@ public sealed class PetRenderer
         Point rightFork = new(anchor.X + 17, anchor.Y);
         Point pouch = GetSlingshotPouchPoint(world);
 
-        Color powerColor = GetSlingshotPowerColor(world.SlingshotPowerFraction);
-        double bandThickness = 3.2 + (1.0 - world.SlingshotPowerFraction) * 1.4;
-        var backBandPen = new Pen(new SolidColorBrush(Color.FromArgb(205, powerColor.R, powerColor.G, powerColor.B)), bandThickness)
-        {
-            StartLineCap = PenLineCap.Round,
-            EndLineCap = PenLineCap.Round
-        };
+        SlingshotPowerVisuals powerVisuals = _palette.GetSlingshotPowerVisuals(world.SlingshotPowerFraction);
 
         // Back elastic band (right fork -> leather pouch behind pet)
-        dc.DrawLine(backBandPen, rightFork, pouch);
+        dc.DrawLine(powerVisuals.BackBandPen, rightFork, pouch);
 
         // Sturdy wooden launch crate resting firmly on the Taskbar underneath the Y-slingshot
         double crateTop = anchor.Y + 50;
@@ -815,14 +808,8 @@ public sealed class PetRenderer
         Point leftFork = new(anchor.X - 17, anchor.Y);
         Point pouch = GetSlingshotPouchPoint(world);
 
-        Color powerColor = GetSlingshotPowerColor(world.SlingshotPowerFraction);
-        double bandThickness = 3.5 + (1.0 - world.SlingshotPowerFraction) * 1.4;
-        var frontBandPen = new Pen(new SolidColorBrush(powerColor), bandThickness)
-        {
-            StartLineCap = PenLineCap.Round,
-            EndLineCap = PenLineCap.Round
-        };
-        dc.DrawLine(frontBandPen, leftFork, pouch);
+        SlingshotPowerVisuals powerVisuals = _palette.GetSlingshotPowerVisuals(world.SlingshotPowerFraction);
+        dc.DrawLine(powerVisuals.FrontBandPen, leftFork, pouch);
 
         // Little wooden cap on left fork tip so the band looks tied around it
         dc.DrawEllipse(_palette.SlingshotWoodBrush, _palette.SlingshotWoodOutline, leftFork, 4.2, 4.2);
@@ -862,9 +849,9 @@ public sealed class PetRenderer
         }
     }
 
-    private static void DrawHeart(DrawingContext dc, double x, double y, double size, Color color)
+    private void DrawHeart(DrawingContext dc, double x, double y, double size, Color color)
     {
-        var brush = new SolidColorBrush(color);
+        Brush brush = _palette.GetFrozenBrush(color);
         var geo = new StreamGeometry();
         double s = size * 0.65;
         using (var ctx = geo.Open())
@@ -877,11 +864,11 @@ public sealed class PetRenderer
         dc.DrawGeometry(brush, null, geo);
     }
 
-    private static void DrawStar(DrawingContext dc, double x, double y, double size, double rotDeg, Color color)
+    private void DrawStar(DrawingContext dc, double x, double y, double size, double rotDeg, Color color)
     {
         dc.PushTransform(new TranslateTransform(x, y));
         dc.PushTransform(new RotateTransform(rotDeg));
-        var brush = new SolidColorBrush(color);
+        Brush brush = _palette.GetFrozenBrush(color);
         var geo = new StreamGeometry();
         using (var ctx = geo.Open())
         {
@@ -900,7 +887,7 @@ public sealed class PetRenderer
         dc.Pop();
     }
 
-    private static void DrawTextLabel(DrawingContext dc, string text, double cx, double cy, double fontSize, Color textColor, double dpiScale, bool withPill, Color? pillColor = null)
+    private void DrawTextLabel(DrawingContext dc, string text, double cx, double cy, double fontSize, Color textColor, double dpiScale, bool withPill, Color? pillColor = null)
     {
         var ft = new FormattedText(
             text,
@@ -908,7 +895,7 @@ public sealed class PetRenderer
             FlowDirection.LeftToRight,
             UiTypeface,
             fontSize,
-            new SolidColorBrush(textColor),
+            _palette.GetFrozenBrush(textColor),
             Math.Max(1.0, dpiScale));
 
         double x = cx - ft.Width * 0.5;
@@ -919,9 +906,8 @@ public sealed class PetRenderer
             var padX = 10.0;
             var padY = 4.0;
             var rect = new Rect(x - padX, y - padY, ft.Width + padX * 2, ft.Height + padY * 2);
-            var bg = new SolidColorBrush(pillColor ?? Color.FromArgb(235, 255, 255, 255));
-            var border = new Pen(new SolidColorBrush(Color.FromArgb(80, 120, 120, 140)), 1.0);
-            dc.DrawRoundedRectangle(bg, border, rect, rect.Height * 0.5, rect.Height * 0.5);
+            Brush bg = pillColor.HasValue ? _palette.GetFrozenBrush(pillColor.Value) : _palette.DefaultPillBackgroundBrush;
+            dc.DrawRoundedRectangle(bg, _palette.PillBorderPen, rect, rect.Height * 0.5, rect.Height * 0.5);
         }
 
         dc.DrawText(ft, new Point(x, y));
