@@ -258,6 +258,10 @@
       <TabItem Header="Tách bộ phận &amp; Gắn xương">
         <controls:RiggingCanvasView x:Name="RiggingView" />
       </TabItem>
+
+      <TabItem Header="Tạo chu kỳ bước đi">
+        <controls:WalkBakerView x:Name="WalkBakerTab" />
+      </TabItem>
     </TabControl>
 
     <TextBlock x:Name="StatusTextBlock"
