@@ -37,6 +37,8 @@ public sealed class StudioWorkspaceService : IDisposable
     };
 
     public CharacterRigConfig RigConfig { get; set; } = new();
+    public PartSplitBounds SplitBounds { get; set; } = new();
+    public bool EnableAutoSplit { get; set; } = true;
 
     public void LoadRawImage(string filePath)
     {
@@ -132,6 +134,7 @@ public sealed class StudioWorkspaceService : IDisposable
             OutputRootDirectory = outputRootDirectory,
             RawSourceImage = _rawSourceBitmap,
             PartOverrides = partSources,
+            SplitBounds = EnableAutoSplit ? SplitBounds : null,
             RigConfig = RigConfig,
             CleanupOptions = CleanupOptions
         };

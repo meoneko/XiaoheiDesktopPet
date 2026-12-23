@@ -27,6 +27,12 @@ public sealed class CharacterPackExportRequest
     /// </summary>
     public IReadOnlyDictionary<CharacterPartKind, PartImageSource>? PartOverrides { get; init; }
 
+    /// <summary>
+    /// Optional visual split bounds. When provided alongside <see cref="RawSourceImage"/>,
+    /// slices the cleaned character into articulated parts (overridden by <see cref="PartOverrides"/>).
+    /// </summary>
+    public PartSplitBounds? SplitBounds { get; init; }
+
     public CharacterRigConfig RigConfig { get; init; } = new();
     public WalkSheetConfig? WalkSheet { get; init; }
     public ImageCleanupOptions CleanupOptions { get; init; } = new();

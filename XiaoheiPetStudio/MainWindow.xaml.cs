@@ -37,6 +37,7 @@ public partial class MainWindow : Window
 
         InitializePartChoices();
         OutputFolderTextBox.Text = ResolveDefaultCharactersFolder();
+        RiggingView.AttachWorkspace(_workspace);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -118,6 +119,7 @@ public partial class MainWindow : Window
 
             DropHintText.Visibility = Visibility.Collapsed;
             PreviewSurface.InvalidateVisual();
+            RiggingView.RefreshCanvas();
 
             SKBitmap? preview = _workspace.CleanedPreviewBitmap;
             if (preview is not null)
@@ -139,6 +141,7 @@ public partial class MainWindow : Window
             ImageCleanupOptions options = ReadCleanupOptionsFromInputs();
             _workspace.RefreshPreview(options);
             PreviewSurface.InvalidateVisual();
+            RiggingView.RefreshCanvas();
 
             SKBitmap? preview = _workspace.CleanedPreviewBitmap;
             StatusTextBlock.Text = preview is not null
@@ -235,10 +238,13 @@ public partial class MainWindow : Window
 
     private void OnBackdropChanged(object sender, RoutedEventArgs e)
     {
+        bool darkBackdrop = DarkBackdropCheckBox?.IsChecked != false;
         if (PreviewSurface is not null)
         {
             PreviewSurface.InvalidateVisual();
         }
+
+        RiggingView?.SetDarkBackdrop(darkBackdrop);
     }
 
     private void RefreshPartOverridesList()
