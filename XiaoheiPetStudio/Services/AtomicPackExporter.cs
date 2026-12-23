@@ -21,10 +21,12 @@ public sealed class AtomicPackExporter
     private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly ImageCleanupService _cleanupService;
+    private readonly PartSplitterService _partSplitter;
 
-    public AtomicPackExporter(ImageCleanupService cleanupService)
+    public AtomicPackExporter(ImageCleanupService cleanupService, PartSplitterService? partSplitter = null)
     {
         _cleanupService = cleanupService ?? throw new ArgumentNullException(nameof(cleanupService));
+        _partSplitter = partSplitter ?? new PartSplitterService();
     }
 
     public CharacterPackExportResult Export(CharacterPackExportRequest request)
@@ -115,12 +117,33 @@ public sealed class AtomicPackExporter
         bool idleOverridden = (request.PartOverrides is not null)
             && request.PartOverrides.ContainsKey(CharacterPartKind.MainIdle);
 
-        if ((request.RawSourceImage is not null) && !idleOverridden)
+        if (request.RawSourceImage is not null)
         {
-            string idleFileName = CharacterPartCatalog.GetFileName(CharacterPartKind.MainIdle);
             using SKBitmap cleaned = _cleanupService.Process(request.RawSourceImage, request.CleanupOptions);
-            WritePng(cleaned, Path.Combine(stagingDirectory, idleFileName));
-            exportedFiles.Add(idleFileName);
+            if (!idleOverridden)
+            {
+                string idleFileName = CharacterPartCatalog.GetFileName(CharacterPartKind.MainIdle);
+                WritePng(cleaned, Path.Combine(stagingDirectory, idleFileName));
+                exportedFiles.Add(idleFileName);
+            }
+
+            if (request.SplitBounds is not null)
+            {
+                using SplitPartSet splitParts = _partSplitter.Split(cleaned, request.SplitBounds);
+                foreach (KeyValuePair<CharacterPartKind, SKBitmap> part in splitParts.EnumerateParts())
+                {
+                    bool partOverridden = (request.PartOverrides is not null)
+                        && request.PartOverrides.ContainsKey(part.Key);
+                    if (partOverridden)
+                    {
+                        continue;
+                    }
+
+                    string fileName = CharacterPartCatalog.GetFileName(part.Key);
+                    WritePng(part.Value, Path.Combine(stagingDirectory, fileName));
+                    exportedFiles.Add(fileName);
+                }
+            }
         }
 
         if (request.PartOverrides is null)
