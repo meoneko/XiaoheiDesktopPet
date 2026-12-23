@@ -11,12 +11,18 @@ namespace XiaoheiPetStudio.Services;
 public sealed class WalkBakerOverlayRenderer
 {
     private const int CheckerTileSize = 16;
-    private const float PinRadiusPx = 7f;
+    private const float PinRadiusPx = 7.5f;
+    private const float LabelTextSize = 11.5f;
+    private const float LabelPadX = 5f;
+    private const float LabelPadY = 2.5f;
 
     private static readonly SKColor DarkCheckerPrimary = new(0x28, 0x27, 0x30);
     private static readonly SKColor DarkCheckerSecondary = new(0x32, 0x31, 0x3C);
     private static readonly SKColor LightCheckerPrimary = new(0xE8, 0xE8, 0xEC);
     private static readonly SKColor LightCheckerSecondary = new(0xD4, 0xD4, 0xDC);
+    private static readonly SKColor LabelBackdropColor = new(0x14, 0x13, 0x1A, 0xDC);
+    private static readonly SKColor PinDarkOutlineColor = new(0x16, 0x15, 0x1C);
+    private static readonly SKTypeface LabelTypeface = SKTypeface.FromFamilyName("Segoe UI");
 
     public SKRect RenderSourceCanvas(
         SKCanvas canvas,
@@ -132,12 +138,12 @@ public sealed class WalkBakerOverlayRenderer
 
     private static void DrawBonePinsOverlay(SKCanvas canvas, SKRect rect, WalkBoneRig boneRig)
     {
-        DrawPin(canvas, rect, boneRig.Head, new SKColor(0xF5, 0xC5, 0x42), "Đầu");
-        DrawPin(canvas, rect, boneRig.Tail, new SKColor(0xB4, 0x7A, 0xF0), "Đuôi");
-        DrawPin(canvas, rect, boneRig.FrontLeftLeg, new SKColor(0xF0, 0x8A, 0x4B), "CT-T");
-        DrawPin(canvas, rect, boneRig.FrontRightLeg, new SKColor(0x66, 0xC7, 0x7A), "CT-P");
-        DrawPin(canvas, rect, boneRig.BackLeftLeg, new SKColor(0x66, 0xC7, 0x7A), "CS-T");
-        DrawPin(canvas, rect, boneRig.BackRightLeg, new SKColor(0xF0, 0x8A, 0x4B), "CS-P");
+        DrawPin(canvas, rect, boneRig.Head, new SKColor(0xF5, 0xC5, 0x42), "Đầu", 12f, -8f);
+        DrawPin(canvas, rect, boneRig.Tail, new SKColor(0xB4, 0x7A, 0xF0), "Đuôi", 12f, -8f);
+        DrawPin(canvas, rect, boneRig.FrontLeftLeg, new SKColor(0xF0, 0x8A, 0x4B), "Trước 1", -24f, 22f);
+        DrawPin(canvas, rect, boneRig.FrontRightLeg, new SKColor(0x66, 0xC7, 0x7A), "Trước 2", 10f, 22f);
+        DrawPin(canvas, rect, boneRig.BackLeftLeg, new SKColor(0x66, 0xC7, 0x7A), "Sau 1", 10f, 22f);
+        DrawPin(canvas, rect, boneRig.BackRightLeg, new SKColor(0xF0, 0x8A, 0x4B), "Sau 2", -28f, 22f);
     }
 
     private static void DrawPin(
@@ -145,7 +151,9 @@ public sealed class WalkBakerOverlayRenderer
         SKRect rect,
         WalkNormalizedPoint normalized,
         SKColor fillColor,
-        string label)
+        string label,
+        float labelOffsetX,
+        float labelOffsetY)
     {
         float cx = rect.Left + (float)(normalized.X * rect.Width);
         float cy = rect.Top + (float)(normalized.Y * rect.Height);
@@ -156,23 +164,63 @@ public sealed class WalkBakerOverlayRenderer
             Style = SKPaintStyle.Fill,
             IsAntialias = true
         };
-        using var strokePaint = new SKPaint
+        using var outerOutlinePaint = new SKPaint
         {
-            Color = SKColors.White,
-            StrokeWidth = 2f,
+            Color = PinDarkOutlineColor,
+            StrokeWidth = 3.5f,
             Style = SKPaintStyle.Stroke,
             IsAntialias = true
         };
-        using var textPaint = new SKPaint
+        using var innerStrokePaint = new SKPaint
         {
             Color = SKColors.White,
-            TextSize = 12f,
+            StrokeWidth = 1.6f,
+            Style = SKPaintStyle.Stroke,
             IsAntialias = true
         };
 
+        canvas.DrawCircle(cx, cy, PinRadiusPx, outerOutlinePaint);
         canvas.DrawCircle(cx, cy, PinRadiusPx, fillPaint);
-        canvas.DrawCircle(cx, cy, PinRadiusPx, strokePaint);
-        canvas.DrawText(label, cx + 10f, cy + 4f, textPaint);
+        canvas.DrawCircle(cx, cy, PinRadiusPx - 1f, innerStrokePaint);
+
+        DrawLabelPill(canvas, new SKPoint(cx + labelOffsetX, cy + labelOffsetY), label, fillColor);
+    }
+
+    private static void DrawLabelPill(SKCanvas canvas, SKPoint anchor, string text, SKColor accentColor)
+    {
+        using var textPaint = new SKPaint
+        {
+            Color = SKColors.White,
+            TextSize = LabelTextSize,
+            Typeface = LabelTypeface,
+            IsAntialias = true,
+            SubpixelText = true
+        };
+
+        float textWidth = textPaint.MeasureText(text);
+        var bgRect = new SKRect(
+            anchor.X - LabelPadX,
+            anchor.Y - LabelTextSize - LabelPadY,
+            anchor.X + textWidth + LabelPadX,
+            anchor.Y + LabelPadY + 2f);
+
+        using var bgPaint = new SKPaint
+        {
+            Color = LabelBackdropColor,
+            Style = SKPaintStyle.Fill,
+            IsAntialias = true
+        };
+        using var borderPaint = new SKPaint
+        {
+            Color = accentColor,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = 1.2f,
+            IsAntialias = true
+        };
+
+        canvas.DrawRoundRect(bgRect, 4f, 4f, bgPaint);
+        canvas.DrawRoundRect(bgRect, 4f, 4f, borderPaint);
+        canvas.DrawText(text, anchor.X, anchor.Y, textPaint);
     }
 
     private static void DrawEyeSocketsOverlay(SKCanvas canvas, SKRect rect, WalkEyeSocketSpec eyeSockets)
