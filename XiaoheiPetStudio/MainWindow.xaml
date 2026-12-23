@@ -25,6 +25,22 @@
                  VerticalAlignment="Center" />
 
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <TextBlock Text="Gói có sẵn:"
+                   VerticalAlignment="Center"
+                   Foreground="#B8B5C4"
+                   Margin="0,0,6,0" />
+        <ComboBox x:Name="ExistingPacksComboBox"
+                  Width="150"
+                  Margin="0,0,6,0"
+                  Padding="6,4"
+                  VerticalContentAlignment="Center" />
+        <Button Content="Mở gói"
+                Padding="10,6"
+                Margin="0,0,12,0"
+                Background="#2F2D38"
+                Foreground="#F5F5F7"
+                BorderBrush="#494657"
+                Click="OnOpenSelectedPackClick" />
         <Button Content="Chọn ảnh gốc..."
                 Padding="12,6"
                 Margin="0,0,8,0"
@@ -173,7 +189,7 @@
                 <StackPanel Grid.Column="1" Margin="3,0,3,0">
                   <TextBlock Text="Ngưỡng nền" Foreground="#B8B5C4" FontSize="12" />
                   <TextBox x:Name="ToleranceTextBox"
-                           Text="36"
+                           Text="20"
                            Margin="0,4,0,0"
                            Padding="6,4"
                            Background="#1B1A20"

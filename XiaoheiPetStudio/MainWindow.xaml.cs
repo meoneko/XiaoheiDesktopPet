@@ -39,6 +39,7 @@ public partial class MainWindow : Window
 
         InitializePartChoices();
         OutputFolderTextBox.Text = ResolveDefaultCharactersFolder();
+        RefreshExistingPacksList();
         RiggingView.AttachWorkspace(_workspace);
         MiniView.AttachWorkspace(_workspace);
         MiniView.PartOverridesChanged += (_, _) => RefreshPartOverridesList();
@@ -70,8 +71,10 @@ public partial class MainWindow : Window
         }
 
         RefreshPartOverridesList();
+        RefreshExistingPacksList(info.CharacterId);
         RiggingView.AttachWorkspace(_workspace);
         MiniView.ReloadFromWorkspace();
+        LivePreviewTab.ReloadAssets();
         PreviewSurface.InvalidateVisual();
 
         StatusTextBlock.Text = $"Đã mở gói nhân vật '{info.DisplayName}' ({info.LoadedPartCount} ảnh bộ phận).";
@@ -113,13 +116,88 @@ public partial class MainWindow : Window
 
     private static string ResolveDefaultCharactersFolder()
     {
-        string localAssets = Path.Combine(Environment.CurrentDirectory, "Assets", "Characters");
-        if (Directory.Exists(localAssets))
+        string[] candidateRoots =
         {
-            return localAssets;
+            Environment.CurrentDirectory,
+            AppContext.BaseDirectory
+        };
+
+        foreach (string root in candidateRoots)
+        {
+            var current = new DirectoryInfo(root);
+            for (int depth = 0; (current is not null) && (depth < 6); depth++)
+            {
+                string candidate = Path.Combine(current.FullName, "Assets", "Characters");
+                if (Directory.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                current = current.Parent;
+            }
         }
 
         return Path.Combine(AppContext.BaseDirectory, "Assets", "Characters");
+    }
+
+    private void RefreshExistingPacksList(string? selectCharacterId = null)
+    {
+        var packIds = new List<string>();
+        string root = OutputFolderTextBox.Text;
+        if (Directory.Exists(root))
+        {
+            foreach (string dir in Directory.GetDirectories(root))
+            {
+                string name = Path.GetFileName(dir);
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    packIds.Add(name);
+                }
+            }
+        }
+
+        packIds.Sort(StringComparer.OrdinalIgnoreCase);
+        ExistingPacksComboBox.ItemsSource = packIds;
+
+        if (!string.IsNullOrWhiteSpace(selectCharacterId))
+        {
+            int match = packIds.FindIndex(id => string.Equals(id, selectCharacterId, StringComparison.OrdinalIgnoreCase));
+            if (match >= 0)
+            {
+                ExistingPacksComboBox.SelectedIndex = match;
+                return;
+            }
+        }
+
+        if (packIds.Count > 0)
+        {
+            ExistingPacksComboBox.SelectedIndex = 0;
+        }
+    }
+
+    private void OnOpenSelectedPackClick(object sender, RoutedEventArgs e)
+    {
+        if (ExistingPacksComboBox.SelectedItem is not string characterId)
+        {
+            StatusTextBlock.Text = "Chưa có gói nhân vật nào trong thư mục thư viện.";
+            return;
+        }
+
+        string packDir = Path.Combine(OutputFolderTextBox.Text, characterId);
+        if (!Directory.Exists(packDir))
+        {
+            StatusTextBlock.Text = $"Không tìm thấy thư mục gói: {packDir}";
+            return;
+        }
+
+        try
+        {
+            LoadStartupCharacterPack(packDir);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Không thể mở gói '{characterId}': {ex.Message}";
+        }
     }
 
     private void OnBrowseRawImageClick(object sender, RoutedEventArgs e)
@@ -222,6 +300,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) == true)
         {
             OutputFolderTextBox.Text = dialog.FolderName;
+            RefreshExistingPacksList();
         }
     }
 
@@ -280,6 +359,7 @@ public partial class MainWindow : Window
                 DisplayNameTextBox.Text,
                 OutputFolderTextBox.Text);
 
+            RefreshExistingPacksList(CharacterIdTextBox.Text);
             StatusTextBlock.Text =
                 $"Xuất thành công {result.ExportedFiles.Count} tệp vào: {result.CharacterDirectory}";
         }
