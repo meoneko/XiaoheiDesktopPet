@@ -1,0 +1,165 @@
+<UserControl x:Class="XiaoheiPetStudio.Controls.LivePreviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:skia="clr-namespace:SkiaSharp.Views.WPF;assembly=SkiaSharp.Views.WPF"
+             Background="#1E1D23"
+             Foreground="#F5F5F7">
+  <Grid Margin="8">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+      <ColumnDefinition Width="320" />
+    </Grid.ColumnDefinitions>
+
+    <Border Grid.Column="0"
+            Margin="0,0,12,0"
+            BorderBrush="#3A3844"
+            BorderThickness="1"
+            CornerRadius="8"
+            ClipToBounds="True">
+      <Grid>
+        <skia:SKElement x:Name="LiveCanvas"
+                        PaintSurface="OnPaintLiveCanvas"
+                        MouseMove="OnLiveCanvasMouseMove" />
+        <TextBlock x:Name="EmptyPreviewHint"
+                   Text="Hãy nạp ảnh gốc (hoặc bé phụ / chu kỳ bước đi) để xem trước chuyển động 60fps."
+                   TextAlignment="Center"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Foreground="#A7A4B5"
+                   FontSize="14"
+                   IsHitTestVisible="False" />
+        <Border HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="10"
+                Padding="8,4"
+                Background="#B018171E"
+                CornerRadius="6"
+                IsHitTestVisible="False">
+          <TextBlock x:Name="TelemetryText"
+                     Text="60fps | Di chuyển chuột trên khung để thử mắt nhìn theo"
+                     Foreground="#E5E3EE"
+                     FontSize="11" />
+        </Border>
+      </Grid>
+    </Border>
+
+    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+        <Border Background="#26252E"
+                BorderBrush="#3A3844"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12"
+                Margin="0,0,0,10">
+          <StackPanel>
+            <TextBlock Text="Trạng thái xem trước"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,8" />
+
+            <RadioButton x:Name="IdleStateRadio"
+                         Content="Đứng yên (Idle)"
+                         GroupName="PreviewState"
+                         IsChecked="True"
+                         Foreground="#E5E3EE"
+                         Margin="0,0,0,6"
+                         Checked="OnStateRadioChecked" />
+            <RadioButton x:Name="WalkStateRadio"
+                         Content="Đi bộ (Walk)"
+                         GroupName="PreviewState"
+                         Foreground="#E5E3EE"
+                         Margin="0,0,0,6"
+                         Checked="OnStateRadioChecked" />
+            <RadioButton x:Name="SleepStateRadio"
+                         Content="Ngủ (Sleep)"
+                         GroupName="PreviewState"
+                         Foreground="#E5E3EE"
+                         Margin="0,0,0,6"
+                         Checked="OnStateRadioChecked" />
+            <RadioButton x:Name="FlyStateRadio"
+                         Content="Bay / Ná cao su (Fly)"
+                         GroupName="PreviewState"
+                         Foreground="#E5E3EE"
+                         Margin="0,0,0,6"
+                         Checked="OnStateRadioChecked" />
+            <RadioButton x:Name="HappyStateRadio"
+                         Content="Vui vẻ (Happy)"
+                         GroupName="PreviewState"
+                         Foreground="#E5E3EE"
+                         Margin="0,0,0,6"
+                         Checked="OnStateRadioChecked" />
+            <RadioButton x:Name="MiniStateRadio"
+                         Content="Bé phụ (Mini Companion)"
+                         GroupName="PreviewState"
+                         Foreground="#E5E3EE"
+                         Margin="0,0,0,4"
+                         Checked="OnStateRadioChecked" />
+
+            <StackPanel x:Name="MiniSubPosePanel" Margin="18,4,0,0" Visibility="Collapsed">
+              <TextBlock Text="Tư thế bé phụ:" Foreground="#B8B5C4" FontSize="12" Margin="0,0,0,4" />
+              <ComboBox x:Name="MiniSubPoseComboBox"
+                        SelectionChanged="OnMiniSubPoseChanged">
+                <ComboBoxItem Content="Đứng yên (Mắt nhìn theo)" IsSelected="True" />
+                <ComboBoxItem Content="Ngủ (Sleep)" />
+                <ComboBoxItem Content="Bay (Fly)" />
+              </ComboBox>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Background="#26252E"
+                BorderBrush="#3A3844"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12"
+                Margin="0,0,0,10">
+          <StackPanel>
+            <TextBlock Text="Nền kiểm tra viền &amp; Con trỏ giả lập"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,8" />
+
+            <RadioButton x:Name="DarkBackdropRadio"
+                         Content="Nền tối (Dark Desktop)"
+                         GroupName="BackdropTheme"
+                         IsChecked="True"
+                         Foreground="#E5E3EE"
+                         Margin="0,0,0,6"
+                         Checked="OnBackdropRadioChecked" />
+            <RadioButton x:Name="LightBackdropRadio"
+                         Content="Nền sáng (Light Desktop)"
+                         GroupName="BackdropTheme"
+                         Foreground="#E5E3EE"
+                         Margin="0,0,0,10"
+                         Checked="OnBackdropRadioChecked" />
+
+            <CheckBox x:Name="AutoOrbitCheckBox"
+                      Content="Tự động xoay con trỏ giả lập"
+                      IsChecked="False"
+                      Foreground="#E5E3EE"
+                      Checked="OnAutoOrbitChanged"
+                      Unchecked="OnAutoOrbitChanged" />
+          </StackPanel>
+        </Border>
+
+        <Border Background="#26252E"
+                BorderBrush="#3A3844"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12">
+          <StackPanel>
+            <TextBlock Text="Thông tin chu kỳ"
+                       FontSize="13"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,6" />
+            <TextBlock x:Name="PreviewDetailsText"
+                       FontFamily="Consolas"
+                       FontSize="11"
+                       Foreground="#CFCBE0"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
