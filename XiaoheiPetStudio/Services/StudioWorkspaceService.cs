@@ -95,6 +95,34 @@ public sealed class StudioWorkspaceService : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Builds a cleaned (de-fringed when requested) preview of an imported part override.
+    /// Returns null when no override exists. The caller owns and disposes the returned bitmap.
+    /// </summary>
+    public SKBitmap? CreatePartPreview(CharacterPartKind kind)
+    {
+        ThrowIfDisposed();
+
+        if (!_partOverrides.TryGetValue(kind, out var existing))
+        {
+            return null;
+        }
+
+        var options = new ImageCleanupOptions
+        {
+            BackgroundColorTolerance = CleanupOptions.BackgroundColorTolerance,
+            AntiHaloPasses = CleanupOptions.AntiHaloPasses,
+            AntiHaloColorTolerance = CleanupOptions.AntiHaloColorTolerance,
+            AlphaCutoff = CleanupOptions.AlphaCutoff,
+            SkipBackgroundRemoval = !existing.Entry.RequiresBackgroundRemoval,
+            CropToContentBounds = CleanupOptions.CropToContentBounds,
+            TargetMaxWidth = CleanupOptions.TargetMaxWidth,
+            TargetMaxHeight = CleanupOptions.TargetMaxHeight
+        };
+
+        return _cleanupService.Process(existing.Bitmap, options);
+    }
+
     public IReadOnlyList<PartOverrideEntry> GetPartOverrides()
     {
         ThrowIfDisposed();

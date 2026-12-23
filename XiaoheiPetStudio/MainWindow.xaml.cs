@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using Microsoft.Win32;
 using SkiaSharp;
 using SkiaSharp.Views.Desktop;
@@ -38,12 +39,27 @@ public partial class MainWindow : Window
         InitializePartChoices();
         OutputFolderTextBox.Text = ResolveDefaultCharactersFolder();
         RiggingView.AttachWorkspace(_workspace);
+        MiniView.AttachWorkspace(_workspace);
+        MiniView.PartOverridesChanged += (_, _) => RefreshPartOverridesList();
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _workspace.Dispose();
         base.OnClosed(e);
+    }
+
+    private void OnStudioTabSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Ignore bubbled selection events from inner ComboBox/ListBox controls.
+        if (!ReferenceEquals(e.OriginalSource, StudioTabs))
+        {
+            return;
+        }
+
+        // Rig coordinates are shared through the workspace; re-sync each tab so edits are never overwritten.
+        RiggingView.AttachWorkspace(_workspace);
+        MiniView.ReloadFromWorkspace();
     }
 
     private void InitializePartChoices()

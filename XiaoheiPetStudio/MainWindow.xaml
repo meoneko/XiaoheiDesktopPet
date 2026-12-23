@@ -50,9 +50,11 @@
       </StackPanel>
     </DockPanel>
 
-    <TabControl Grid.Row="1"
+    <TabControl x:Name="StudioTabs"
+                Grid.Row="1"
                 Background="#1E1D23"
-                BorderBrush="#3A3844">
+                BorderBrush="#3A3844"
+                SelectionChanged="OnStudioTabSelectionChanged">
       <TabItem Header="Nhập ảnh &amp; Xuất gói">
         <Grid Margin="8">
           <Grid.ColumnDefinitions>
@@ -257,6 +259,10 @@
 
       <TabItem Header="Tách bộ phận &amp; Gắn xương">
         <controls:RiggingCanvasView x:Name="RiggingView" />
+      </TabItem>
+
+      <TabItem Header="Bé phụ &amp; Tư thế đặc biệt">
+        <controls:MiniCompanionView x:Name="MiniView" />
       </TabItem>
     </TabControl>
 
