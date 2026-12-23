@@ -51,7 +51,7 @@ public sealed class PetWorld
 
     // Appearance & configuration
     public int CurrentSkinIndex { get; private set; }
-    public PetSkin CurrentSkin => PetSkin.BuiltInSkins[CurrentSkinIndex];
+    public PetSkin CurrentSkin => SpritePackLoader.GetSkinAt(CurrentSkinIndex);
     public FormationMode CurrentFormation { get; private set; } = FormationMode.TowerStack;
     public int MiniBlobCount => _pets.Count(p => p.Kind == PetKind.MiniBlob);
 
@@ -225,9 +225,7 @@ public sealed class PetWorld
 
     public void SelectSkin(int index)
     {
-        if (PetSkin.BuiltInSkins.Count == 0)
-            return;
-        CurrentSkinIndex = ((index % PetSkin.BuiltInSkins.Count) + PetSkin.BuiltInSkins.Count) % PetSkin.BuiltInSkins.Count;
+        CurrentSkinIndex = SpritePackLoader.NormalizeSkinIndex(index);
 
         foreach (var pet in _pets)
         {
