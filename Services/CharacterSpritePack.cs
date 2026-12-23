@@ -24,6 +24,7 @@ public sealed class CharacterSpritePack
     // Full-pose sprites and walk assets
     public BitmapSource? MainIdle { get; init; }
     public BitmapSource? WalkSheetBitmap { get; init; }
+    public IReadOnlyList<BitmapSource> WalkSheetFrames { get; init; } = Array.Empty<BitmapSource>();
     public IReadOnlyList<BitmapSource> MainWalkFrames { get; init; } = Array.Empty<BitmapSource>();
     public BitmapSource? MainSleep { get; init; }
     public BitmapSource? MainFly { get; init; }
