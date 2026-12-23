@@ -268,6 +268,10 @@
       <TabItem Header="Tạo chu kỳ bước đi">
         <controls:WalkBakerView x:Name="WalkBakerTab" />
       </TabItem>
+
+      <TabItem Header="Xem trước trực tiếp (60fps)">
+        <controls:LivePreviewView x:Name="LivePreviewTab" />
+      </TabItem>
     </TabControl>
 
     <TextBlock x:Name="StatusTextBlock"

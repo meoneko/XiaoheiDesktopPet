@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         MiniView.AttachWorkspace(_workspace);
         MiniView.PartOverridesChanged += (_, _) => RefreshPartOverridesList();
         WalkBakerTab.Initialize(_workspace, walkBakerService, message => StatusTextBlock.Text = message);
+        LivePreviewTab.AttachWorkspace(_workspace);
     }
 
     /// <summary>
@@ -78,6 +79,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        LivePreviewTab.DisposeResources();
         WalkBakerTab.DisposeResources();
         _workspace.Dispose();
         base.OnClosed(e);
@@ -94,6 +96,7 @@ public partial class MainWindow : Window
         // Rig coordinates are shared through the workspace; re-sync each tab so edits are never overwritten.
         RiggingView.AttachWorkspace(_workspace);
         MiniView.ReloadFromWorkspace();
+        LivePreviewTab.ReloadAssets();
     }
 
     private void InitializePartChoices()
