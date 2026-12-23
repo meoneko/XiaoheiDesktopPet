@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Windows.Media.Imaging;
 using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.Services;
 
 namespace XiaoheiDesktopPet.Engine;
 
@@ -84,7 +86,7 @@ public sealed class PetRenderer
         // 1. If aiming slingshot, draw back fork + back rubber band + dotted trajectory behind the pet
         if (world.IsSlingshotAiming && world.ActivePet != null)
         {
-            DrawSlingshotTrajectory(dc, world);
+            DrawSlingshotTrajectory(dc, world, dpiScale);
             DrawSlingshotBack(dc, world);
         }
 
@@ -94,11 +96,12 @@ public sealed class PetRenderer
             if (pet.State == PetState.Merged || pet.State == PetState.Stacked || pet.State == PetState.Peeking)
                 continue;
 
-            double heightAboveFloor = Math.Max(0, world.FloorY - pet.Y);
+            double floorY = world.GetFloorYAt(pet.X);
+            double heightAboveFloor = Math.Max(0, floorY - pet.Y);
             double shadowScale = Math.Clamp(1.0 - heightAboveFloor / 280.0, 0.25, 1.0);
             double rx = pet.EffectiveRadius * (pet.Kind == PetKind.MainCat ? 0.72 : 0.85) * shadowScale;
             double ry = 5.5 * shadowScale;
-            dc.DrawEllipse(_shadowBrush, null, new Point(pet.X, world.FloorY - 1.5), rx, ry);
+            dc.DrawEllipse(_shadowBrush, null, new Point(pet.X, floorY - 1.5), rx, ry);
         }
 
         // 3. Draw pets in clean depth order: MainCat first, then stacked blobs bottom-to-top, then remaining blobs
@@ -130,7 +133,7 @@ public sealed class PetRenderer
         bool isPeeking = pet.PeekProgress > 0.02;
         if (isPeeking)
         {
-            dc.PushClip(new RectangleGeometry(new Rect(0, 0, world.StageWidth, world.FloorY)));
+            dc.PushClip(new RectangleGeometry(new Rect(0, 0, world.StageWidth, world.GetFloorYAt(pet.X))));
         }
 
         double peekDrop = pet.PeekProgress * pet.EffectiveRadius * 0.85;
@@ -141,16 +144,350 @@ public sealed class PetRenderer
         dc.PushTransform(new RotateTransform(pet.RotationDeg));
         dc.PushTransform(new ScaleTransform(pet.ScaleX * pet.VisualScale, pet.ScaleY * pet.VisualScale));
 
+        var spritePack = SpritePackLoader.GetPack(skin.Id);
         if (pet.Kind == PetKind.MainCat)
-            DrawMainCatGeometry(dc, pet, skin);
+        {
+            if (spritePack is { HasMain: true })
+                DrawMainCatSprite(dc, pet, spritePack);
+            else
+                DrawMainCatGeometry(dc, pet, skin);
+        }
         else
-            DrawMiniBlobGeometry(dc, pet, skin);
+        {
+            if (spritePack is { HasMini: true })
+                DrawMiniBlobSprite(dc, pet, spritePack);
+            else
+                DrawMiniBlobGeometry(dc, pet, skin);
+        }
 
         dc.Pop();
         dc.Pop();
         dc.Pop();
 
         if (isPeeking)
+            dc.Pop();
+    }
+
+    private static void DrawMainCatSprite(DrawingContext dc, PetEntity pet, CharacterSpritePack pack)
+    {
+        // 1. Special full-pose states (Curled Sleep / Mid-Air Fly)
+        if (pet.State == PetState.Sleeping && pack.MainSleep != null)
+        {
+            double breath = Math.Sin(pet.TailPhase * 0.9) * 0.025;
+            dc.PushTransform(new ScaleTransform(1.0 + breath, 1.0 - breath));
+            DrawSpriteAnchoredBottomCenter(dc, pack.MainSleep, pet.BaseRadius * 1.92, pet.Facing < 0);
+            dc.Pop();
+            return;
+        }
+
+        if ((pet.State == PetState.Flying || pet.State == PetState.Dragging || pet.State == PetState.SlingshotAim || pet.SurprisedTimer > 0.25)
+            && pack.MainFly != null)
+        {
+            DrawSpriteAnchoredBottomCenter(dc, pack.MainFly, pet.BaseRadius * 2.48, pet.Facing < 0);
+            return;
+        }
+
+        // 2. Smooth 60fps Multi-Part Ghibli Puppet (Tail + Breathing Body + Tilting Head + Living Eyes!)
+        if (!pack.HasMainPuppet || pack.MainBody == null || pack.MainHead == null)
+        {
+            if (pack.MainIdle != null)
+                DrawSpriteAnchoredBottomCenter(dc, pack.MainIdle, pet.BaseRadius * 2.55, pet.Facing < 0);
+            return;
+        }
+
+        var rig = pack.Rig;
+        double targetH = pet.BaseRadius * 2.55; // ~97 DIPs
+        double aspect = pack.MainHead.PixelWidth / (double)Math.Max(1, pack.MainHead.PixelHeight);
+        double w = targetH * aspect;
+        double h = targetH;
+
+        // Align the cat's visual torso/head center (MainCenterX) cleanly with local X = 0
+        double left = -w * rig.MainCenterX;
+        double top = -h + 2.0;
+        var spriteRect = new Rect(left, top, w, h);
+
+        bool isMoving = pet.State == PetState.Walking || pet.State == PetState.Parade || pet.State == PetState.Recalling || Math.Abs(pet.Vx) > 12.0;
+        bool isHappy = pet.HappyTimer > 0.05;
+        bool flipX = pet.Facing < 0;
+
+        // Smooth 60fps bouncy trot motion when walking (no choppy 2-frame flipping!)
+        double hopY = 0.0;
+        double trotLeanDeg = 0.0;
+        double strideSquash = 0.0;
+        if (isMoving)
+        {
+            double s = Math.Abs(Math.Sin(pet.WalkPhase));
+            hopY = -s * 6.5;
+            trotLeanDeg = Math.Sin(pet.WalkPhase * 2.0) * 3.0 + 3.5;
+            strideSquash = (s - 0.5) * 0.065;
+        }
+
+        // Gentle idle breathing
+        double breathWave = Math.Sin(pet.TailPhase * 0.85) * 0.018;
+
+        dc.PushTransform(new TranslateTransform(0, hopY));
+        if (flipX)
+            dc.PushTransform(new ScaleTransform(-1.0, 1.0));
+        if (Math.Abs(trotLeanDeg) > 0.01)
+            dc.PushTransform(new RotateTransform(trotLeanDeg, 0, 0));
+
+        // --- Layer A: Articulated Wagging Tail ---
+        if (pack.MainTail != null)
+        {
+            double tailPivotX = left + w * rig.TailPivotX;
+            double tailPivotY = top + h * rig.TailPivotY;
+            double tailAmp = isHappy ? 15.0 : (isMoving ? 12.0 : 6.5);
+            double tailSpeed = isHappy ? 2.1 : (isMoving ? 1.6 : 1.0);
+            double tailAngle = Math.Sin(pet.TailPhase * tailSpeed) * tailAmp;
+
+            dc.PushTransform(new RotateTransform(tailAngle, tailPivotX, tailPivotY));
+            dc.DrawImage(pack.MainTail, spriteRect);
+            dc.Pop();
+        }
+
+        // --- Layer B: Breathing Body & Paws ---
+        dc.PushTransform(new ScaleTransform(1.0 - breathWave - strideSquash, 1.0 + breathWave + strideSquash, 0, 0));
+        dc.DrawImage(pack.MainBody, spriteRect);
+        dc.Pop();
+
+        // --- Layer C: Tilting Head + Live 60fps Cursor-Tracking Ghibli Eyes ---
+        double neckX = left + w * rig.NeckPivotX;
+        double neckY = top + h * rig.NeckPivotY;
+        double lookXLocal = flipX ? -pet.LookOffsetX : pet.LookOffsetX;
+        double headTiltDeg = Math.Clamp(lookXLocal * 1.45, -7.5, 7.5)
+                             + (isMoving ? Math.Sin(pet.WalkPhase - 0.6) * 2.2 : Math.Sin(pet.TailPhase * 0.5) * 1.1);
+        double headBobY = isMoving ? Math.Sin(pet.WalkPhase * 2.0 - 0.7) * 1.4 : -breathWave * 18.0;
+
+        dc.PushTransform(new TranslateTransform(0, headBobY));
+        dc.PushTransform(new RotateTransform(headTiltDeg, neckX, neckY));
+        dc.DrawImage(pack.MainHead, spriteRect);
+
+        // Draw live expressive Ghibli eyes inside the two hand-inked eye sockets!
+        DrawLivePuppetEyes(
+            dc,
+            left + w * rig.MainLeftEyeX,
+            top + h * rig.MainLeftEyeY,
+            left + w * rig.MainRightEyeX,
+            top + h * rig.MainRightEyeY,
+            w * rig.MainEyeRx,
+            h * rig.MainEyeRy,
+            lookXLocal,
+            pet.LookOffsetY,
+            pet.BlinkDuration,
+            isHappy,
+            pet.SurprisedTimer > 0.05,
+            rig,
+            isMini: false);
+
+        dc.Pop();
+        dc.Pop();
+
+        if (Math.Abs(trotLeanDeg) > 0.01)
+            dc.Pop();
+        if (flipX)
+            dc.Pop();
+        dc.Pop();
+    }
+
+    private static void DrawMiniBlobSprite(DrawingContext dc, PetEntity blob, CharacterSpritePack pack)
+    {
+        // 1. Special poses (Sleep / Mid-air Fly)
+        if (blob.State == PetState.Sleeping && pack.MiniSleep != null)
+        {
+            double breath = Math.Sin(blob.TailPhase * 0.9 + blob.Id) * 0.03;
+            dc.PushTransform(new ScaleTransform(1.0 + breath, 1.0 - breath));
+            DrawSpriteAnchoredBottomCenter(dc, pack.MiniSleep, blob.BaseRadius * 1.92, blob.Facing < 0);
+            dc.Pop();
+            return;
+        }
+
+        if ((blob.State == PetState.Flying || blob.State == PetState.Dragging || blob.State == PetState.SlingshotAim)
+            && pack.MiniFly != null)
+        {
+            DrawSpriteAnchoredBottomCenter(dc, pack.MiniFly, blob.BaseRadius * 2.38, false);
+            return;
+        }
+
+        // 2. Smooth 60fps Living Hei Xiu Puppet with independent blinking & mouse eye-tracking!
+        if (!pack.HasMiniPuppet || pack.MiniRigBase == null)
+        {
+            var fallback = blob.HappyTimer > 0.05 ? (pack.MiniHappy ?? pack.MiniIdle) : pack.MiniIdle;
+            if (fallback != null)
+                DrawSpriteAnchoredBottomCenter(dc, fallback, blob.BaseRadius * 2.25, blob.Facing < 0);
+            return;
+        }
+
+        var rig = pack.Rig;
+        double targetH = blob.BaseRadius * 2.26; // ~42 DIPs
+        double aspect = pack.MiniRigBase.PixelWidth / (double)Math.Max(1, pack.MiniRigBase.PixelHeight);
+        double w = targetH * aspect;
+        double h = targetH;
+        double left = -w * rig.MiniCenterX;
+        double top = -h + 2.0;
+        var spriteRect = new Rect(left, top, w, h);
+
+        bool isMoving = blob.State == PetState.Walking || blob.State == PetState.Parade || blob.State == PetState.Recalling || Math.Abs(blob.Vx) > 12.0;
+        bool isHappy = blob.HappyTimer > 0.05;
+        bool flipX = blob.Facing < 0;
+
+        double hopY = isMoving ? -Math.Abs(Math.Sin(blob.WalkPhase)) * 5.2 : 0.0;
+        double breath = Math.Sin(blob.TailPhase * 1.1 + blob.Id * 0.9) * 0.024;
+        double lookXLocal = flipX ? -blob.LookOffsetX : blob.LookOffsetX;
+        double tiltDeg = Math.Clamp(lookXLocal * 1.8, -6.0, 6.0);
+
+        dc.PushTransform(new TranslateTransform(0, hopY));
+        if (flipX)
+            dc.PushTransform(new ScaleTransform(-1.0, 1.0));
+        dc.PushTransform(new RotateTransform(tiltDeg, 0, -h * 0.35));
+        dc.PushTransform(new ScaleTransform(1.0 - breath, 1.0 + breath, 0, 0));
+
+        dc.DrawImage(pack.MiniRigBase, spriteRect);
+
+        DrawLivePuppetEyes(
+            dc,
+            left + w * rig.MiniLeftEyeX,
+            top + h * rig.MiniLeftEyeY,
+            left + w * rig.MiniRightEyeX,
+            top + h * rig.MiniRightEyeY,
+            w * rig.MiniEyeRx,
+            h * rig.MiniEyeRy,
+            lookXLocal * 1.15,
+            blob.LookOffsetY * 1.15,
+            blob.BlinkDuration,
+            isHappy,
+            blob.SurprisedTimer > 0.05,
+            rig,
+            isMini: true);
+
+        dc.Pop();
+        dc.Pop();
+        if (flipX)
+            dc.Pop();
+        dc.Pop();
+    }
+
+    private static void DrawLivePuppetEyes(
+        DrawingContext dc,
+        double lx, double ly,
+        double rx, double ry,
+        double eyeRx, double eyeRy,
+        double lookX, double lookY,
+        double blinkDuration,
+        bool isHappy,
+        bool isSurprised,
+        CharacterRigConfig rig,
+        bool isMini)
+    {
+        Color eyelidColor = (Color)ColorConverter.ConvertFromString(rig.EyelidColorHex);
+        Color irisColor = (Color)ColorConverter.ConvertFromString(rig.IrisColorHex);
+        Color pupilColor = (Color)ColorConverter.ConvertFromString(rig.PupilColorHex);
+        Color blushColor = (Color)ColorConverter.ConvertFromString(rig.BlushColorHex);
+
+        var eyelidBrush = new SolidColorBrush(eyelidColor);
+        var irisBrush = new SolidColorBrush(irisColor);
+        var pupilBrush = new SolidColorBrush(pupilColor);
+        var lashPen = new Pen(new SolidColorBrush(Color.FromRgb(18, 16, 22)), isMini ? 1.7 : 2.1)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round
+        };
+
+        // Smooth eased blink curve (0 = fully open, 1 = fully closed)
+        double blinkAmt = blinkDuration > 0.0
+            ? Math.Sin(Math.Clamp(blinkDuration / 0.13, 0.0, 1.0) * Math.PI)
+            : 0.0;
+
+        void DrawSingleEye(double cx, double cy)
+        {
+            var clipOval = new EllipseGeometry(new Point(cx, cy), eyeRx, eyeRy);
+            dc.PushClip(clipOval);
+
+            if (isHappy)
+            {
+                // Fill with soft fur tone & draw joyful Ghibli '^' closed smiling eye
+                dc.DrawEllipse(eyelidBrush, null, new Point(cx, cy), eyeRx + 1, eyeRy + 1);
+                var arc = new StreamGeometry();
+                using (var ctx = arc.Open())
+                {
+                    ctx.BeginFigure(new Point(cx - eyeRx * 0.62, cy + eyeRy * 0.15), false, false);
+                    ctx.QuadraticBezierTo(new Point(cx, cy - eyeRy * 0.45), new Point(cx + eyeRx * 0.62, cy + eyeRy * 0.15), true, false);
+                }
+                arc.Freeze();
+                dc.DrawGeometry(null, lashPen, arc);
+            }
+            else
+            {
+                // Clamp pupil travel cleanly inside the eye socket
+                double maxDx = eyeRx * 0.42;
+                double maxDy = eyeRy * 0.36;
+                double px = cx + Math.Clamp(lookX * (isMini ? 0.95 : 0.88), -maxDx, maxDx);
+                double py = cy + Math.Clamp(lookY * (isMini ? 0.95 : 0.88), -maxDy, maxDy);
+
+                double pupilScale = isSurprised ? 0.82 : 1.0;
+                double pRx = eyeRx * (isMini ? 0.54 : 0.62) * pupilScale;
+                double pRy = eyeRy * (isMini ? 0.58 : 0.68) * pupilScale;
+
+                // Soft warm Ghibli iris + deep core pupil + dual anime catchlights
+                dc.DrawEllipse(irisBrush, null, new Point(px, py), pRx, pRy);
+                dc.DrawEllipse(pupilBrush, null, new Point(px, py), pRx * 0.72, pRy * 0.72);
+
+                // Subtle warm crescent sheen at bottom of iris (Ghibli eye depth!)
+                dc.DrawEllipse(
+                    new SolidColorBrush(Color.FromArgb(70, 165, 152, 140)),
+                    null,
+                    new Point(px, py + pRy * 0.46),
+                    pRx * 0.50,
+                    pRy * 0.22);
+
+                // Primary + secondary crisp white anime catchlights
+                dc.DrawEllipse(Brushes.White, null, new Point(px + pRx * 0.34, py - pRy * 0.34), pRx * 0.30, pRx * 0.30);
+                if (!isMini)
+                {
+                    dc.DrawEllipse(
+                        new SolidColorBrush(Color.FromArgb(210, 255, 255, 255)),
+                        null,
+                        new Point(px - pRx * 0.28, py + pRy * 0.30),
+                        pRx * 0.14,
+                        pRx * 0.14);
+                }
+
+                // Smooth sweeping upper eyelid during blink
+                if (blinkAmt > 0.03)
+                {
+                    double lidBottom = (cy - eyeRy - 1) + (eyeRy * 2.0 + 2.0) * blinkAmt;
+                    dc.DrawRectangle(eyelidBrush, null, new Rect(cx - eyeRx - 2, cy - eyeRy - 2, eyeRx * 2 + 4, lidBottom - (cy - eyeRy - 2)));
+                    dc.DrawLine(lashPen, new Point(cx - eyeRx, lidBottom), new Point(cx + eyeRx, lidBottom));
+                }
+            }
+
+            dc.Pop();
+        }
+
+        DrawSingleEye(lx, ly);
+        DrawSingleEye(rx, ry);
+
+        // Soft rosy cheek blush when happy!
+        if (isHappy)
+        {
+            var blushBrush = new SolidColorBrush(Color.FromArgb(125, blushColor.R, blushColor.G, blushColor.B));
+            dc.DrawEllipse(blushBrush, null, new Point(lx - eyeRx * 0.55, ly + eyeRy * 1.15), eyeRx * 0.65, eyeRy * 0.35);
+            dc.DrawEllipse(blushBrush, null, new Point(rx + eyeRx * 0.55, ry + eyeRy * 1.15), eyeRx * 0.65, eyeRy * 0.35);
+        }
+    }
+
+    private static void DrawSpriteAnchoredBottomCenter(DrawingContext dc, BitmapSource sprite, double targetHeight, bool flipHorizontal)
+    {
+        double aspect = sprite.PixelWidth / (double)Math.Max(1, sprite.PixelHeight);
+        double w = targetHeight * aspect;
+        double h = targetHeight;
+
+        if (flipHorizontal)
+            dc.PushTransform(new ScaleTransform(-1.0, 1.0));
+
+        // Anchor bottom-center at (0, 2) so paws settle snugly on the Taskbar
+        dc.DrawImage(sprite, new Rect(-w * 0.5, -h + 2.0, w, h));
+
+        if (flipHorizontal)
             dc.Pop();
     }
 
@@ -403,55 +740,208 @@ public sealed class PetRenderer
         dc.DrawGeometry(null, _closedEyePen, geo);
     }
 
-    private void DrawSlingshotTrajectory(DrawingContext dc, PetWorld world)
+    private static Color GetSlingshotPowerColor(double powerFrac)
     {
-        var pts = world.GetSlingshotTrajectoryPreview(18);
-        for (int i = 0; i < pts.Count; i++)
+        double t = Math.Clamp(powerFrac, 0.0, 1.0);
+        if (t < 0.5)
         {
-            double frac = 1.0 - (double)i / Math.Max(1, pts.Count);
-            double radius = 2.6 + frac * 3.4;
-            dc.PushOpacity(0.25 + frac * 0.65);
-            dc.DrawEllipse(_trajectoryDotBrush, null, pts[i], radius, radius);
+            double k = t * 2.0;
+            // Emerald (#34D399) -> Amber (#FBBF24)
+            byte r = (byte)(52 + (251 - 52) * k);
+            byte g = (byte)(211 + (191 - 211) * k);
+            byte b = (byte)(153 + (36 - 153) * k);
+            return Color.FromRgb(r, g, b);
+        }
+        else
+        {
+            double k = (t - 0.5) * 2.0;
+            // Amber (#FBBF24) -> Coral Red (#FB7185)
+            byte r = (byte)(251 + (251 - 251) * k);
+            byte g = (byte)(191 + (113 - 191) * k);
+            byte b = (byte)(36 + (133 - 36) * k);
+            return Color.FromRgb(r, g, b);
+        }
+    }
+
+    private void DrawSlingshotTrajectory(DrawingContext dc, PetWorld world, double dpiScale)
+    {
+        var traj = world.GetSlingshotTrajectoryPreview(42);
+        Color powerColor = GetSlingshotPowerColor(traj.PowerFraction);
+        var dotBrush = new SolidColorBrush(powerColor);
+        var haloBrush = new SolidColorBrush(Color.FromArgb(145, 15, 18, 28));
+
+        // 1. Parabolic dotted trajectory up to first impact
+        for (int i = 0; i < traj.Dots.Count; i++)
+        {
+            double frac = 1.0 - (double)i / Math.Max(1, traj.Dots.Count);
+            double radius = 2.6 + frac * 2.6;
+            dc.PushOpacity(0.38 + frac * 0.60);
+            dc.DrawEllipse(haloBrush, null, traj.Dots[i], radius + 1.4, radius + 1.4);
+            dc.DrawEllipse(dotBrush, null, traj.Dots[i], radius, radius);
             dc.Pop();
         }
+
+        // 2. First-impact target reticle (highlights brighter when locked onto a pet or Bowling pin!)
+        if (traj.ImpactPoint.HasValue)
+        {
+            Point hit = traj.ImpactPoint.Value;
+            Color ringColor = traj.HitPet ? Color.FromRgb(255, 86, 114) : powerColor;
+            double outerR = traj.HitPet ? 14.0 : 10.5;
+            var ringPen = new Pen(new SolidColorBrush(ringColor), traj.HitPet ? 2.6 : 2.0);
+            var haloPen = new Pen(new SolidColorBrush(Color.FromArgb(165, 12, 15, 24)), traj.HitPet ? 5.0 : 4.0);
+
+            dc.DrawEllipse(null, haloPen, hit, outerR, outerR);
+            dc.DrawEllipse(null, ringPen, hit, outerR, outerR);
+            dc.DrawEllipse(new SolidColorBrush(ringColor), null, hit, 3.2, 3.2);
+
+            if (traj.HitPet)
+            {
+                // Crosshair ticks when locked onto a Bowling pin or buddy
+                dc.DrawLine(ringPen, new Point(hit.X - outerR - 4, hit.Y), new Point(hit.X - outerR + 3, hit.Y));
+                dc.DrawLine(ringPen, new Point(hit.X + outerR - 3, hit.Y), new Point(hit.X + outerR + 4, hit.Y));
+                dc.DrawLine(ringPen, new Point(hit.X, hit.Y - outerR - 4), new Point(hit.X, hit.Y - outerR + 3));
+                dc.DrawLine(ringPen, new Point(hit.X, hit.Y + outerR - 3), new Point(hit.X, hit.Y + outerR + 4));
+            }
+        }
+
+        // 3. Compact power percentage pill beside the slingshot fork
+        int pct = (int)Math.Round(traj.PowerFraction * 100.0);
+        if (pct >= 5)
+        {
+            var anchor = world.SlingshotAnchor;
+            DrawTextLabel(
+                dc,
+                $"{pct}%",
+                anchor.X + 42,
+                anchor.Y - 18,
+                11.5,
+                powerColor,
+                dpiScale,
+                withPill: true,
+                pillColor: Color.FromArgb(228, 20, 23, 34));
+        }
+    }
+
+    private static Point GetSlingshotPouchPoint(PetWorld world)
+    {
+        var anchor = world.SlingshotAnchor;
+        var pet = world.ActivePet!;
+        double dx = pet.X - anchor.X;
+        double dy = pet.CenterY - anchor.Y;
+        double len = Math.Sqrt(dx * dx + dy * dy);
+        if (len < 1.0)
+            return new Point(pet.X, pet.CenterY);
+
+        double ux = dx / len;
+        double uy = dy / len;
+        double offset = pet.EffectiveRadius * 0.96;
+        return new Point(pet.X + ux * offset, pet.CenterY + uy * offset);
     }
 
     private void DrawSlingshotBack(DrawingContext dc, PetWorld world)
     {
         var anchor = world.SlingshotAnchor;
-        var pet = world.ActivePet!;
-        Point leftFork = new(anchor.X - 18, anchor.Y - 46);
-        Point rightFork = new(anchor.X + 18, anchor.Y - 46);
-        Point stemTop = new(anchor.X, anchor.Y - 22);
-        Point stemBottom = new(anchor.X, Math.Min(world.FloorY, anchor.Y + 6));
+        double floorY = world.GetFloorYAt(anchor.X);
+        Point leftFork = new(anchor.X - 17, anchor.Y);
+        Point rightFork = new(anchor.X + 17, anchor.Y);
+        Point pouch = GetSlingshotPouchPoint(world);
 
-        // Back elastic band (right fork -> pet center)
-        dc.DrawLine(_rubberBackPen, rightFork, new Point(pet.X, pet.CenterY));
+        Color powerColor = GetSlingshotPowerColor(world.SlingshotPowerFraction);
+        double bandThickness = 3.2 + (1.0 - world.SlingshotPowerFraction) * 1.4;
+        var backBandPen = new Pen(new SolidColorBrush(Color.FromArgb(205, powerColor.R, powerColor.G, powerColor.B)), bandThickness)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round
+        };
 
-        // Cute wooden/golden Y-slingshot body
+        // Back elastic band (right fork -> leather pouch behind pet)
+        dc.DrawLine(backBandPen, rightFork, pouch);
+
+        // Sturdy wooden launch crate resting firmly on the Taskbar underneath the Y-slingshot
+        double crateTop = anchor.Y + 50;
+        double crateHeight = floorY - crateTop;
+        if (crateHeight > 12 && crateHeight <= 95)
+        {
+            double crateW = 50;
+            var crateRect = new Rect(anchor.X - crateW * 0.5, crateTop, crateW, crateHeight);
+            var crateFill = new SolidColorBrush(Color.FromRgb(166, 110, 62));
+            var crateDark = new SolidColorBrush(Color.FromRgb(118, 72, 36));
+            var crateBorder = new Pen(new SolidColorBrush(Color.FromRgb(86, 50, 24)), 2.0);
+            var plankPen = new Pen(new SolidColorBrush(Color.FromRgb(120, 74, 38)), 1.6);
+
+            // Ground shadow under crate
+            dc.DrawEllipse(_shadowBrush, null, new Point(anchor.X, floorY - 1.5), crateW * 0.62, 5.0);
+
+            // Main crate body
+            dc.DrawRoundedRectangle(crateFill, crateBorder, crateRect, 6, 6);
+
+            // Inner recessed wood panel & diagonal brace
+            var innerRect = new Rect(crateRect.Left + 6, crateRect.Top + 6, crateRect.Width - 12, Math.Max(8, crateRect.Height - 12));
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(186, 128, 74)), plankPen, innerRect, 3, 3);
+            dc.DrawLine(plankPen, new Point(innerRect.Left + 2, innerRect.Bottom - 2), new Point(innerRect.Right - 2, innerRect.Top + 2));
+
+            // Cute top wood lip where the slingshot handle is mounted
+            dc.DrawRoundedRectangle(crateDark, crateBorder,
+                new Rect(anchor.X - 15, crateTop - 3, 30, 7), 3.5, 3.5);
+
+            // Tiny corner nail rivets
+            var nailBrush = new SolidColorBrush(Color.FromRgb(82, 48, 24));
+            dc.DrawEllipse(nailBrush, null, new Point(crateRect.Left + 3.8, crateRect.Top + 3.8), 1.4, 1.4);
+            dc.DrawEllipse(nailBrush, null, new Point(crateRect.Right - 3.8, crateRect.Top + 3.8), 1.4, 1.4);
+            dc.DrawEllipse(nailBrush, null, new Point(crateRect.Left + 3.8, crateRect.Bottom - 3.8), 1.4, 1.4);
+            dc.DrawEllipse(nailBrush, null, new Point(crateRect.Right - 3.8, crateRect.Bottom - 3.8), 1.4, 1.4);
+        }
+
+        // Compact, organic curved wooden Y-slingshot (~54px tall) firmly mounted on the crate
         var forkGeo = new StreamGeometry();
         using (var ctx = forkGeo.Open())
         {
-            ctx.BeginFigure(new Point(stemBottom.X - 5, stemBottom.Y), true, true);
-            ctx.LineTo(new Point(stemTop.X - 5, stemTop.Y), true, true);
-            ctx.LineTo(new Point(leftFork.X - 5, leftFork.Y), true, true);
-            ctx.LineTo(new Point(leftFork.X + 5, leftFork.Y), true, true);
-            ctx.LineTo(new Point(stemTop.X, stemTop.Y - 4), true, true);
-            ctx.LineTo(new Point(rightFork.X - 5, rightFork.Y), true, true);
-            ctx.LineTo(new Point(rightFork.X + 5, rightFork.Y), true, true);
-            ctx.LineTo(new Point(stemTop.X + 5, stemTop.Y), true, true);
-            ctx.LineTo(new Point(stemBottom.X + 5, stemBottom.Y), true, true);
+            ctx.BeginFigure(new Point(anchor.X - 5.5, anchor.Y + 51), true, true);
+            ctx.QuadraticBezierTo(new Point(anchor.X - 6.0, anchor.Y + 34), new Point(anchor.X - 6.5, anchor.Y + 25), true, false);
+            ctx.QuadraticBezierTo(new Point(anchor.X - 18.0, anchor.Y + 14), new Point(leftFork.X - 4.5, leftFork.Y - 2), true, false);
+            ctx.QuadraticBezierTo(new Point(leftFork.X, leftFork.Y - 7), new Point(leftFork.X + 4.5, leftFork.Y - 2), true, false);
+            ctx.QuadraticBezierTo(new Point(anchor.X - 8.0, anchor.Y + 11), new Point(anchor.X, anchor.Y + 16), true, false);
+            ctx.QuadraticBezierTo(new Point(anchor.X + 8.0, anchor.Y + 11), new Point(rightFork.X - 4.5, rightFork.Y - 2), true, false);
+            ctx.QuadraticBezierTo(new Point(rightFork.X, rightFork.Y - 7), new Point(rightFork.X + 4.5, rightFork.Y - 2), true, false);
+            ctx.QuadraticBezierTo(new Point(anchor.X + 18.0, anchor.Y + 14), new Point(anchor.X + 6.5, anchor.Y + 25), true, false);
+            ctx.QuadraticBezierTo(new Point(anchor.X + 6.0, anchor.Y + 34), new Point(anchor.X + 5.5, anchor.Y + 51), true, false);
+            ctx.Close();
         }
         forkGeo.Freeze();
         dc.DrawGeometry(_slingshotWoodBrush, _slingshotWoodOutline, forkGeo);
+
+        // Subtle wooden grip wrap bands on the handle
+        var gripPen = new Pen(new SolidColorBrush(Color.FromRgb(126, 76, 38)), 2.0)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round
+        };
+        dc.DrawLine(gripPen, new Point(anchor.X - 4.5, anchor.Y + 32), new Point(anchor.X + 4.5, anchor.Y + 34));
+        dc.DrawLine(gripPen, new Point(anchor.X - 4.5, anchor.Y + 39), new Point(anchor.X + 4.5, anchor.Y + 41));
+
+        // Leather pouch cradling the outer back edge of the pet
+        var pouchBrush = new SolidColorBrush(Color.FromRgb(108, 62, 34));
+        var pouchPen = new Pen(new SolidColorBrush(Color.FromRgb(64, 34, 16)), 1.5);
+        dc.DrawEllipse(pouchBrush, pouchPen, pouch, 6.5, 6.5);
     }
 
     private void DrawSlingshotFront(DrawingContext dc, PetWorld world)
     {
         var anchor = world.SlingshotAnchor;
-        var pet = world.ActivePet!;
-        Point leftFork = new(anchor.X - 18, anchor.Y - 46);
-        dc.DrawLine(_rubberFrontPen, leftFork, new Point(pet.X, pet.CenterY));
+        Point leftFork = new(anchor.X - 17, anchor.Y);
+        Point pouch = GetSlingshotPouchPoint(world);
+
+        Color powerColor = GetSlingshotPowerColor(world.SlingshotPowerFraction);
+        double bandThickness = 3.5 + (1.0 - world.SlingshotPowerFraction) * 1.4;
+        var frontBandPen = new Pen(new SolidColorBrush(powerColor), bandThickness)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round
+        };
+        dc.DrawLine(frontBandPen, leftFork, pouch);
+
+        // Little wooden cap on left fork tip so the band looks tied around it
+        dc.DrawEllipse(_slingshotWoodBrush, _slingshotWoodOutline, leftFork, 4.2, 4.2);
     }
 
     private void DrawParticles(DrawingContext dc, IReadOnlyList<Particle> particles, double dpiScale)

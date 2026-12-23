@@ -17,6 +17,7 @@ public sealed class PetStageCanvas : FrameworkElement
         World = world;
         Focusable = false;
         IsHitTestVisible = true;
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
     }
 
     protected override void OnRender(DrawingContext drawingContext)

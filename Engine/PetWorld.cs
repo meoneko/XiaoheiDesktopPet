@@ -12,10 +12,18 @@ public sealed class PetWorld
 {
     public const double Gravity = 1480.0;
     public const double AirDrag = 0.22;           // Subtle linear air drag per second
-    public const double MaxSlingshotPull = 155.0;
-    public const double SlingshotPower = 9.8;
+    public const double MaxSlingshotPull = 140.0;
+    public const double SlingshotForkHeight = 115.0;
+    public const double SlingshotPowerBowling = 11.0;
+    public const double SlingshotPowerFree = 14.8;
     private const int PhysicsSubSteps = 4;
     private const int SolverIterations = 3;
+
+    public readonly record struct SlingshotTrajectoryResult(
+        List<Point> Dots,
+        Point? ImpactPoint,
+        bool HitPet,
+        double PowerFraction);
 
     private readonly Random _rng = new();
     private readonly List<PetEntity> _pets = new();
@@ -39,6 +47,7 @@ public sealed class PetWorld
     public double StageWidth { get; private set; } = 1280;
     public double StageHeight { get; private set; } = 720;
     public double FloorY { get; private set; } = 680;
+    private IReadOnlyList<MonitorFloorBand> _monitorBands = Array.Empty<MonitorFloorBand>();
 
     // Appearance & configuration
     public int CurrentSkinIndex { get; private set; }
@@ -65,17 +74,52 @@ public sealed class PetWorld
         InitializeEntities(miniCount: 6);
     }
 
-    public void UpdateStageBounds(double width, double height, double floorY)
+    public MonitorFloorBand GetMonitorBandAt(double x)
+    {
+        if (_monitorBands.Count == 0)
+            return new MonitorFloorBand(0, StageWidth, 0, FloorY, true);
+
+        MonitorFloorBand nearest = _monitorBands[0];
+        double bestDist = double.PositiveInfinity;
+
+        for (int i = 0; i < _monitorBands.Count; i++)
+        {
+            var band = _monitorBands[i];
+            if (x >= band.Left && x <= band.Right)
+                return band;
+
+            double dist = x < band.Left ? band.Left - x : x - band.Right;
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                nearest = band;
+            }
+        }
+
+        return nearest;
+    }
+
+    public double GetFloorYAt(double x) => GetMonitorBandAt(x).FloorY;
+
+    public void UpdateStageBounds(double width, double height, double floorY, IReadOnlyList<MonitorFloorBand>? monitorBands = null)
     {
         bool firstResize = Math.Abs(StageWidth - 1280) < 0.1 && Math.Abs(width - 1280) > 1.0;
         StageWidth = Math.Max(320, width);
         StageHeight = Math.Max(240, height);
         FloorY = Math.Clamp(floorY, 120, StageHeight);
+        _monitorBands = monitorBands is { Count: > 0 }
+            ? monitorBands
+            : new[] { new MonitorFloorBand(0, StageWidth, 0, FloorY, true) };
 
         if (firstResize && MainCat != null)
         {
-            MainCat.X = StageWidth * 0.78;
-            MainCat.Y = FloorY;
+            // Spawn on the primary monitor so the user sees Xiaohei immediately, free to roam across all screens!
+            var primary = _monitorBands.FirstOrDefault(b => b.IsPrimary);
+            if (primary.Right <= primary.Left)
+                primary = _monitorBands[0];
+
+            MainCat.X = primary.Left + (primary.Right - primary.Left) * 0.78;
+            MainCat.Y = primary.FloorY;
             ArrangeInitialShowcase();
         }
         else
@@ -84,8 +128,9 @@ public sealed class PetWorld
             {
                 double r = pet.CollisionRadius;
                 pet.X = Math.Clamp(pet.X, r, StageWidth - r);
-                if (pet.Y > FloorY)
-                    pet.Y = FloorY;
+                double localFloor = GetFloorYAt(pet.X);
+                if (pet.Y > localFloor)
+                    pet.Y = localFloor;
             }
         }
     }
@@ -138,26 +183,14 @@ public sealed class PetWorld
         CurrentFormation = FormationMode.TowerStack;
         var minis = _pets.Where(p => p.Kind == PetKind.MiniBlob).ToList();
 
-        int stackIdx = 0;
         for (int i = 0; i < minis.Count; i++)
         {
             var blob = minis[i];
-            if (i == minis.Count - 1 && minis.Count >= 4)
-            {
-                blob.State = PetState.Peeking;
-                blob.StackIndex = -1;
-                blob.X = Math.Max(80, MainCat.X - 240);
-                blob.Y = FloorY;
-                blob.PeekProgress = 1.0;
-                blob.StateTimer = 12.0;
-            }
-            else
-            {
-                blob.State = PetState.Stacked;
-                blob.StackIndex = stackIdx++;
-                blob.X = MainCat.X;
-                blob.Y = MainCat.HeadTopY - blob.StackIndex * (blob.EffectiveRadius * 1.48);
-            }
+            blob.State = PetState.Stacked;
+            blob.StackIndex = i;
+            blob.PeekProgress = 0.0;
+            blob.X = MainCat.X;
+            blob.Y = MainCat.HeadTopY - blob.StackIndex * (blob.EffectiveRadius * 1.48);
         }
     }
 
@@ -333,16 +366,20 @@ public sealed class PetWorld
 
     private void SetupBowlingGame(List<PetEntity> minis)
     {
+        // Set up Bowling right on the monitor where MainCat currently is!
+        var band = GetMonitorBandAt(MainCat.X);
+        double bandW = Math.Max(420, band.Right - band.Left);
+
         MainCat.State = PetState.Idle;
-        MainCat.X = Math.Clamp(StageWidth * 0.24, 110, StageWidth - 360);
-        MainCat.Y = FloorY;
+        MainCat.X = Math.Clamp(band.Left + bandW * 0.24, band.Left + 100, band.Right - 340);
+        MainCat.Y = band.FloorY;
         MainCat.Vx = 0;
         MainCat.Vy = 0;
         MainCat.RotationDeg = 0;
         MainCat.AngularVelDeg = 0;
         MainCat.Facing = 1.0;
 
-        double pinBaseX = Math.Clamp(StageWidth * 0.74, MainCat.X + 260, StageWidth - 95);
+        double pinBaseX = Math.Clamp(band.Left + bandW * 0.74, MainCat.X + 260, band.Right - 95);
         BowlingPinsTotal = minis.Count;
         BowlingPinsKnocked = 0;
 
@@ -362,8 +399,8 @@ public sealed class PetWorld
                 var pin = minis[placed++];
                 pin.State = PetState.BowlingPin;
                 pin.BowlingKnocked = false;
-                pin.X = Math.Clamp(pinBaseX - tierWidth * 0.5 + c * d, 90, StageWidth - 45);
-                pin.Y = FloorY - tier * tierDy;
+                pin.X = Math.Clamp(pinBaseX - tierWidth * 0.5 + c * d, band.Left + 80, band.Right - 45);
+                pin.Y = band.FloorY - tier * tierDy;
                 pin.Vx = 0;
                 pin.Vy = 0;
                 pin.RotationDeg = 0;
@@ -501,6 +538,21 @@ public sealed class PetWorld
         return null;
     }
 
+    public double GetActiveSlingshotPower()
+        => CurrentFormation == FormationMode.BowlingGame ? SlingshotPowerBowling : SlingshotPowerFree;
+
+    public double SlingshotPowerFraction
+    {
+        get
+        {
+            if (!IsSlingshotAiming || ActivePet == null)
+                return 0.0;
+            double dx = ActivePet.X - SlingshotAnchor.X;
+            double dy = ActivePet.CenterY - SlingshotAnchor.Y;
+            return Math.Clamp(Math.Sqrt(dx * dx + dy * dy) / MaxSlingshotPull, 0.0, 1.0);
+        }
+    }
+
     public void BeginPointerInteraction(PetEntity pet, Point mousePos, bool shiftHeld)
     {
         ActivePet = pet;
@@ -517,10 +569,20 @@ public sealed class PetWorld
         {
             IsSlingshotAiming = true;
             pet.State = PetState.SlingshotAim;
-            SlingshotAnchor = new Point(pet.X, Math.Min(pet.Y, FloorY - 4));
+
+            // Elevate the slingshot Y-fork ~148px above the taskbar so the user has full downward pull
+            // room to aim steep high-arc shots (and anchor matches the exact fork center 1:1!).
+            double localFloor = GetFloorYAt(pet.X);
+            double centerOffset = pet.Y - pet.CenterY;
+            double forkY = Math.Max(140.0, Math.Min(pet.CenterY, localFloor - SlingshotForkHeight));
+            SlingshotAnchor = new Point(pet.X, forkY);
+
+            pet.X = SlingshotAnchor.X;
+            pet.Y = SlingshotAnchor.Y + centerOffset;
             pet.Vx = 0;
             pet.Vy = 0;
             pet.AngularVelDeg = 0;
+            pet.RotationDeg = 0;
             pet.SurprisedTimer = 1.0;
             Sound.PlayBounce();
         }
@@ -543,10 +605,10 @@ public sealed class PetWorld
 
         if (IsSlingshotAiming)
         {
-            // Pull relative to the pet's center at SlingshotAnchor so dragging feels centered on the pet
+            // Pull directly relative to SlingshotAnchor (exact center of the elevated Y-fork)
             double centerOffset = ActivePet.Y - ActivePet.CenterY;
             double dx = mousePos.X - SlingshotAnchor.X;
-            double dy = (mousePos.Y + centerOffset) - SlingshotAnchor.Y;
+            double dy = mousePos.Y - SlingshotAnchor.Y;
             double dist = Math.Sqrt(dx * dx + dy * dy);
             if (dist > MaxSlingshotPull)
             {
@@ -556,20 +618,24 @@ public sealed class PetWorld
             }
 
             double r = ActivePet.CollisionRadius;
-            ActivePet.X = Math.Clamp(SlingshotAnchor.X + dx, r, StageWidth - r);
-            ActivePet.Y = Math.Clamp(SlingshotAnchor.Y + dy, r * 2.0, FloorY);
-            ActivePet.Facing = dx < 0 ? 1.0 : -1.0;
+            double clampedX = Math.Clamp(SlingshotAnchor.X + dx, r, StageWidth - r);
+            double localFloor = GetFloorYAt(clampedX);
+            double clampedCenterY = Math.Clamp(SlingshotAnchor.Y + dy, r, localFloor - centerOffset);
+
+            ActivePet.X = clampedX;
+            ActivePet.Y = clampedCenterY + centerOffset;
+            ActivePet.Facing = dx <= 0 ? 1.0 : -1.0;
 
             double stretch = Math.Min(1.0, dist / MaxSlingshotPull);
             ActivePet.ScaleX = 1.0 + stretch * 0.22;
             ActivePet.ScaleY = 1.0 - stretch * 0.16;
-            ActivePet.RotationDeg = Math.Atan2(-dy, -dx) * (180.0 / Math.PI) * 0.14;
+            ActivePet.RotationDeg = Math.Atan2(-dy, -dx) * (180.0 / Math.PI) * 0.12;
         }
         else
         {
             double r = ActivePet.CollisionRadius;
             double targetX = Math.Clamp(mousePos.X + DragOffset.X, r, StageWidth - r);
-            double targetY = Math.Clamp(mousePos.Y + DragOffset.Y, r * 2.0, FloorY);
+            double targetY = Math.Clamp(mousePos.Y + DragOffset.Y, r * 2.0, GetFloorYAt(targetX));
 
             ActivePet.X = targetX;
             ActivePet.Y = targetY;
@@ -580,6 +646,36 @@ public sealed class PetWorld
 
             var (vx, _) = EstimateDragVelocity();
             ActivePet.RotationDeg = Math.Clamp(vx * 0.024, -26, 26);
+        }
+    }
+
+    public void CancelPointerInteraction()
+    {
+        if (ActivePet == null)
+            return;
+
+        var pet = ActivePet;
+        ActivePet = null;
+        _dragSamples.Clear();
+
+        if (IsSlingshotAiming)
+        {
+            IsSlingshotAiming = false;
+            pet.X = SlingshotAnchor.X;
+            pet.Y = GetFloorYAt(SlingshotAnchor.X);
+            pet.Vx = 0;
+            pet.Vy = 0;
+            pet.AngularVelDeg = 0;
+            pet.RotationDeg = 0;
+            pet.State = PetState.Idle;
+            pet.TriggerSquash(1.14, 0.88);
+            SpawnFloatingText(pet.X, pet.HeadTopY - 14, "Đã hủy", Color.FromRgb(148, 163, 184));
+        }
+        else
+        {
+            pet.State = PetState.Flying;
+            pet.Vx = 0;
+            pet.Vy = 0;
         }
     }
 
@@ -610,19 +706,20 @@ public sealed class PetWorld
         {
             IsSlingshotAiming = false;
             double pullX = pet.X - SlingshotAnchor.X;
-            double pullY = pet.Y - SlingshotAnchor.Y;
+            double pullY = pet.CenterY - SlingshotAnchor.Y;
             double pullDist = Math.Sqrt(pullX * pullX + pullY * pullY);
 
             if (pullDist > 14.0)
             {
-                pet.Vx = -pullX * SlingshotPower;
-                pet.Vy = -pullY * SlingshotPower;
+                double power = GetActiveSlingshotPower();
+                pet.Vx = -pullX * power;
+                pet.Vy = -pullY * power;
                 pet.State = PetState.Flying;
                 pet.AngularVelDeg = Math.Clamp((pet.Vx / Math.Max(12, pet.CollisionRadius)) * 18.0, -320, 320);
                 pet.SurprisedTimer = 1.1;
                 pet.TriggerSquash(0.76, 1.30);
 
-                SpawnBurst(SlingshotAnchor.X, SlingshotAnchor.Y - 18, ParticleKind.Sparkle, 7, Color.FromRgb(255, 198, 92));
+                SpawnBurst(SlingshotAnchor.X, SlingshotAnchor.Y, ParticleKind.Sparkle, 7, Color.FromRgb(255, 198, 92));
                 Sound.PlayLaunch();
 
                 if (CurrentFormation != FormationMode.BowlingGame)
@@ -634,7 +731,7 @@ public sealed class PetWorld
             else
             {
                 pet.X = SlingshotAnchor.X;
-                pet.Y = SlingshotAnchor.Y;
+                pet.Y = GetFloorYAt(SlingshotAnchor.X);
                 pet.State = PetState.Idle;
                 pet.RotationDeg = 0;
                 return false;
@@ -654,7 +751,8 @@ public sealed class PetWorld
         pet.Vx = throwVx * 0.78;
         pet.Vy = throwVy * 0.78;
 
-        if (Math.Abs(pet.Vx) > 65 || Math.Abs(pet.Vy) > 65 || pet.Y < FloorY - 4)
+        double localFloor = GetFloorYAt(pet.X);
+        if (Math.Abs(pet.Vx) > 65 || Math.Abs(pet.Vy) > 65 || pet.Y < localFloor - 4)
         {
             pet.State = PetState.Flying;
             pet.AngularVelDeg = Math.Clamp((pet.Vx / Math.Max(12, pet.CollisionRadius)) * 14.0, -240, 240);
@@ -662,7 +760,7 @@ public sealed class PetWorld
         else
         {
             pet.State = PetState.Idle;
-            pet.Y = FloorY;
+            pet.Y = localFloor;
             pet.Vx = 0;
             pet.Vy = 0;
             pet.RotationDeg = 0;
@@ -684,32 +782,35 @@ public sealed class PetWorld
     }
 
     /// <summary>
-    /// Simulates the exact same symplectic Euler + air drag + wall/ceiling bounce integrator
-    /// as <see cref="StepFlyingBody"/> so the dotted trajectory matches the real flight pixel-for-pixel!
+    /// Simulates the exact same symplectic Euler + air drag + floor/wall/ceiling + pet/pin collision
+    /// integrator as <see cref="StepFlyingBody"/> up to the first impact point so the dotted trajectory
+    /// and target reticle match real flight pixel-for-pixel!
     /// </summary>
-    public List<Point> GetSlingshotTrajectoryPreview(int dotCount = 18)
+    public SlingshotTrajectoryResult GetSlingshotTrajectoryPreview(int maxDots = 40)
     {
-        var pts = new List<Point>(dotCount);
+        var pts = new List<Point>(maxDots);
         if (!IsSlingshotAiming || ActivePet == null)
-            return pts;
+            return new SlingshotTrajectoryResult(pts, null, false, 0.0);
 
         double pullX = ActivePet.X - SlingshotAnchor.X;
-        double pullY = ActivePet.Y - SlingshotAnchor.Y;
-        if (pullX * pullX + pullY * pullY < 196.0)
-            return pts;
+        double pullY = ActivePet.CenterY - SlingshotAnchor.Y;
+        double pullDist = Math.Sqrt(pullX * pullX + pullY * pullY);
+        double powerFrac = Math.Clamp(pullDist / MaxSlingshotPull, 0.0, 1.0);
+        if (pullDist <= 14.0)
+            return new SlingshotTrajectoryResult(pts, null, false, powerFrac);
 
-        double vx = -pullX * SlingshotPower;
-        double vy = -pullY * SlingshotPower;
+        double power = GetActiveSlingshotPower();
+        double vx = -pullX * power;
+        double vy = -pullY * power;
         double x = ActivePet.X;
         double y = ActivePet.Y;
         double r = ActivePet.CollisionRadius;
         double centerOffset = ActivePet.Y - ActivePet.CenterY;
-        double restitution = ActivePet.Restitution;
 
         const double simDt = 1.0 / 240.0; // Matches 60fps * 4 sub-steps
-        const int stepsPerDot = 9;        // ~37.5ms between dots
+        const int stepsPerDot = 7;        // ~29ms between dots (~1.16s total flight preview)
 
-        for (int dot = 0; dot < dotCount; dot++)
+        for (int dot = 0; dot < maxDots; dot++)
         {
             for (int s = 0; s < stepsPerDot; s++)
             {
@@ -719,23 +820,46 @@ public sealed class PetWorld
                 x += vx * simDt;
                 y += vy * simDt;
 
-                if (x < r) { x = r; vx = Math.Abs(vx) * restitution; }
-                else if (x > StageWidth - r) { x = StageWidth - r; vx = -Math.Abs(vx) * restitution; }
+                double cy = y - centerOffset;
 
-                double topLimit = r + centerOffset;
-                if (y < topLimit) { y = topLimit; vy = Math.Abs(vy) * restitution; }
-
-                if (y >= FloorY)
+                // 1. Check collision with other pets / Bowling pins first
+                for (int i = 0; i < _pets.Count; i++)
                 {
-                    pts.Add(new Point(x, FloorY - centerOffset));
-                    return pts;
+                    var other = _pets[i];
+                    if (other == ActivePet || other.State == PetState.Merged)
+                        continue;
+
+                    double ox = other.X - x;
+                    double oy = other.CenterY - cy;
+                    double minDist = r + other.CollisionRadius;
+                    if (ox * ox + oy * oy <= minDist * minDist)
+                    {
+                        var impact = new Point(x, cy);
+                        return new SlingshotTrajectoryResult(pts, impact, true, powerFrac);
+                    }
+                }
+
+                // 2. Side walls or ceiling
+                double topLimit = r + centerOffset;
+                if (x <= r || x >= StageWidth - r || y <= topLimit)
+                {
+                    double ix = Math.Clamp(x, r, StageWidth - r);
+                    double iy = Math.Max(topLimit, y) - centerOffset;
+                    return new SlingshotTrajectoryResult(pts, new Point(ix, iy), false, powerFrac);
+                }
+
+                // 3. Taskbar floor
+                double simFloor = GetFloorYAt(x);
+                if (y >= simFloor)
+                {
+                    return new SlingshotTrajectoryResult(pts, new Point(x, simFloor - centerOffset), false, powerFrac);
                 }
             }
 
             pts.Add(new Point(x, y - centerOffset));
         }
 
-        return pts;
+        return new SlingshotTrajectoryResult(pts, pts.Count > 0 ? pts[^1] : null, false, powerFrac);
     }
 
     public void Step(double dt)
@@ -812,10 +936,11 @@ public sealed class PetWorld
             if (pet.State != PetState.Flying || pet == ActivePet)
                 continue;
 
-            bool onFloor = pet.Y >= FloorY - 0.8;
+            double localFloor = GetFloorYAt(pet.X);
+            bool onFloor = pet.Y >= localFloor - 0.8;
             if (onFloor && Math.Abs(pet.Vy) < 12.0 && Math.Abs(pet.Vx) < 16.0)
             {
-                pet.Y = FloorY;
+                pet.Y = localFloor;
                 pet.Vx = 0;
                 pet.Vy = 0;
                 pet.AngularVelDeg = 0;
@@ -907,9 +1032,10 @@ public sealed class PetWorld
         }
 
         // Taskbar floor collision with velocity-dependent restitution & rolling friction
-        if (pet.Y >= FloorY)
+        double localFloor = GetFloorYAt(pet.X);
+        if (pet.Y >= localFloor)
         {
-            pet.Y = FloorY;
+            pet.Y = localFloor;
             if (pet.Vy > 95.0)
             {
                 double impact = pet.Vy;
@@ -952,7 +1078,7 @@ public sealed class PetWorld
                 continue;
 
             // Ground-tier pins are supported by the taskbar floor
-            if (pin.Y >= FloorY - 4.0)
+            if (pin.Y >= GetFloorYAt(pin.X) - 4.0)
                 continue;
 
             // Upper-tier pins need at least one intact pin or body directly underneath supporting them
@@ -1088,9 +1214,9 @@ public sealed class PetWorld
                 double corrY = ny * corrMag;
 
                 a.X = Math.Clamp(a.X - corrX * invMassA, a.CollisionRadius, StageWidth - a.CollisionRadius);
-                a.Y = Math.Min(FloorY, a.Y - corrY * invMassA);
+                a.Y = Math.Min(GetFloorYAt(a.X), a.Y - corrY * invMassA);
                 b.X = Math.Clamp(b.X + corrX * invMassB, b.CollisionRadius, StageWidth - b.CollisionRadius);
-                b.Y = Math.Min(FloorY, b.Y + corrY * invMassB);
+                b.Y = Math.Min(GetFloorYAt(b.X), b.Y + corrY * invMassB);
 
                 // 2. Relative velocity along contact normal
                 double rvx = b.Vx - a.Vx;
@@ -1326,7 +1452,7 @@ public sealed class PetWorld
         double dx = targetX - blob.X;
         blob.Vx = Math.Clamp(dx * 4.2, -210, 210);
         blob.X += blob.Vx * dt;
-        blob.Y += (FloorY - blob.Y) * Math.Min(1.0, dt * 12.0);
+        blob.Y += (GetFloorYAt(blob.X) - blob.Y) * Math.Min(1.0, dt * 12.0);
         blob.Facing = Math.Abs(blob.Vx) > 8 ? Math.Sign(blob.Vx) : MainCat.Facing;
 
         if (Math.Abs(blob.Vx) > 16)
@@ -1349,7 +1475,7 @@ public sealed class PetWorld
         double centerY = MainCat.CenterY - 24.0;
 
         double targetX = Math.Clamp(centerX + Math.Cos(blob.OrbitAngle) * orbitRx, 26, StageWidth - 26);
-        double targetY = Math.Clamp(centerY + Math.Sin(blob.OrbitAngle) * orbitRy, 40, FloorY);
+        double targetY = Math.Clamp(centerY + Math.Sin(blob.OrbitAngle) * orbitRy, 40, GetFloorYAt(targetX));
 
         blob.X += (targetX - blob.X) * Math.Min(1.0, dt * 10.0);
         blob.Y += (targetY - blob.Y) * Math.Min(1.0, dt * 10.0);
@@ -1366,7 +1492,7 @@ public sealed class PetWorld
 
         double offset = (pet.StackIndex - (MiniBlobCount - 1) * 0.5) * 44.0;
         double targetX = Math.Clamp(MainCat.X + offset, 36, StageWidth - 36);
-        double targetY = FloorY;
+        double targetY = GetFloorYAt(targetX);
 
         double dx = targetX - pet.X;
         double dy = targetY - pet.Y;
@@ -1374,9 +1500,9 @@ public sealed class PetWorld
         pet.Y += dy * Math.Min(1.0, dt * 8.5) - Math.Sin(Math.Min(1.0, Math.Abs(dx) / 140.0) * Math.PI) * 180 * dt;
         pet.Facing = dx >= 0 ? 1 : -1;
 
-        if (Math.Abs(dx) < 8 && Math.Abs(pet.Y - FloorY) < 8)
+        if (Math.Abs(dx) < 8 && Math.Abs(pet.Y - targetY) < 8)
         {
-            pet.Y = FloorY;
+            pet.Y = targetY;
             pet.State = PetState.Idle;
             pet.StateTimer = 2.0 + _rng.NextDouble() * 3.0;
             pet.TriggerSquash(1.20, 0.82);
@@ -1385,7 +1511,7 @@ public sealed class PetWorld
 
     private void UpdatePeekingPet(PetEntity pet, double dt)
     {
-        pet.Y = FloorY;
+        pet.Y = GetFloorYAt(pet.X);
         pet.PeekProgress += (1.0 - pet.PeekProgress) * Math.Min(1.0, dt * 6.5);
         pet.StateTimer -= dt;
 
@@ -1399,7 +1525,7 @@ public sealed class PetWorld
 
     private void UpdateSleepingPet(PetEntity pet, double dt)
     {
-        pet.Y += (FloorY - pet.Y) * Math.Min(1.0, dt * 10.0);
+        pet.Y += (GetFloorYAt(pet.X) - pet.Y) * Math.Min(1.0, dt * 10.0);
         pet.PeekProgress *= Math.Pow(0.05, dt);
         pet.StateTimer -= dt;
 
@@ -1436,12 +1562,13 @@ public sealed class PetWorld
     {
         pet.PeekProgress *= Math.Pow(0.02, dt);
 
-        if (pet.Y < FloorY - 1.0)
+        double localFloor = GetFloorYAt(pet.X);
+        if (pet.Y < localFloor - 14.0)
         {
             pet.State = PetState.Flying;
             return;
         }
-        pet.Y = FloorY;
+        pet.Y += (localFloor - pet.Y) * Math.Min(1.0, dt * 14.0);
 
         pet.StateTimer -= dt;
         if (pet.State == PetState.Walking)

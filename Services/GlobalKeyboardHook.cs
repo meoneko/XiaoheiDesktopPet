@@ -12,11 +12,14 @@ public sealed class GlobalKeyboardHook : IDisposable
 {
     private const int WH_KEYBOARD_LL = 13;
     private const int WM_KEYDOWN = 0x0100;
+    private const int WM_KEYUP = 0x0101;
     private const int WM_SYSKEYDOWN = 0x0104;
+    private const int WM_SYSKEYUP = 0x0105;
 
     private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
 
     private readonly LowLevelKeyboardProc _proc;
+    private readonly HashSet<int> _pressedKeys = new();
     private IntPtr _hookId = IntPtr.Zero;
     private bool _disposed;
 
@@ -53,19 +56,40 @@ public sealed class GlobalKeyboardHook : IDisposable
             UnhookWindowsHookEx(_hookId);
             _hookId = IntPtr.Zero;
         }
+        _pressedKeys.Clear();
     }
 
     private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0 && IsEnabled && (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
+        if (nCode >= 0)
         {
             int vkCode = Marshal.ReadInt32(lParam);
-            string label = MapDisplayLabel(vkCode);
-            KeyPressed?.Invoke(label);
+
+            if (wParam == (IntPtr)WM_KEYUP || wParam == (IntPtr)WM_SYSKEYUP)
+            {
+                _pressedKeys.Remove(vkCode);
+            }
+            else if (IsEnabled && (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
+            {
+                // Ignore auto-repeat while a key is held down, and skip standalone modifier keys
+                // (Shift/Ctrl/Alt/Win — e.g. holding Shift for Slingshot or Alt+Tab).
+                if (_pressedKeys.Add(vkCode) && !IsModifierKey(vkCode))
+                {
+                    string label = MapDisplayLabel(vkCode);
+                    KeyPressed?.Invoke(label);
+                }
+            }
         }
 
         return CallNextHookEx(_hookId, nCode, wParam, lParam);
     }
+
+    private static bool IsModifierKey(int vkCode) => vkCode is
+        0x10 or 0x11 or 0x12 or        // VK_SHIFT, VK_CONTROL, VK_MENU (Alt)
+        0xA0 or 0xA1 or                // VK_LSHIFT, VK_RSHIFT
+        0xA2 or 0xA3 or                // VK_LCONTROL, VK_RCONTROL
+        0xA4 or 0xA5 or                // VK_LMENU, VK_RMENU
+        0x5B or 0x5C;                  // VK_LWIN, VK_RWIN
 
     private static string MapDisplayLabel(int vkCode)
     {

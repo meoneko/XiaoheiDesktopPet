@@ -26,6 +26,7 @@ public sealed class MainWindow : Window
     private double _lastFrameSeconds;
     private double _lastTopmostSyncSeconds;
     private bool _walkInsideTaskbar = true; // True = true Taskbar Pet sitting directly ON the taskbar!
+    private bool _spanAllScreens = true;    // True = span across all connected monitors!
     private bool _wasLeftMouseDownOutside;
     private Point _pointerDownPos;
     private bool _pointerMovedBeyondThreshold;
@@ -69,6 +70,10 @@ public sealed class MainWindow : Window
             _world,
             _keyboardHook,
             () => _bubbleMenu.ShowNear(new Point(_world.MainCat.X, _world.MainCat.CenterY), ActualWidth, ActualHeight),
+            () => _bubbleMenu.MenuStyle,
+            style => _bubbleMenu.SetMenuStyle(style),
+            () => _spanAllScreens,
+            SetSpanAllScreens,
             SetWalkInsideTaskbar,
             TogglePetVisibility,
             ExitApplication);
@@ -122,23 +127,35 @@ public sealed class MainWindow : Window
         _world.Sound.PlayPoke();
     }
 
+    private void SetSpanAllScreens(bool spanAllScreens)
+    {
+        _spanAllScreens = spanAllScreens;
+        SyncToPrimaryScreen();
+
+        string label = spanAllScreens ? "🖥️ Chạy trên tất cả màn hình!" : "🖥️ Chỉ chạy màn hình chính!";
+        _world.SpawnFloatingText(_world.MainCat.X, _world.MainCat.HeadTopY - 22, label, Color.FromRgb(56, 132, 198));
+        _world.Sound.PlayPoke();
+    }
+
     private void SyncToPrimaryScreen()
     {
-        Left = 0;
-        Top = 0;
-        Width = SystemParameters.PrimaryScreenWidth;
-        Height = SystemParameters.PrimaryScreenHeight;
+        if (_spanAllScreens)
+        {
+            Left = SystemParameters.VirtualScreenLeft;
+            Top = SystemParameters.VirtualScreenTop;
+            Width = SystemParameters.VirtualScreenWidth;
+            Height = SystemParameters.VirtualScreenHeight;
+        }
+        else
+        {
+            Left = 0;
+            Top = 0;
+            Width = SystemParameters.PrimaryScreenWidth;
+            Height = SystemParameters.PrimaryScreenHeight;
+        }
 
-        Rect taskbar = Win32Interop.GetTaskbarBoundsInDips(this);
-
-        // True Taskbar Pet placement:
-        // - _walkInsideTaskbar = true: pets sit directly ON the Windows Taskbar strip (paws resting near taskbar bottom)
-        // - _walkInsideTaskbar = false: pets stand along the upper lip of the Windows Taskbar
-        double floorY = _walkInsideTaskbar
-            ? Math.Clamp(taskbar.Bottom - 2.0, 120, Height - 2.0)
-            : Math.Clamp(taskbar.Top + 3.0, 120, Height - 36.0);
-
-        _world.UpdateStageBounds(Width, Height, floorY);
+        var (bands, primaryFloorY) = Win32Interop.GetMonitorFloorBandsInWindowDips(this, _walkInsideTaskbar, _spanAllScreens);
+        _world.UpdateStageBounds(Width, Height, primaryFloorY, bands);
     }
 
     private void OnCompositionRendering(object? sender, EventArgs e)
@@ -152,9 +169,9 @@ public sealed class MainWindow : Window
         if (dt <= 0)
             return;
 
-        // Periodically re-assert HWND_TOPMOST (without stealing focus) so clicking the Windows Taskbar
-        // or Start Menu never buries our taskbar pet behind Shell_TrayWnd!
-        if (now - _lastTopmostSyncSeconds > 0.45)
+        // Keep pet at the outermost topmost layer (above all apps & Taskbar),
+        // automatically yielding right underneath any open taskbar/tray popup menu.
+        if (now - _lastTopmostSyncSeconds > 0.15)
         {
             _lastTopmostSyncSeconds = now;
             Win32Interop.EnsureAboveTaskbar(this);
@@ -162,6 +179,13 @@ public sealed class MainWindow : Window
 
         Point cursor = Win32Interop.GetCursorPositionInDips(this);
         _world.CursorPos = cursor;
+
+        // Allow cancelling slingshot aiming anytime via Esc
+        if (_world.IsSlingshotAiming && Win32Interop.IsEscapePressed())
+        {
+            _stage.ReleaseMouseCapture();
+            _world.CancelPointerInteraction();
+        }
 
         // Auto-dismiss bubble menu when user presses Esc or clicks anywhere outside the menu (even on other apps)
         if (_bubbleMenu.IsMenuOpen)
@@ -248,6 +272,15 @@ public sealed class MainWindow : Window
 
     private void OnStageMouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
+        // Right-clicking while aiming slingshot cancels the shot cleanly without opening the menu
+        if (_world.IsSlingshotAiming)
+        {
+            _stage.ReleaseMouseCapture();
+            _world.CancelPointerInteraction();
+            e.Handled = true;
+            return;
+        }
+
         Point pos = e.GetPosition(_stage);
         PetEntity? hit = _world.HitTestPet(pos);
         if (hit == null)

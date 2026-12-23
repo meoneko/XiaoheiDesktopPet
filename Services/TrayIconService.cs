@@ -13,18 +13,33 @@ namespace XiaoheiDesktopPet.Services;
 public sealed class TrayIconService : IDisposable
 {
     private readonly WinForms.NotifyIcon _notifyIcon;
+    private readonly WinForms.ContextMenuStrip _contextMenu;
     private readonly PetWorld _world;
     private readonly GlobalKeyboardHook _keyboardHook;
     private readonly Action _openBubbleMenu;
+    private readonly Func<BubbleMenuStyle> _getMenuStyle;
+    private readonly Action<BubbleMenuStyle> _setMenuStyle;
+    private readonly Func<bool> _getSpanAllScreens;
+    private readonly Action<bool> _setSpanAllScreens;
     private readonly Action<bool> _setWalkInsideTaskbar;
     private readonly Action _toggleVisibility;
     private readonly Action _exitApp;
+    private WinForms.ToolStripMenuItem? _nekoCardMenuItem;
+    private WinForms.ToolStripMenuItem? _radialWheelMenuItem;
+    private WinForms.ToolStripMenuItem? _allScreensMenuItem;
+    private WinForms.ToolStripMenuItem? _primaryScreenMenuItem;
     private bool _disposed;
+
+    public bool IsMenuOpen => _contextMenu.Visible;
 
     public TrayIconService(
         PetWorld world,
         GlobalKeyboardHook keyboardHook,
         Action openBubbleMenu,
+        Func<BubbleMenuStyle> getMenuStyle,
+        Action<BubbleMenuStyle> setMenuStyle,
+        Func<bool> getSpanAllScreens,
+        Action<bool> setSpanAllScreens,
         Action<bool> setWalkInsideTaskbar,
         Action toggleVisibility,
         Action exitApp)
@@ -32,16 +47,23 @@ public sealed class TrayIconService : IDisposable
         _world = world;
         _keyboardHook = keyboardHook;
         _openBubbleMenu = openBubbleMenu;
+        _getMenuStyle = getMenuStyle;
+        _setMenuStyle = setMenuStyle;
+        _getSpanAllScreens = getSpanAllScreens;
+        _setSpanAllScreens = setSpanAllScreens;
         _setWalkInsideTaskbar = setWalkInsideTaskbar;
         _toggleVisibility = toggleVisibility;
         _exitApp = exitApp;
+
+        _contextMenu = BuildContextMenu();
+        _contextMenu.Opening += (_, _) => SyncMenuChecks();
 
         _notifyIcon = new WinForms.NotifyIcon
         {
             Icon = CreateCuteCatTrayIcon(),
             Text = "Xiaohei Desktop Pet (Chuột phải mèo để mở menu)",
             Visible = true,
-            ContextMenuStrip = BuildContextMenu()
+            ContextMenuStrip = _contextMenu
         };
 
         _notifyIcon.DoubleClick += (_, _) => _toggleVisibility();
@@ -52,6 +74,25 @@ public sealed class TrayIconService : IDisposable
         var menu = new WinForms.ContextMenuStrip();
 
         menu.Items.Add("💬 Mở menu bong bóng", null, (_, _) => RunUi(_openBubbleMenu));
+
+        // Bubble menu layout style switcher
+        var menuStyleItem = new WinForms.ToolStripMenuItem("🎛️ Kiểu menu bong bóng");
+        _nekoCardMenuItem = new WinForms.ToolStripMenuItem("Thẻ kính mờ (Neko Glass Card)", null, (_, _) => RunUi(() => _setMenuStyle(BubbleMenuStyle.NekoGlassCard)));
+        _radialWheelMenuItem = new WinForms.ToolStripMenuItem("Vòng tròn game (Radial Cat Wheel)", null, (_, _) => RunUi(() => _setMenuStyle(BubbleMenuStyle.RadialCatWheel)));
+        menuStyleItem.DropDownItems.Add(_nekoCardMenuItem);
+        menuStyleItem.DropDownItems.Add(_radialWheelMenuItem);
+        menu.Items.Add(menuStyleItem);
+
+        // Multi-monitor span mode
+        var monitorItem = new WinForms.ToolStripMenuItem("🖥️ Màn hình hiển thị");
+        _allScreensMenuItem = new WinForms.ToolStripMenuItem("Tất cả màn hình (Chạy xuyên màn)", null, (_, _) => RunUi(() => _setSpanAllScreens(true)));
+        _primaryScreenMenuItem = new WinForms.ToolStripMenuItem("Chỉ màn hình chính", null, (_, _) => RunUi(() => _setSpanAllScreens(false)));
+        monitorItem.DropDownItems.Add(_allScreensMenuItem);
+        monitorItem.DropDownItems.Add(_primaryScreenMenuItem);
+        menu.Items.Add(monitorItem);
+
+        SyncMenuChecks();
+
         menu.Items.Add(new WinForms.ToolStripSeparator());
 
         // Taskbar placement mode
@@ -92,7 +133,7 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(countItem);
 
         // Sound Theme
-        var soundItem = new WinForms.ToolStripMenuItem("🔊 Âm thanh gõ phím & hiệu ứng");
+        var soundItem = new WinForms.ToolStripMenuItem("🔊 Âm thanh gõ phím && hiệu ứng");
         soundItem.DropDownItems.Add("Soft Pop (Êm tai)", null, (_, _) => { _world.Sound.Enabled = true; _world.Sound.Theme = SoundTheme.SoftPop; });
         soundItem.DropDownItems.Add("Marimba (Nhẹ nhàng)", null, (_, _) => { _world.Sound.Enabled = true; _world.Sound.Theme = SoundTheme.Marimba; });
         soundItem.DropDownItems.Add("Cat Chirp (Meow nhẹ)", null, (_, _) => { _world.Sound.Enabled = true; _world.Sound.Theme = SoundTheme.CatChirp; });
@@ -115,6 +156,21 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add("✕ Thoát", null, (_, _) => _exitApp());
 
         return menu;
+    }
+
+    private void SyncMenuChecks()
+    {
+        var current = _getMenuStyle();
+        if (_nekoCardMenuItem != null)
+            _nekoCardMenuItem.Checked = current == BubbleMenuStyle.NekoGlassCard;
+        if (_radialWheelMenuItem != null)
+            _radialWheelMenuItem.Checked = current == BubbleMenuStyle.RadialCatWheel;
+
+        bool spanAll = _getSpanAllScreens();
+        if (_allScreensMenuItem != null)
+            _allScreensMenuItem.Checked = spanAll;
+        if (_primaryScreenMenuItem != null)
+            _primaryScreenMenuItem.Checked = !spanAll;
     }
 
     private static void RunUi(Action action)

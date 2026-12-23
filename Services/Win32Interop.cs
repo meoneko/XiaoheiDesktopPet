@@ -1,19 +1,28 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Interop;
+using XiaoheiDesktopPet.Models;
+using WinForms = System.Windows.Forms;
 
 namespace XiaoheiDesktopPet.Services;
 
 /// <summary>
 /// Win32 P/Invoke helpers for:
-/// - Staying strictly above the Windows Taskbar (Shell_TrayWnd) without stealing focus
+/// - Keeping the pet as the outermost topmost overlay above all apps and the Taskbar,
+///   while automatically yielding directly beneath open taskbar/tray popup menus
 /// - Detecting exact Taskbar bounds (even when resized or moved)
 /// - DPI-aware global cursor tracking and Shift-key / mouse-button state detection
 /// </summary>
 public static class Win32Interop
 {
+    private const int GWL_STYLE = -16;
     private const int GWL_EXSTYLE = -20;
+    private const uint WS_POPUP = 0x80000000;
+    private const int WS_EX_TOPMOST = 0x00000008;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
+    private const uint GW_HWNDNEXT = 2;
+    private const int DWMWA_CLOAKED = 14;
     private const int VK_SHIFT = 0x10;
     private const int VK_LBUTTON = 0x01;
     private const int VK_ESCAPE = 0x1B;
@@ -54,6 +63,22 @@ public static class Win32Interop
     private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);
 
     [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr GetTopWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
+
+    [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
@@ -82,8 +107,9 @@ public static class Win32Interop
     }
 
     /// <summary>
-    /// Re-asserts HWND_TOPMOST without activating the window so the pet remains rendered
-    /// cleanly ON TOP of the Windows Taskbar (Shell_TrayWnd) even after clicking Start or tray icons.
+    /// Keeps the pet window at the very top of the Z-order (above all apps and the Taskbar).
+    /// Whenever a taskbar/tray popup menu or system menu is open, places the menu as the
+    /// outermost layer and keeps the pet immediately beneath that menu (still above all apps &amp; Taskbar).
     /// </summary>
     public static void EnsureAboveTaskbar(Window window)
     {
@@ -91,8 +117,173 @@ public static class Win32Interop
         if (handle == IntPtr.Zero)
             return;
 
-        SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        IntPtr lowestOpenMenu = FindLowestVisibleTopmostMenu(handle);
+
+        if (lowestOpenMenu != IntPtr.Zero)
+        {
+            // Ensure we are in the topmost band first, then sit immediately below the open menu.
+            if ((GetWindowLong(handle, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0)
+            {
+                SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+
+            if (GetWindow(lowestOpenMenu, GW_HWNDNEXT) != handle)
+            {
+                SetWindowPos(handle, lowestOpenMenu, 0, 0, 0, 0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+            return;
+        }
+
+        // No popup menu is open: keep the pet at the absolute outermost layer (above all apps & Taskbar).
+        if (GetTopWindow(IntPtr.Zero) != handle || (GetWindowLong(handle, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0)
+        {
+            SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+    }
+
+    private static IntPtr FindLowestVisibleTopmostMenu(IntPtr selfHwnd)
+    {
+        IntPtr lowestMenu = IntPtr.Zero;
+        IntPtr current = GetTopWindow(IntPtr.Zero);
+        var classBuf = new StringBuilder(128);
+        int guard = 0;
+
+        while (current != IntPtr.Zero && guard++ < 128)
+        {
+            int exStyle = GetWindowLong(current, GWL_EXSTYLE);
+            if ((exStyle & WS_EX_TOPMOST) == 0)
+                break; // Reached the end of the topmost Z-order band
+
+            if (current != selfHwnd && IsVisiblePopupMenu(current, classBuf))
+            {
+                lowestMenu = current;
+            }
+
+            current = GetWindow(current, GW_HWNDNEXT);
+        }
+
+        return lowestMenu;
+    }
+
+    private static bool IsVisiblePopupMenu(IntPtr hwnd, StringBuilder classBuf)
+    {
+        if (!IsWindowVisible(hwnd))
+            return false;
+
+        if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+            return false;
+
+        if (!GetWindowRect(hwnd, out RECT r) || r.Right - r.Left <= 4 || r.Bottom - r.Top <= 4)
+            return false;
+
+        classBuf.Clear();
+        if (GetClassName(hwnd, classBuf, classBuf.Capacity) <= 0)
+            return false;
+
+        string cls = classBuf.ToString();
+
+        // Standard Win32 context menus, tray overflow popups, and Windows 11 modern XAML menus/flyouts
+        if (cls is "#32768"
+            or "NotifyIconOverflowWindow"
+            or "TopLevelWindowForOverflowXamlIsland"
+            or "Xaml_WindowedPopupClass"
+            or "Windows.UI.Core.CoreWindow")
+        {
+            return true;
+        }
+
+        // WinForms ContextMenuStrip & submenus (and similar popup menus from tray apps)
+        if (cls.StartsWith("WindowsForms10.Window.", StringComparison.Ordinal))
+        {
+            uint style = unchecked((uint)GetWindowLong(hwnd, GWL_STYLE));
+            if ((style & WS_POPUP) != 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Computes per-monitor taskbar floor bands converted into window-local DIPs.
+    /// Supports both multi-monitor virtual desktop spanning and single primary-screen mode.
+    /// </summary>
+    public static (List<MonitorFloorBand> Bands, double PrimaryFloorY) GetMonitorFloorBandsInWindowDips(
+        Window window,
+        bool walkInsideTaskbar,
+        bool spanAllScreens)
+    {
+        var source = PresentationSource.FromVisual(window);
+        Matrix? transform = source?.CompositionTarget?.TransformFromDevice;
+
+        Point ToWindowDip(double devX, double devY)
+        {
+            Point dip = transform.HasValue
+                ? transform.Value.Transform(new Point(devX, devY))
+                : new Point(devX, devY);
+            return new Point(dip.X - window.Left, dip.Y - window.Top);
+        }
+
+        var screens = spanAllScreens
+            ? WinForms.Screen.AllScreens
+            : new[] { WinForms.Screen.PrimaryScreen ?? WinForms.Screen.AllScreens[0] };
+
+        // Check actual Shell_TrayWnd bounds for the primary screen when available
+        IntPtr trayHwnd = FindWindow("Shell_TrayWnd", null);
+        RECT primaryTrayPx = default;
+        bool hasPrimaryTrayRect = trayHwnd != IntPtr.Zero
+                                  && GetWindowRect(trayHwnd, out primaryTrayPx)
+                                  && primaryTrayPx.Right > primaryTrayPx.Left
+                                  && primaryTrayPx.Bottom > primaryTrayPx.Top;
+        RECT trayPx = primaryTrayPx;
+
+        var bands = new List<MonitorFloorBand>(screens.Length);
+        double primaryFloorY = Math.Max(120, window.Height - 2.0);
+
+        foreach (var screen in screens)
+        {
+            var b = screen.Bounds;
+            var w = screen.WorkingArea;
+
+            Point bTL = ToWindowDip(b.Left, b.Top);
+            Point bBR = ToWindowDip(b.Right, b.Bottom);
+            Point wBR = ToWindowDip(w.Right, w.Bottom);
+
+            double taskbarTop = wBR.Y < bBR.Y - 4.0 ? wBR.Y : bBR.Y - 40.0;
+            double taskbarBottom = bBR.Y;
+
+            if (screen.Primary && hasPrimaryTrayRect)
+            {
+                Point tTL = ToWindowDip(trayPx.Left, trayPx.Top);
+                Point tBR = ToWindowDip(trayPx.Right, trayPx.Bottom);
+                taskbarTop = tTL.Y;
+                taskbarBottom = tBR.Y;
+            }
+
+            double floorY = walkInsideTaskbar
+                ? Math.Clamp(taskbarBottom - 2.0, bTL.Y + 120.0, window.Height - 2.0)
+                : Math.Clamp(taskbarTop + 3.0, bTL.Y + 120.0, window.Height - 36.0);
+
+            bands.Add(new MonitorFloorBand(bTL.X, bBR.X, bTL.Y, floorY, screen.Primary));
+
+            if (screen.Primary)
+                primaryFloorY = floorY;
+        }
+
+        if (bands.Count == 0)
+        {
+            Rect taskbar = GetTaskbarBoundsInDips(window);
+            double floorY = walkInsideTaskbar
+                ? Math.Clamp(taskbar.Bottom - window.Top - 2.0, 120, window.Height - 2.0)
+                : Math.Clamp(taskbar.Top - window.Top + 3.0, 120, window.Height - 36.0);
+            bands.Add(new MonitorFloorBand(0, window.Width, 0, floorY, true));
+            primaryFloorY = floorY;
+        }
+
+        bands.Sort((a, b) => a.Left.CompareTo(b.Left));
+        return (bands, primaryFloorY);
     }
 
     /// <summary>
