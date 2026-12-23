@@ -88,6 +88,35 @@ public sealed class PartSplitterServiceTests : IDisposable
     }
 
     [Fact]
+    public void Split_adds_overlapping_joint_margins_so_rotations_never_open_hard_seams()
+    {
+        using var character = CreateSolidTransparentSquare(200, 200, BodyColor);
+        var bounds = new PartSplitBounds
+        {
+            EarBottomY = 0.30,
+            HeadBottomY = 0.55,
+            LeftEarRightX = 0.40,
+            RightEarLeftX = 0.60,
+            TailSplitX = 0.70
+        };
+
+        var splitter = new PartSplitterService();
+        using SplitPartSet parts = splitter.Split(character, bounds);
+
+        // Neck joint (y=106 is 4px above headBottomPx=110): both head core and body overlap.
+        Assert.True(parts.MainHeadCore.GetPixel(100, 106).Alpha > 0);
+        Assert.True(parts.MainBody.GetPixel(100, 106).Alpha > 0);
+
+        // Tail joint (x=136 is 4px left of tailSplitPx=140): both body and tail overlap.
+        Assert.True(parts.MainBody.GetPixel(136, 150).Alpha > 0);
+        Assert.True(parts.MainTail.GetPixel(136, 150).Alpha > 0);
+
+        // Left ear joint (y=64 is 4px below earBottomPx=60): both ear and head core overlap.
+        Assert.True(parts.MainEarLeft.GetPixel(50, 64).Alpha > 0);
+        Assert.True(parts.MainHeadCore.GetPixel(50, 64).Alpha > 0);
+    }
+
+    [Fact]
     public void Export_with_split_bounds_writes_split_parts_preserves_rig_and_respects_external_override()
     {
         using var rawCharacter = CreateColorCodedCharacter(200, 200, SolidWhite);

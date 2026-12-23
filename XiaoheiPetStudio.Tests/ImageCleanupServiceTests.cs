@@ -95,6 +95,30 @@ public sealed class ImageCleanupServiceTests
         Assert.InRange(center.Green, 105, 135);
     }
 
+    [Fact]
+    public void Cleanup_preserves_creamy_white_calico_fur_adjacent_to_white_background()
+    {
+        var creamFur = new SKColor(250, 240, 220, 255);
+        using var source = new SKBitmap(160, 160, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        using (var canvas = new SKCanvas(source))
+        {
+            canvas.Clear(SolidWhite);
+            using var furPaint = new SKPaint
+            {
+                Color = creamFur,
+                IsAntialias = false,
+                Style = SKPaintStyle.Fill
+            };
+            canvas.DrawCircle(80, 80, 45, furPaint);
+        }
+
+        var service = new ImageCleanupService();
+        using var cleaned = service.Process(source, new ImageCleanupOptions { CropToContentBounds = false });
+
+        Assert.Equal(0, cleaned.GetPixel(0, 0).Alpha);
+        Assert.Equal(255, cleaned.GetPixel(80, 80).Alpha);
+    }
+
     private static SKBitmap CreateSyntheticCharacterBitmap(int width, int height)
     {
         var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);

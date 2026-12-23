@@ -6,10 +6,16 @@ namespace XiaoheiPetStudio.Services;
 
 /// <summary>
 /// Slices a cleaned transparent character bitmap into aligned articulated layers
-/// (head, head core, left/right ears, body, tail) using normalized split guides.
+/// (head, head core, left/right ears, body, tail) using normalized split guides
+/// with overlapping, feathered joint margins so rotations never expose hard seams.
 /// </summary>
 public sealed class PartSplitterService
 {
+    private const double JointOverlapRatio = 0.045;
+    private const double JointFeatherRatio = 0.025;
+    private const int MinOverlapPixels = 3;
+    private const int MinFeatherPixels = 2;
+
     public SplitPartSet Split(SKBitmap cleanedCharacter, PartSplitBounds bounds)
     {
         ArgumentNullException.ThrowIfNull(cleanedCharacter);
@@ -31,6 +37,11 @@ public sealed class PartSplitterService
         int rightEarLeftPx = (int)Math.Round(clamped.RightEarLeftX * (width - 1));
         int tailSplitPx = (int)Math.Round(clamped.TailSplitX * (width - 1));
 
+        int overlapX = Math.Max(MinOverlapPixels, (int)Math.Round(width * JointOverlapRatio));
+        int overlapY = Math.Max(MinOverlapPixels, (int)Math.Round(height * JointOverlapRatio));
+        int featherX = Math.Max(MinFeatherPixels, (int)Math.Round(width * JointFeatherRatio));
+        int featherY = Math.Max(MinFeatherPixels, (int)Math.Round(height * JointFeatherRatio));
+
         SKColor[] sourcePixels = cleanedCharacter.Pixels;
         var headPixels = new SKColor[totalPixels];
         var headCorePixels = new SKColor[totalPixels];
@@ -51,35 +62,62 @@ public sealed class PartSplitterService
                     continue;
                 }
 
-                if (y <= headBottomPx)
+                // Full head layer (head core + both ears) with soft feathered chin overlap.
+                double headBottomAlpha = ComputeUpperMaskAlpha(y, headBottomPx, featherY);
+                if (headBottomAlpha > 0.0)
                 {
-                    headPixels[index] = pixel;
-                    bool inEarBand = y <= earBottomPx;
-                    bool inLeftEar = inEarBand && (x <= leftEarRightPx);
-                    bool inRightEar = inEarBand && (x >= rightEarLeftPx);
+                    headPixels[index] = ScaleAlpha(pixel, headBottomAlpha);
 
-                    if (inLeftEar)
+                    // Left ear extends slightly down/right behind head core with feathered root.
+                    double leftEarYAlpha = ComputeUpperMaskAlpha(y, earBottomPx + overlapY, featherY);
+                    double leftEarXAlpha = ComputeUpperMaskAlpha(x, leftEarRightPx + overlapX, featherX);
+                    double leftEarAlpha = Math.Min(headBottomAlpha, Math.Min(leftEarYAlpha, leftEarXAlpha));
+                    if (leftEarAlpha > 0.0)
                     {
-                        earLeftPixels[index] = pixel;
+                        earLeftPixels[index] = ScaleAlpha(pixel, leftEarAlpha);
                     }
-                    else if (inRightEar)
+
+                    // Right ear extends slightly down/left behind head core with feathered root.
+                    double rightEarYAlpha = ComputeUpperMaskAlpha(y, earBottomPx + overlapY, featherY);
+                    double rightEarXAlpha = ComputeLowerMaskAlpha(x, rightEarLeftPx - overlapX, featherX);
+                    double rightEarAlpha = Math.Min(headBottomAlpha, Math.Min(rightEarYAlpha, rightEarXAlpha));
+                    if (rightEarAlpha > 0.0)
                     {
-                        earRightPixels[index] = pixel;
+                        earRightPixels[index] = ScaleAlpha(pixel, rightEarAlpha);
                     }
-                    else
+
+                    // Head core excludes the upper-outer ear regions with a soft feathered boundary.
+                    double inLeftEarCore = Math.Min(
+                        ComputeUpperMaskAlpha(y, earBottomPx, featherY),
+                        ComputeUpperMaskAlpha(x, leftEarRightPx, featherX));
+                    double inRightEarCore = Math.Min(
+                        ComputeUpperMaskAlpha(y, earBottomPx, featherY),
+                        ComputeLowerMaskAlpha(x, rightEarLeftPx, featherX));
+                    double earExclusion = Math.Max(inLeftEarCore, inRightEarCore);
+                    double headCoreAlpha = headBottomAlpha * (1.0 - earExclusion);
+                    if (headCoreAlpha > 0.0)
                     {
-                        headCorePixels[index] = pixel;
+                        headCorePixels[index] = ScaleAlpha(pixel, headCoreAlpha);
                     }
                 }
-                else
+
+                // Body extends upward into the neck underneath the head so head tilt never opens a crack.
+                double bodyTopAlpha = ComputeLowerMaskAlpha(y, headBottomPx - overlapY, featherY);
+                if (bodyTopAlpha > 0.0)
                 {
-                    if (x >= tailSplitPx)
+                    double bodyRightAlpha = ComputeUpperMaskAlpha(x, tailSplitPx, featherX);
+                    double bodyAlpha = Math.Min(bodyTopAlpha, bodyRightAlpha);
+                    if (bodyAlpha > 0.0)
                     {
-                        tailPixels[index] = pixel;
+                        bodyPixels[index] = ScaleAlpha(pixel, bodyAlpha);
                     }
-                    else
+
+                    // Tail extends leftward into the hip underneath the body so tail wag never opens a crack.
+                    double tailLeftAlpha = ComputeLowerMaskAlpha(x, tailSplitPx - overlapX, featherX);
+                    double tailAlpha = Math.Min(ComputeLowerMaskAlpha(y, headBottomPx, featherY), tailLeftAlpha);
+                    if (tailAlpha > 0.0)
                     {
-                        bodyPixels[index] = pixel;
+                        tailPixels[index] = ScaleAlpha(pixel, tailAlpha);
                     }
                 }
             }
@@ -92,6 +130,49 @@ public sealed class PartSplitterService
             CreateBitmap(width, height, earRightPixels),
             CreateBitmap(width, height, bodyPixels),
             CreateBitmap(width, height, tailPixels));
+    }
+
+    private static double ComputeUpperMaskAlpha(int coord, int boundary, int feather)
+    {
+        if (coord <= boundary)
+        {
+            return 1.0;
+        }
+
+        int beyond = coord - boundary;
+        if (beyond >= feather)
+        {
+            return 0.0;
+        }
+
+        return 1.0 - ((double)beyond / feather);
+    }
+
+    private static double ComputeLowerMaskAlpha(int coord, int boundary, int feather)
+    {
+        if (coord >= boundary)
+        {
+            return 1.0;
+        }
+
+        int before = boundary - coord;
+        if (before >= feather)
+        {
+            return 0.0;
+        }
+
+        return 1.0 - ((double)before / feather);
+    }
+
+    private static SKColor ScaleAlpha(SKColor pixel, double factor)
+    {
+        if (factor >= 0.999)
+        {
+            return pixel;
+        }
+
+        byte scaled = (byte)Math.Clamp((int)Math.Round(pixel.Alpha * factor), 0, 255);
+        return new SKColor(pixel.Red, pixel.Green, pixel.Blue, scaled);
     }
 
     private static SKBitmap CreateBitmap(int width, int height, SKColor[] pixels)

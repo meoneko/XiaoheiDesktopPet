@@ -6,9 +6,9 @@ namespace XiaoheiPetStudio.Models;
 /// </summary>
 public sealed class ImageCleanupOptions
 {
-    public const int DefaultBackgroundColorTolerance = 36;
+    public const int DefaultBackgroundColorTolerance = 20;
     public const int DefaultAntiHaloPasses = 2;
-    public const int DefaultAntiHaloColorTolerance = 68;
+    public const int DefaultAntiHaloColorTolerance = 52;
     public const byte DefaultAlphaCutoff = 12;
 
     /// <summary>
