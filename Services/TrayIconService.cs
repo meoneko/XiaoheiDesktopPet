@@ -24,6 +24,7 @@ public sealed class TrayIconService : IDisposable
     private readonly Action<bool> _setWalkInsideTaskbar;
     private readonly Action _toggleVisibility;
     private readonly Action _exitApp;
+    private readonly Action? _openPetStudio;
     private WinForms.ToolStripMenuItem? _nekoCardMenuItem;
     private WinForms.ToolStripMenuItem? _radialWheelMenuItem;
     private WinForms.ToolStripMenuItem? _allScreensMenuItem;
@@ -43,7 +44,8 @@ public sealed class TrayIconService : IDisposable
         Action<bool> setSpanAllScreens,
         Action<bool> setWalkInsideTaskbar,
         Action toggleVisibility,
-        Action exitApp)
+        Action exitApp,
+        Action? openPetStudio = null)
     {
         _world = world;
         _keyboardHook = keyboardHook;
@@ -55,6 +57,7 @@ public sealed class TrayIconService : IDisposable
         _setWalkInsideTaskbar = setWalkInsideTaskbar;
         _toggleVisibility = toggleVisibility;
         _exitApp = exitApp;
+        _openPetStudio = openPetStudio;
 
         _contextMenu = BuildContextMenu();
         _contextMenu.Opening += (_, _) => SyncMenuChecks();
@@ -146,6 +149,11 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(kbToggle);
 
         menu.Items.Add(new WinForms.ToolStripSeparator());
+        if (_openPetStudio != null)
+        {
+            menu.Items.Add("🎨 Mở XiaoheiPetStudio", null, (_, _) => RunUi(_openPetStudio));
+        }
+
         menu.Items.Add("📣 Gọi tất cả về", null, (_, _) => RunUi(() => _world.RecallAll()));
         menu.Items.Add("👁️ Ẩn / Hiện thú cưng", null, (_, _) => _toggleVisibility());
         menu.Items.Add(new WinForms.ToolStripSeparator());

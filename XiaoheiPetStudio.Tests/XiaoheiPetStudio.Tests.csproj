@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -23,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\XiaoheiDesktopPet.Contracts\XiaoheiDesktopPet.Contracts.csproj" />
     <ProjectReference Include="..\XiaoheiPetStudio\XiaoheiPetStudio.csproj" />
+    <ProjectReference Include="..\XiaoheiDesktopPet.csproj" />
   </ItemGroup>
 
 </Project>
