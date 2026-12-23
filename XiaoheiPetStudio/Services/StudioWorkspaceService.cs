@@ -19,6 +19,7 @@ public sealed class StudioWorkspaceService : IDisposable
 
     private SKBitmap? _rawSourceBitmap;
     private SKBitmap? _cleanedPreviewBitmap;
+    private WalkBakeResult? _bakedWalkSheet;
     private bool _disposed;
 
     public StudioWorkspaceService(ImageCleanupService cleanupService, AtomicPackExporter exporter)
@@ -39,6 +40,26 @@ public sealed class StudioWorkspaceService : IDisposable
     public CharacterRigConfig RigConfig { get; set; } = new();
     public PartSplitBounds SplitBounds { get; set; } = new();
     public bool EnableAutoSplit { get; set; } = true;
+    public WalkBakeResult? BakedWalkSheet => _bakedWalkSheet;
+
+    public void SetBakedWalkSheet(WalkBakeResult result)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(result);
+
+        if (!ReferenceEquals(_bakedWalkSheet, result))
+        {
+            _bakedWalkSheet?.Dispose();
+            _bakedWalkSheet = result;
+        }
+    }
+
+    public void ClearBakedWalkSheet()
+    {
+        ThrowIfDisposed();
+        _bakedWalkSheet?.Dispose();
+        _bakedWalkSheet = null;
+    }
 
     public void LoadRawImage(string filePath)
     {
@@ -164,6 +185,8 @@ public sealed class StudioWorkspaceService : IDisposable
             PartOverrides = partSources,
             SplitBounds = EnableAutoSplit ? SplitBounds : null,
             RigConfig = RigConfig,
+            WalkSheet = _bakedWalkSheet?.Config,
+            WalkSheetBitmap = _bakedWalkSheet?.SheetBitmap,
             CleanupOptions = CleanupOptions
         };
 
@@ -182,6 +205,8 @@ public sealed class StudioWorkspaceService : IDisposable
         _rawSourceBitmap = null;
         _cleanedPreviewBitmap?.Dispose();
         _cleanedPreviewBitmap = null;
+        _bakedWalkSheet?.Dispose();
+        _bakedWalkSheet = null;
 
         foreach (var item in _partOverrides.Values)
         {

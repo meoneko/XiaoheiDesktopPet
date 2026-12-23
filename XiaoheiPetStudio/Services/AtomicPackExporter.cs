@@ -101,10 +101,11 @@ public sealed class AtomicPackExporter
 
         bool hasRaw = request.RawSourceImage is not null;
         bool hasOverrides = (request.PartOverrides is not null) && (request.PartOverrides.Count > 0);
-        if (!hasRaw && !hasOverrides)
+        bool hasWalkSheet = request.WalkSheetBitmap is not null;
+        if (!hasRaw && !hasOverrides && !hasWalkSheet)
         {
             throw new ArgumentException(
-                "At least a RawSourceImage or one PartOverride must be provided.",
+                "At least a RawSourceImage, PartOverride, or WalkSheetBitmap must be provided.",
                 nameof(request));
         }
     }
@@ -146,21 +147,29 @@ public sealed class AtomicPackExporter
             }
         }
 
-        if (request.PartOverrides is null)
+        if (request.PartOverrides is not null)
         {
-            return;
+            foreach (KeyValuePair<CharacterPartKind, PartImageSource> entry in request.PartOverrides)
+            {
+                string fileName = CharacterPartCatalog.GetFileName(entry.Key);
+                ImageCleanupOptions partOptions = CreatePartCleanupOptions(
+                    request.CleanupOptions,
+                    entry.Value.RequiresBackgroundRemoval);
+
+                using SKBitmap processed = _cleanupService.Process(entry.Value.Bitmap, partOptions);
+                WritePng(processed, Path.Combine(stagingDirectory, fileName));
+                exportedFiles.Add(fileName);
+            }
         }
 
-        foreach (KeyValuePair<CharacterPartKind, PartImageSource> entry in request.PartOverrides)
+        if (request.WalkSheetBitmap is not null)
         {
-            string fileName = CharacterPartCatalog.GetFileName(entry.Key);
-            ImageCleanupOptions partOptions = CreatePartCleanupOptions(
-                request.CleanupOptions,
-                entry.Value.RequiresBackgroundRemoval);
+            string walkFileName = ((request.WalkSheet is not null) && !string.IsNullOrWhiteSpace(request.WalkSheet.File))
+                ? Path.GetFileName(request.WalkSheet.File.Trim())
+                : WalkMeshBakeRequest.DefaultOutputFileName;
 
-            using SKBitmap processed = _cleanupService.Process(entry.Value.Bitmap, partOptions);
-            WritePng(processed, Path.Combine(stagingDirectory, fileName));
-            exportedFiles.Add(fileName);
+            WritePng(request.WalkSheetBitmap, Path.Combine(stagingDirectory, walkFileName));
+            exportedFiles.Add(walkFileName);
         }
     }
 

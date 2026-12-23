@@ -34,6 +34,7 @@ public partial class MainWindow : Window
 
         var cleanupService = new ImageCleanupService();
         var exporter = new AtomicPackExporter(cleanupService);
+        var walkBakerService = new WalkCycleBakerService(cleanupService);
         _workspace = new StudioWorkspaceService(cleanupService, exporter);
 
         InitializePartChoices();
@@ -41,10 +42,12 @@ public partial class MainWindow : Window
         RiggingView.AttachWorkspace(_workspace);
         MiniView.AttachWorkspace(_workspace);
         MiniView.PartOverridesChanged += (_, _) => RefreshPartOverridesList();
+        WalkBakerTab.Initialize(_workspace, walkBakerService, message => StatusTextBlock.Text = message);
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        WalkBakerTab.DisposeResources();
         _workspace.Dispose();
         base.OnClosed(e);
     }
@@ -261,6 +264,7 @@ public partial class MainWindow : Window
         }
 
         RiggingView?.SetDarkBackdrop(darkBackdrop);
+        WalkBakerTab?.SetDarkBackdrop(darkBackdrop);
     }
 
     private void RefreshPartOverridesList()

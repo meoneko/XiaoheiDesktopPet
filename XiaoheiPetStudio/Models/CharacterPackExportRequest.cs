@@ -35,5 +35,11 @@ public sealed class CharacterPackExportRequest
 
     public CharacterRigConfig RigConfig { get; init; } = new();
     public WalkSheetConfig? WalkSheet { get; init; }
+
+    /// <summary>
+    /// Optional baked horizontal walk sprite sheet bitmap exported alongside <see cref="WalkSheet"/>.
+    /// </summary>
+    public SKBitmap? WalkSheetBitmap { get; init; }
+
     public ImageCleanupOptions CleanupOptions { get; init; } = new();
 }
