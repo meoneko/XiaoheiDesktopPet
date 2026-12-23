@@ -13,6 +13,9 @@ public sealed class RiggingCanvasOverlayRenderer
     private const float PivotRadius = 6.5f;
     private const float SplitHandleRadius = 6f;
     private const float EyeResizeHandleRadius = 4.5f;
+    private const float LabelTextSize = 11f;
+    private const float LabelPadX = 5f;
+    private const float LabelPadY = 2.5f;
 
     private static readonly SKColor SplitLineColor = new(0x52, 0xD1, 0xFF, 0xD8);
     private static readonly SKColor CenterGuideColor = new(0xA6, 0x8C, 0xFF, 0xC0);
@@ -20,6 +23,8 @@ public sealed class RiggingCanvasOverlayRenderer
     private static readonly SKColor TailPivotColor = new(0xFF, 0x7A, 0x59);
     private static readonly SKColor EarPivotColor = new(0x63, 0xE6, 0xBE);
     private static readonly SKColor HandleOutlineColor = new(0x16, 0x15, 0x1C);
+    private static readonly SKColor LabelBackdropColor = new(0x14, 0x13, 0x1A, 0xCC);
+    private static readonly SKTypeface LabelTypeface = SKTypeface.FromFamilyName("Segoe UI");
 
     public void Render(SKCanvas canvas, RiggingCanvasController controller, SKRect imageRect)
     {
@@ -78,11 +83,11 @@ public sealed class RiggingCanvasOverlayRenderer
         canvas.DrawLine(rightEarX, imageRect.Top, rightEarX, earY, linePaint);
         canvas.DrawLine(tailX, headY, tailX, imageRect.Bottom, linePaint);
 
-        DrawHandle(canvas, controller, RigHandleKind.SplitHeadBottomY, imageRect, SplitHandleRadius, SplitLineColor);
-        DrawHandle(canvas, controller, RigHandleKind.SplitEarBottomY, imageRect, SplitHandleRadius, SplitLineColor);
-        DrawHandle(canvas, controller, RigHandleKind.SplitLeftEarRightX, imageRect, SplitHandleRadius, SplitLineColor);
-        DrawHandle(canvas, controller, RigHandleKind.SplitRightEarLeftX, imageRect, SplitHandleRadius, SplitLineColor);
-        DrawHandle(canvas, controller, RigHandleKind.SplitTailX, imageRect, SplitHandleRadius, SplitLineColor);
+        DrawHandle(canvas, controller, RigHandleKind.SplitHeadBottomY, imageRect, SplitHandleRadius, SplitLineColor, "Cắt cổ", 10f, -12f);
+        DrawHandle(canvas, controller, RigHandleKind.SplitEarBottomY, imageRect, SplitHandleRadius, SplitLineColor, "Đáy tai", -54f, -12f);
+        DrawHandle(canvas, controller, RigHandleKind.SplitLeftEarRightX, imageRect, SplitHandleRadius, SplitLineColor, "Tai trái", -52f, -14f);
+        DrawHandle(canvas, controller, RigHandleKind.SplitRightEarLeftX, imageRect, SplitHandleRadius, SplitLineColor, "Tai phải", 8f, -14f);
+        DrawHandle(canvas, controller, RigHandleKind.SplitTailX, imageRect, SplitHandleRadius, SplitLineColor, "Cắt đuôi", 10f, -10f);
     }
 
     private static void DrawRigGuides(SKCanvas canvas, RiggingCanvasController controller, SKRect imageRect)
@@ -107,11 +112,11 @@ public sealed class RiggingCanvasOverlayRenderer
         DrawEyeSocketPreview(canvas, controller, imageRect, isLeftEye: true);
         DrawEyeSocketPreview(canvas, controller, imageRect, isLeftEye: false);
 
-        DrawHandle(canvas, controller, RigHandleKind.MainCenterX, imageRect, PivotRadius, CenterGuideColor);
-        DrawPivotPin(canvas, controller.GetHandleCanvasPoint(RigHandleKind.NeckPivot, imageRect), NeckPivotColor);
-        DrawPivotPin(canvas, controller.GetHandleCanvasPoint(RigHandleKind.TailPivot, imageRect), TailPivotColor);
-        DrawPivotPin(canvas, controller.GetHandleCanvasPoint(RigHandleKind.EarLeftPivot, imageRect), EarPivotColor);
-        DrawPivotPin(canvas, controller.GetHandleCanvasPoint(RigHandleKind.EarRightPivot, imageRect), EarPivotColor);
+        DrawHandle(canvas, controller, RigHandleKind.MainCenterX, imageRect, PivotRadius, CenterGuideColor, "Trục giữa", 10f, -4f);
+        DrawPivotPin(canvas, controller.GetHandleCanvasPoint(RigHandleKind.NeckPivot, imageRect), NeckPivotColor, "Khớp cổ");
+        DrawPivotPin(canvas, controller.GetHandleCanvasPoint(RigHandleKind.TailPivot, imageRect), TailPivotColor, "Gốc đuôi");
+        DrawPivotPin(canvas, controller.GetHandleCanvasPoint(RigHandleKind.EarLeftPivot, imageRect), EarPivotColor, "Khớp tai T");
+        DrawPivotPin(canvas, controller.GetHandleCanvasPoint(RigHandleKind.EarRightPivot, imageRect), EarPivotColor, "Khớp tai P");
     }
 
     private static void DrawEyeSocketPreview(
@@ -189,7 +194,8 @@ public sealed class RiggingCanvasOverlayRenderer
         }
 
         DrawHandleDot(canvas, center, 4f, SKColors.White);
-        DrawHandle(canvas, controller, radiusHandle, imageRect, EyeResizeHandleRadius, NeckPivotColor);
+        DrawHandle(canvas, controller, radiusHandle, imageRect, EyeResizeHandleRadius, NeckPivotColor, "Cỡ mắt", 8f, 6f);
+        DrawLabelPill(canvas, new SKPoint(center.X - 18f, center.Y - ry - 14f), isLeftEye ? "Mắt T" : "Mắt P", SKColors.White);
     }
 
     private static void DrawHandle(
@@ -198,12 +204,20 @@ public sealed class RiggingCanvasOverlayRenderer
         RigHandleKind handle,
         SKRect imageRect,
         float radius,
-        SKColor fillColor)
+        SKColor fillColor,
+        string? label = null,
+        float labelOffsetX = 10f,
+        float labelOffsetY = -10f)
     {
-        DrawHandleDot(canvas, controller.GetHandleCanvasPoint(handle, imageRect), radius, fillColor);
+        SKPoint point = controller.GetHandleCanvasPoint(handle, imageRect);
+        DrawHandleDot(canvas, point, radius, fillColor);
+        if (!string.IsNullOrEmpty(label))
+        {
+            DrawLabelPill(canvas, new SKPoint(point.X + labelOffsetX, point.Y + labelOffsetY), label, fillColor);
+        }
     }
 
-    private static void DrawPivotPin(SKCanvas canvas, SKPoint center, SKColor fillColor)
+    private static void DrawPivotPin(SKCanvas canvas, SKPoint center, SKColor fillColor, string label)
     {
         DrawHandleDot(canvas, center, PivotRadius, fillColor);
         using var crossPaint = new SKPaint
@@ -215,6 +229,44 @@ public sealed class RiggingCanvasOverlayRenderer
         };
         canvas.DrawLine(center.X - 3.5f, center.Y, center.X + 3.5f, center.Y, crossPaint);
         canvas.DrawLine(center.X, center.Y - 3.5f, center.X, center.Y + 3.5f, crossPaint);
+        DrawLabelPill(canvas, new SKPoint(center.X + 10f, center.Y - 8f), label, fillColor);
+    }
+
+    private static void DrawLabelPill(SKCanvas canvas, SKPoint anchor, string text, SKColor accentColor)
+    {
+        using var textPaint = new SKPaint
+        {
+            Color = accentColor,
+            TextSize = LabelTextSize,
+            Typeface = LabelTypeface,
+            IsAntialias = true,
+            SubpixelText = true
+        };
+
+        float textWidth = textPaint.MeasureText(text);
+        var bgRect = new SKRect(
+            anchor.X - LabelPadX,
+            anchor.Y - LabelTextSize - LabelPadY,
+            anchor.X + textWidth + LabelPadX,
+            anchor.Y + LabelPadY + 2f);
+
+        using var bgPaint = new SKPaint
+        {
+            Color = LabelBackdropColor,
+            Style = SKPaintStyle.Fill,
+            IsAntialias = true
+        };
+        using var borderPaint = new SKPaint
+        {
+            Color = accentColor.WithAlpha(130),
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = 1f,
+            IsAntialias = true
+        };
+
+        canvas.DrawRoundRect(bgRect, 4f, 4f, bgPaint);
+        canvas.DrawRoundRect(bgRect, 4f, 4f, borderPaint);
+        canvas.DrawText(text, anchor.X, anchor.Y, textPaint);
     }
 
     private static void DrawHandleDot(SKCanvas canvas, SKPoint center, float radius, SKColor fillColor)
