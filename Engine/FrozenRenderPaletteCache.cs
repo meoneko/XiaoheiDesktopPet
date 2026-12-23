@@ -9,6 +9,11 @@ namespace XiaoheiDesktopPet.Engine;
 /// </summary>
 public sealed class FrozenRenderPaletteCache
 {
+    private const int SlingshotPowerBucketCount = 16;
+    private const int MaxCachedColorBrushes = 64;
+
+    private readonly SlingshotPowerVisuals[] _slingshotPowerBuckets;
+    private readonly Dictionary<Color, SolidColorBrush> _colorBrushes = new();
     private string? _cachedSkinId;
     private string? _cachedRigSignature;
 
@@ -65,6 +70,10 @@ public sealed class FrozenRenderPaletteCache
     public Pen SlingshotGripPen { get; }
     public Brush SlingshotPouchBrush { get; }
     public Pen SlingshotPouchPen { get; }
+    public Brush HitTargetBrush { get; }
+    public Pen HitTargetRingPen { get; }
+    public Brush DefaultPillBackgroundBrush { get; }
+    public Pen PillBorderPen { get; }
 
     public FrozenRenderPaletteCache()
     {
@@ -121,6 +130,43 @@ public sealed class FrozenRenderPaletteCache
         });
         SlingshotPouchBrush = Freeze(new SolidColorBrush(Color.FromRgb(108, 62, 34)));
         SlingshotPouchPen = FreezePen(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(64, 34, 16))), 1.5));
+
+        SolidColorBrush hitTargetBrush = Freeze(new SolidColorBrush(Color.FromRgb(255, 86, 114)));
+        HitTargetBrush = hitTargetBrush;
+        HitTargetRingPen = FreezePen(new Pen(hitTargetBrush, 2.6));
+        DefaultPillBackgroundBrush = Freeze(new SolidColorBrush(Color.FromArgb(235, 255, 255, 255)));
+        PillBorderPen = FreezePen(new Pen(Freeze(new SolidColorBrush(Color.FromArgb(80, 120, 120, 140))), 1.0));
+        _slingshotPowerBuckets = BuildSlingshotPowerBuckets();
+    }
+
+    /// <summary>
+    /// Returns the pre-frozen slingshot power visuals for the quantized bucket matching <paramref name="powerFraction"/>.
+    /// </summary>
+    public SlingshotPowerVisuals GetSlingshotPowerVisuals(double powerFraction)
+    {
+        double clamped = Math.Clamp(powerFraction, 0.0, 1.0);
+        int index = (int)Math.Round(clamped * (SlingshotPowerBucketCount - 1));
+        return _slingshotPowerBuckets[Math.Clamp(index, 0, SlingshotPowerBucketCount - 1)];
+    }
+
+    /// <summary>
+    /// Returns a cached, frozen <see cref="SolidColorBrush"/> for particle/label colors without per-frame allocation.
+    /// </summary>
+    public Brush GetFrozenBrush(Color color)
+    {
+        if (_colorBrushes.TryGetValue(color, out SolidColorBrush? cached))
+        {
+            return cached;
+        }
+
+        if (_colorBrushes.Count >= MaxCachedColorBrushes)
+        {
+            _colorBrushes.Clear();
+        }
+
+        SolidColorBrush created = Freeze(new SolidColorBrush(color));
+        _colorBrushes[color] = created;
+        return created;
     }
 
     /// <summary>
@@ -235,6 +281,53 @@ public sealed class FrozenRenderPaletteCache
     {
         brush.Freeze();
         return brush;
+    }
+
+    private static SlingshotPowerVisuals[] BuildSlingshotPowerBuckets()
+    {
+        var buckets = new SlingshotPowerVisuals[SlingshotPowerBucketCount];
+        for (int i = 0; i < SlingshotPowerBucketCount; i++)
+        {
+            double frac = i / (double)(SlingshotPowerBucketCount - 1);
+            Color powerColor = ComputeSlingshotPowerColor(frac);
+            SolidColorBrush dotBrush = Freeze(new SolidColorBrush(powerColor));
+            SolidColorBrush backBandBrush = Freeze(new SolidColorBrush(
+                Color.FromArgb(205, powerColor.R, powerColor.G, powerColor.B)));
+            double backThickness = 3.2 + ((1.0 - frac) * 1.4);
+            double frontThickness = 3.5 + ((1.0 - frac) * 1.4);
+
+            buckets[i] = new SlingshotPowerVisuals
+            {
+                PowerColor = powerColor,
+                DotBrush = dotBrush,
+                RingPen = FreezePen(new Pen(dotBrush, 2.0)),
+                BackBandPen = CreateRoundPen(backBandBrush, backThickness),
+                FrontBandPen = CreateRoundPen(dotBrush, frontThickness)
+            };
+        }
+
+        return buckets;
+    }
+
+    private static Color ComputeSlingshotPowerColor(double powerFraction)
+    {
+        double t = Math.Clamp(powerFraction, 0.0, 1.0);
+        if (t < 0.5)
+        {
+            double k = t * 2.0;
+            byte r = (byte)(74 + ((251 - 74) * k));
+            byte g = (byte)(222 + ((191 - 222) * k));
+            byte b = (byte)(128 + ((36 - 128) * k));
+            return Color.FromRgb(r, g, b);
+        }
+        else
+        {
+            double k = (t - 0.5) * 2.0;
+            byte r = (byte)(251 + ((251 - 251) * k));
+            byte g = (byte)(191 + ((113 - 191) * k));
+            byte b = (byte)(36 + ((133 - 36) * k));
+            return Color.FromRgb(r, g, b);
+        }
     }
 
     private static Pen CreateRoundPen(Brush brush, double thickness)
