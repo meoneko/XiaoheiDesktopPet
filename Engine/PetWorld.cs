@@ -1406,6 +1406,9 @@ public sealed class PetWorld
         double targetOy = dist > 1 ? (dy / dist) * Math.Min(maxOffset * 0.85, dist * 0.025) : 0;
         pet.LookOffsetX += (targetOx - pet.LookOffsetX) * Math.Min(1.0, dt * 11.0);
         pet.LookOffsetY += (targetOy - pet.LookOffsetY) * Math.Min(1.0, dt * 11.0);
+
+        // Drive the 9-bone 60fps skeletal rig pose & smooth state blending
+        pet.RigPose.Update(pet, dt, _worldTime);
     }
 
     private void UpdateStackedBlob(PetEntity blob, double dt)

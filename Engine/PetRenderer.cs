@@ -170,28 +170,49 @@ public sealed class PetRenderer
 
     private static void DrawMainCatSprite(DrawingContext dc, PetEntity pet, CharacterSpritePack pack)
     {
-        // 1. Special full-pose states (Curled Sleep / Mid-Air Fly)
+        var pose = pet.RigPose;
+        bool flipX = pet.Facing < 0;
+
+        // 1. Sleeping -> Hand-painted Ghibli curled-up sleeping sprite with gentle breathing
         if (pet.State == PetState.Sleeping && pack.MainSleep != null)
         {
-            double breath = Math.Sin(pet.TailPhase * 0.9) * 0.025;
+            double breath = pose.BreathScale;
             dc.PushTransform(new ScaleTransform(1.0 + breath, 1.0 - breath));
-            DrawSpriteAnchoredBottomCenter(dc, pack.MainSleep, pet.BaseRadius * 1.92, pet.Facing < 0);
+            DrawSpriteAnchoredBottomCenter(dc, pack.MainSleep, pet.BaseRadius * 1.92, flipX);
             dc.Pop();
             return;
         }
 
+        // 2. Flying / Dragging / Slingshot -> Hand-painted Ghibli mid-air sprite (toe beans!)
         if ((pet.State == PetState.Flying || pet.State == PetState.Dragging || pet.State == PetState.SlingshotAim || pet.SurprisedTimer > 0.25)
             && pack.MainFly != null)
         {
-            DrawSpriteAnchoredBottomCenter(dc, pack.MainFly, pet.BaseRadius * 2.48, pet.Facing < 0);
+            DrawSpriteAnchoredBottomCenter(dc, pack.MainFly, pet.BaseRadius * 2.48, flipX);
             return;
         }
 
-        // 2. Smooth 60fps Multi-Part Ghibli Puppet (Tail + Breathing Body + Tilting Head + Living Eyes!)
+        // 3. Walking / Parading / Recalling -> Hand-painted 4-frame Ghibli Walk Cycle
+        bool isMoving = pet.State == PetState.Walking
+                        || pet.State == PetState.Parade
+                        || pet.State == PetState.Recalling
+                        || Math.Abs(pet.Vx) > 12.0;
+        if (isMoving && pack.MainWalkFrames.Count > 0)
+        {
+            int count = pack.MainWalkFrames.Count;
+            int frameIdx = ((int)Math.Floor(pet.WalkPhase * 1.25) % count + count) % count;
+            double gaitBobY = -Math.Abs(Math.Sin(pet.WalkPhase * 1.25)) * 2.8;
+            dc.PushTransform(new TranslateTransform(0, gaitBobY));
+            DrawSpriteAnchoredBottomCenter(dc, pack.MainWalkFrames[frameIdx], pet.BaseRadius * 2.28, flipX);
+            dc.Pop();
+            return;
+        }
+
+        // 4. Sitting Idle / Stacked / Happy -> 100% cohesive hand-painted Ghibli puppet
+        //    (Ghibli tail wagging + Ghibli breathing body + intact Ghibli head tilting + living 60fps Ghibli eyes!)
         if (!pack.HasMainPuppet || pack.MainBody == null || pack.MainHead == null)
         {
             if (pack.MainIdle != null)
-                DrawSpriteAnchoredBottomCenter(dc, pack.MainIdle, pet.BaseRadius * 2.55, pet.Facing < 0);
+                DrawSpriteAnchoredBottomCenter(dc, pack.MainIdle, pet.BaseRadius * 2.55, flipX);
             return;
         }
 
@@ -201,68 +222,38 @@ public sealed class PetRenderer
         double w = targetH * aspect;
         double h = targetH;
 
-        // Align the cat's visual torso/head center (MainCenterX) cleanly with local X = 0
         double left = -w * rig.MainCenterX;
         double top = -h + 2.0;
         var spriteRect = new Rect(left, top, w, h);
 
-        bool isMoving = pet.State == PetState.Walking || pet.State == PetState.Parade || pet.State == PetState.Recalling || Math.Abs(pet.Vx) > 12.0;
-        bool isHappy = pet.HappyTimer > 0.05;
-        bool flipX = pet.Facing < 0;
-
-        // Smooth 60fps bouncy trot motion when walking (no choppy 2-frame flipping!)
-        double hopY = 0.0;
-        double trotLeanDeg = 0.0;
-        double strideSquash = 0.0;
-        if (isMoving)
-        {
-            double s = Math.Abs(Math.Sin(pet.WalkPhase));
-            hopY = -s * 6.5;
-            trotLeanDeg = Math.Sin(pet.WalkPhase * 2.0) * 3.0 + 3.5;
-            strideSquash = (s - 0.5) * 0.065;
-        }
-
-        // Gentle idle breathing
-        double breathWave = Math.Sin(pet.TailPhase * 0.85) * 0.018;
-
-        dc.PushTransform(new TranslateTransform(0, hopY));
         if (flipX)
             dc.PushTransform(new ScaleTransform(-1.0, 1.0));
-        if (Math.Abs(trotLeanDeg) > 0.01)
-            dc.PushTransform(new RotateTransform(trotLeanDeg, 0, 0));
 
-        // --- Layer A: Articulated Wagging Tail ---
+        // Layer A: Real hand-painted Ghibli tail wagging softly at base pivot
         if (pack.MainTail != null)
         {
             double tailPivotX = left + w * rig.TailPivotX;
             double tailPivotY = top + h * rig.TailPivotY;
-            double tailAmp = isHappy ? 15.0 : (isMoving ? 12.0 : 6.5);
-            double tailSpeed = isHappy ? 2.1 : (isMoving ? 1.6 : 1.0);
-            double tailAngle = Math.Sin(pet.TailPhase * tailSpeed) * tailAmp;
+            double tailAngle = Math.Clamp(pose.TailAngle1, -14.0, 14.0);
 
             dc.PushTransform(new RotateTransform(tailAngle, tailPivotX, tailPivotY));
             dc.DrawImage(pack.MainTail, spriteRect);
             dc.Pop();
         }
 
-        // --- Layer B: Breathing Body & Paws ---
-        dc.PushTransform(new ScaleTransform(1.0 - breathWave - strideSquash, 1.0 + breathWave + strideSquash, 0, 0));
+        // Layer B: Real hand-painted Ghibli sitting body with soft 60fps breathing
+        dc.PushTransform(new ScaleTransform(1.0 - pose.BreathScale, 1.0 + pose.BreathScale, 0, 0));
         dc.DrawImage(pack.MainBody, spriteRect);
         dc.Pop();
 
-        // --- Layer C: Tilting Head + Live 60fps Cursor-Tracking Ghibli Eyes ---
+        // Layer C: Intact hand-painted Ghibli head (zero forehead seam!) tilting gently + living 60fps eyes
         double neckX = left + w * rig.NeckPivotX;
         double neckY = top + h * rig.NeckPivotY;
-        double lookXLocal = flipX ? -pet.LookOffsetX : pet.LookOffsetX;
-        double headTiltDeg = Math.Clamp(lookXLocal * 1.45, -7.5, 7.5)
-                             + (isMoving ? Math.Sin(pet.WalkPhase - 0.6) * 2.2 : Math.Sin(pet.TailPhase * 0.5) * 1.1);
-        double headBobY = isMoving ? Math.Sin(pet.WalkPhase * 2.0 - 0.7) * 1.4 : -breathWave * 18.0;
-
-        dc.PushTransform(new TranslateTransform(0, headBobY));
-        dc.PushTransform(new RotateTransform(headTiltDeg, neckX, neckY));
+        dc.PushTransform(new TranslateTransform(0, pose.HeadBobY));
+        dc.PushTransform(new RotateTransform(pose.HeadTiltDeg, neckX, neckY));
         dc.DrawImage(pack.MainHead, spriteRect);
 
-        // Draw live expressive Ghibli eyes inside the two hand-inked eye sockets!
+        double lookXLocal = flipX ? -pet.LookOffsetX : pet.LookOffsetX;
         DrawLivePuppetEyes(
             dc,
             left + w * rig.MainLeftEyeX,
@@ -274,7 +265,7 @@ public sealed class PetRenderer
             lookXLocal,
             pet.LookOffsetY,
             pet.BlinkDuration,
-            isHappy,
+            pose.HappyWeight > 0.35,
             pet.SurprisedTimer > 0.05,
             rig,
             isMini: false);
@@ -282,11 +273,8 @@ public sealed class PetRenderer
         dc.Pop();
         dc.Pop();
 
-        if (Math.Abs(trotLeanDeg) > 0.01)
-            dc.Pop();
         if (flipX)
             dc.Pop();
-        dc.Pop();
     }
 
     private static void DrawMiniBlobSprite(DrawingContext dc, PetEntity blob, CharacterSpritePack pack)
