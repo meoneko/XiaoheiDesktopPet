@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "XiaoheiPetStudio", "Xiaohei
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "XiaoheiDesktopPet.Tests", "XiaoheiDesktopPet.Tests\XiaoheiDesktopPet.Tests.csproj", "{4CF17712-6AA9-4B13-B51C-FC03B0395105}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "XiaoheiPetStudio.Tests", "XiaoheiPetStudio.Tests\XiaoheiPetStudio.Tests.csproj", "{F29AF177-C9F6-4678-80BD-7E2DF7E97220}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -69,6 +71,18 @@ Global
 		{4CF17712-6AA9-4B13-B51C-FC03B0395105}.Release|x64.Build.0 = Release|Any CPU
 		{4CF17712-6AA9-4B13-B51C-FC03B0395105}.Release|x86.ActiveCfg = Release|Any CPU
 		{4CF17712-6AA9-4B13-B51C-FC03B0395105}.Release|x86.Build.0 = Release|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Debug|x64.Build.0 = Debug|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Debug|x86.Build.0 = Debug|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Release|x64.ActiveCfg = Release|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Release|x64.Build.0 = Release|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Release|x86.ActiveCfg = Release|Any CPU
+		{F29AF177-C9F6-4678-80BD-7E2DF7E97220}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
