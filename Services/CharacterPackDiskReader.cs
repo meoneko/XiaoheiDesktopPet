@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Media.Imaging;
 using XiaoheiDesktopPet.Contracts;
+using XiaoheiDesktopPet.Engine;
 
 namespace XiaoheiDesktopPet.Services;
 
@@ -94,9 +95,11 @@ internal sealed class CharacterPackDiskReader
         }
 
         BitmapSource? walkSheetBitmap = null;
+        IReadOnlyList<BitmapSource> walkSheetFrames = Array.Empty<BitmapSource>();
         if ((animation?.WalkSheet != null) && !string.IsNullOrWhiteSpace(animation.WalkSheet.File))
         {
             walkSheetBitmap = LoadPngCapped(Path.Combine(charDir, animation.WalkSheet.File));
+            walkSheetFrames = WalkSheetSlicer.SliceFrames(walkSheetBitmap, animation.WalkSheet);
         }
 
         var pack = new CharacterSpritePack
@@ -113,6 +116,7 @@ internal sealed class CharacterPackDiskReader
             MiniRigBase = LoadPngCapped(Path.Combine(charDir, "mini_rig_base.png")),
             MainIdle = LoadPngCapped(Path.Combine(charDir, "main_idle.png")),
             WalkSheetBitmap = walkSheetBitmap,
+            WalkSheetFrames = walkSheetFrames,
             MainWalkFrames = walkFrames,
             MainSleep = LoadPngCapped(Path.Combine(charDir, "main_sleep.png")),
             MainFly = LoadPngCapped(Path.Combine(charDir, "main_fly.png")),
