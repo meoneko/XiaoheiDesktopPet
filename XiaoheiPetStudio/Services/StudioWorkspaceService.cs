@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using SkiaSharp;
+using XiaoheiDesktopPet.Contracts;
+using XiaoheiPetStudio.Models;
+
+namespace XiaoheiPetStudio.Services;
+
+/// <summary>
+/// Headless session state and orchestration service for XiaoheiPetStudio ingestion and export.
+/// Keeps WPF views thin by owning bitmap lifecycle, cleanup previews, part overrides, and export.
+/// </summary>
+public sealed class StudioWorkspaceService : IDisposable
+{
+    private readonly ImageCleanupService _cleanupService;
+    private readonly AtomicPackExporter _exporter;
+    private readonly Dictionary<CharacterPartKind, (SKBitmap Bitmap, PartOverrideEntry Entry)> _partOverrides = new();
+
+    private SKBitmap? _rawSourceBitmap;
+    private SKBitmap? _cleanedPreviewBitmap;
+    private bool _disposed;
+
+    public StudioWorkspaceService(ImageCleanupService cleanupService, AtomicPackExporter exporter)
+    {
+        _cleanupService = cleanupService ?? throw new ArgumentNullException(nameof(cleanupService));
+        _exporter = exporter ?? throw new ArgumentNullException(nameof(exporter));
+    }
+
+    public string? RawSourcePath { get; private set; }
+    public SKBitmap? RawSourceBitmap => _rawSourceBitmap;
+    public SKBitmap? CleanedPreviewBitmap => _cleanedPreviewBitmap;
+    public ImageCleanupOptions CleanupOptions { get; private set; } = new()
+    {
+        TargetMaxWidth = 320,
+        TargetMaxHeight = 320
+    };
+
+    public CharacterRigConfig RigConfig { get; set; } = new();
+
+    public void LoadRawImage(string filePath)
+    {
+        ThrowIfDisposed();
+
+        SKBitmap decoded = DecodeBitmapFromFile(filePath);
+        _rawSourceBitmap?.Dispose();
+        _rawSourceBitmap = decoded;
+        RawSourcePath = filePath;
+
+        RefreshPreview(CleanupOptions);
+    }
+
+    public void RefreshPreview(ImageCleanupOptions options)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(options);
+
+        CleanupOptions = options;
+        _cleanedPreviewBitmap?.Dispose();
+        _cleanedPreviewBitmap = null;
+
+        if (_rawSourceBitmap is not null)
+        {
+            _cleanedPreviewBitmap = _cleanupService.Process(_rawSourceBitmap, options);
+        }
+    }
+
+    public void SetPartOverride(CharacterPartKind kind, string filePath, bool requiresBackgroundRemoval)
+    {
+        ThrowIfDisposed();
+
+        SKBitmap decoded = DecodeBitmapFromFile(filePath);
+        if (_partOverrides.TryGetValue(kind, out var existing))
+        {
+            existing.Bitmap.Dispose();
+        }
+
+        var entry = new PartOverrideEntry(kind, filePath, requiresBackgroundRemoval);
+        _partOverrides[kind] = (decoded, entry);
+    }
+
+    public bool RemovePartOverride(CharacterPartKind kind)
+    {
+        ThrowIfDisposed();
+
+        if (!_partOverrides.TryGetValue(kind, out var existing))
+        {
+            return false;
+        }
+
+        existing.Bitmap.Dispose();
+        _partOverrides.Remove(kind);
+        return true;
+    }
+
+    public IReadOnlyList<PartOverrideEntry> GetPartOverrides()
+    {
+        ThrowIfDisposed();
+
+        var result = new List<PartOverrideEntry>(_partOverrides.Count);
+        foreach (var item in _partOverrides.Values)
+        {
+            result.Add(item.Entry);
+        }
+
+        return result;
+    }
+
+    public CharacterPackExportResult ExportPack(
+        string characterId,
+        string displayName,
+        string outputRootDirectory,
+        string? badgeColorHex = null)
+    {
+        ThrowIfDisposed();
+
+        var partSources = new Dictionary<CharacterPartKind, PartImageSource>(_partOverrides.Count);
+        foreach (var pair in _partOverrides)
+        {
+            partSources[pair.Key] = new PartImageSource(
+                pair.Value.Bitmap,
+                pair.Value.Entry.RequiresBackgroundRemoval);
+        }
+
+        var request = new CharacterPackExportRequest
+        {
+            CharacterId = characterId,
+            DisplayName = displayName,
+            BadgeColorHex = string.IsNullOrWhiteSpace(badgeColorHex)
+                ? CharacterPackExportRequest.DefaultBadgeColorHex
+                : badgeColorHex,
+            OutputRootDirectory = outputRootDirectory,
+            RawSourceImage = _rawSourceBitmap,
+            PartOverrides = partSources,
+            RigConfig = RigConfig,
+            CleanupOptions = CleanupOptions
+        };
+
+        return _exporter.Export(request);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _rawSourceBitmap?.Dispose();
+        _rawSourceBitmap = null;
+        _cleanedPreviewBitmap?.Dispose();
+        _cleanedPreviewBitmap = null;
+
+        foreach (var item in _partOverrides.Values)
+        {
+            item.Bitmap.Dispose();
+        }
+
+        _partOverrides.Clear();
+    }
+
+    private static SKBitmap DecodeBitmapFromFile(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            throw new FileNotFoundException("Image file could not be found.", filePath);
+        }
+
+        using FileStream stream = File.OpenRead(filePath);
+        SKBitmap? decoded = SKBitmap.Decode(stream);
+        if ((decoded is null) || (decoded.Width <= 0) || (decoded.Height <= 0))
+        {
+            throw new InvalidDataException($"Unable to decode image file: {filePath}");
+        }
+
+        return decoded;
+    }
+
+    private void ThrowIfDisposed()
+    {
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(nameof(StudioWorkspaceService));
+        }
+    }
+}

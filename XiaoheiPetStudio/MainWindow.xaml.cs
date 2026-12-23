@@ -1,23 +1,348 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Windows;
+using Microsoft.Win32;
 using SkiaSharp;
 using SkiaSharp.Views.Desktop;
+using XiaoheiPetStudio.Models;
+using XiaoheiPetStudio.Services;
 
 namespace XiaoheiPetStudio;
 
 /// <summary>
-/// Main editor window shell hosting the SkiaSharp canvas surface.
+/// Thin WPF window shell for XiaoheiPetStudio. Delegates image cleanup, part overrides,
+/// and atomic character pack export to <see cref="StudioWorkspaceService"/>.
 /// </summary>
 public partial class MainWindow : Window
 {
-    private static readonly SKColor CanvasBackgroundColor = new(0x26, 0x25, 0x2D);
+    private const int CheckerTileSize = 16;
+    private const float PreviewPadding = 24f;
+    private const int DefaultMaxSize = 320;
+
+    private static readonly SKColor DarkCheckerPrimary = new(0x28, 0x27, 0x30);
+    private static readonly SKColor DarkCheckerSecondary = new(0x32, 0x31, 0x3C);
+    private static readonly SKColor LightCheckerPrimary = new(0xE8, 0xE8, 0xEC);
+    private static readonly SKColor LightCheckerSecondary = new(0xD4, 0xD4, 0xDC);
+
+    private readonly StudioWorkspaceService _workspace;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        var cleanupService = new ImageCleanupService();
+        var exporter = new AtomicPackExporter(cleanupService);
+        _workspace = new StudioWorkspaceService(cleanupService, exporter);
+
+        InitializePartChoices();
+        OutputFolderTextBox.Text = ResolveDefaultCharactersFolder();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _workspace.Dispose();
+        base.OnClosed(e);
+    }
+
+    private void InitializePartChoices()
+    {
+        var choices = new List<PartKindChoice>();
+        foreach (CharacterPartKind kind in Enum.GetValues<CharacterPartKind>())
+        {
+            choices.Add(new PartKindChoice(kind));
+        }
+
+        PartKindComboBox.ItemsSource = choices;
+        PartKindComboBox.SelectedIndex = 0;
+    }
+
+    private static string ResolveDefaultCharactersFolder()
+    {
+        string localAssets = Path.Combine(Environment.CurrentDirectory, "Assets", "Characters");
+        if (Directory.Exists(localAssets))
+        {
+            return localAssets;
+        }
+
+        return Path.Combine(AppContext.BaseDirectory, "Assets", "Characters");
+    }
+
+    private void OnBrowseRawImageClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Chọn ảnh nhân vật gốc",
+            Filter = "Tệp ảnh (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp|Tất cả tệp (*.*)|*.*"
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            LoadRawImageFile(dialog.FileName);
+        }
+    }
+
+    private void OnCanvasDragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            e.Effects = DragDropEffects.Copy;
+        }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnCanvasDrop(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            return;
+        }
+
+        if ((e.Data.GetData(DataFormats.FileDrop) is string[] files) && (files.Length > 0))
+        {
+            LoadRawImageFile(files[0]);
+        }
+    }
+
+    private void LoadRawImageFile(string filePath)
+    {
+        try
+        {
+            _workspace.RefreshPreview(ReadCleanupOptionsFromInputs());
+            _workspace.LoadRawImage(filePath);
+
+            DropHintText.Visibility = Visibility.Collapsed;
+            PreviewSurface.InvalidateVisual();
+
+            SKBitmap? preview = _workspace.CleanedPreviewBitmap;
+            if (preview is not null)
+            {
+                StatusTextBlock.Text =
+                    $"Đã nạp và tách nền ảnh gốc ({preview.Width}x{preview.Height}px): {Path.GetFileName(filePath)}";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Không thể nạp ảnh: {ex.Message}";
+        }
+    }
+
+    private void OnApplyCleanupClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            ImageCleanupOptions options = ReadCleanupOptionsFromInputs();
+            _workspace.RefreshPreview(options);
+            PreviewSurface.InvalidateVisual();
+
+            SKBitmap? preview = _workspace.CleanedPreviewBitmap;
+            StatusTextBlock.Text = preview is not null
+                ? $"Đã cập nhật xem trước ({preview.Width}x{preview.Height}px)."
+                : "Đã lưu thông số lọc nền. Hãy kéo thả ảnh gốc để xem trước.";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Thông số lọc nền không hợp lệ: {ex.Message}";
+        }
+    }
+
+    private void OnBrowseOutputFolderClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Chọn thư mục lưu thư viện nhân vật"
+        };
+
+        if (Directory.Exists(OutputFolderTextBox.Text))
+        {
+            dialog.InitialDirectory = OutputFolderTextBox.Text;
+        }
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            OutputFolderTextBox.Text = dialog.FolderName;
+        }
+    }
+
+    private void OnPickPartOverrideClick(object sender, RoutedEventArgs e)
+    {
+        if (PartKindComboBox.SelectedItem is not PartKindChoice choice)
+        {
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = $"Chọn ảnh cho {choice.DisplayLabel}",
+            Filter = "Tệp ảnh (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp|Tất cả tệp (*.*)|*.*"
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            bool removeBg = PartRemoveBgCheckBox.IsChecked == true;
+            _workspace.SetPartOverride(choice.Kind, dialog.FileName, removeBg);
+            RefreshPartOverridesList();
+            StatusTextBlock.Text = $"Đã gắn bộ phận {choice.DisplayLabel}: {Path.GetFileName(dialog.FileName)}";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Không thể nạp bộ phận: {ex.Message}";
+        }
+    }
+
+    private void OnRemovePartOverrideClick(object sender, RoutedEventArgs e)
+    {
+        if (PartKindComboBox.SelectedItem is not PartKindChoice choice)
+        {
+            return;
+        }
+
+        if (_workspace.RemovePartOverride(choice.Kind))
+        {
+            RefreshPartOverridesList();
+            StatusTextBlock.Text = $"Đã xóa ghi đè bộ phận {choice.DisplayLabel}.";
+        }
+    }
+
+    private void OnExportPackClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _workspace.RefreshPreview(ReadCleanupOptionsFromInputs());
+            CharacterPackExportResult result = _workspace.ExportPack(
+                CharacterIdTextBox.Text,
+                DisplayNameTextBox.Text,
+                OutputFolderTextBox.Text);
+
+            StatusTextBlock.Text =
+                $"Xuất thành công {result.ExportedFiles.Count} tệp vào: {result.CharacterDirectory}";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Lỗi khi xuất gói nhân vật: {ex.Message}";
+        }
+    }
+
+    private void OnBackdropChanged(object sender, RoutedEventArgs e)
+    {
+        if (PreviewSurface is not null)
+        {
+            PreviewSurface.InvalidateVisual();
+        }
+    }
+
+    private void RefreshPartOverridesList()
+    {
+        var lines = new List<string>();
+        foreach (PartOverrideEntry entry in _workspace.GetPartOverrides())
+        {
+            string mode = entry.RequiresBackgroundRemoval ? "tách nền" : "giữ trong suốt";
+            lines.Add($"{entry.DisplayLabel} ({entry.FileName}, {mode})");
+        }
+
+        PartOverridesListBox.ItemsSource = lines;
+    }
+
+    private ImageCleanupOptions ReadCleanupOptionsFromInputs()
+    {
+        int maxSize = ParsePositiveInt(MaxSizeTextBox.Text, DefaultMaxSize);
+        int tolerance = ParseNonNegativeInt(ToleranceTextBox.Text, ImageCleanupOptions.DefaultBackgroundColorTolerance);
+        int antiHaloPasses = ParseNonNegativeInt(AntiHaloPassesTextBox.Text, ImageCleanupOptions.DefaultAntiHaloPasses);
+
+        return new ImageCleanupOptions
+        {
+            BackgroundColorTolerance = tolerance,
+            AntiHaloPasses = antiHaloPasses,
+            TargetMaxWidth = maxSize,
+            TargetMaxHeight = maxSize
+        };
+    }
+
+    private static int ParsePositiveInt(string text, int fallback)
+    {
+        if (int.TryParse(text, out int value) && (value > 0))
+        {
+            return value;
+        }
+
+        return fallback;
+    }
+
+    private static int ParseNonNegativeInt(string text, int fallback)
+    {
+        if (int.TryParse(text, out int value) && (value >= 0))
+        {
+            return value;
+        }
+
+        return fallback;
     }
 
     private void OnPaintPreviewSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
-        e.Surface.Canvas.Clear(CanvasBackgroundColor);
+        SKCanvas canvas = e.Surface.Canvas;
+        int width = e.Info.Width;
+        int height = e.Info.Height;
+
+        bool darkBackdrop = DarkBackdropCheckBox?.IsChecked != false;
+        DrawCheckerboard(canvas, width, height, darkBackdrop);
+
+        SKBitmap? preview = _workspace.CleanedPreviewBitmap;
+        if (preview is null)
+        {
+            return;
+        }
+
+        float availableWidth = Math.Max(1f, width - (PreviewPadding * 2f));
+        float availableHeight = Math.Max(1f, height - (PreviewPadding * 2f));
+        float scale = Math.Min(availableWidth / preview.Width, availableHeight / preview.Height);
+
+        float drawWidth = preview.Width * scale;
+        float drawHeight = preview.Height * scale;
+        float left = (width - drawWidth) / 2f;
+        float top = (height - drawHeight) / 2f;
+
+        using var paint = new SKPaint
+        {
+            FilterQuality = SKFilterQuality.High,
+            IsAntialias = true
+        };
+        canvas.DrawBitmap(preview, new SKRect(left, top, left + drawWidth, top + drawHeight), paint);
+    }
+
+    private static void DrawCheckerboard(SKCanvas canvas, int width, int height, bool darkBackdrop)
+    {
+        SKColor primary = darkBackdrop ? DarkCheckerPrimary : LightCheckerPrimary;
+        SKColor secondary = darkBackdrop ? DarkCheckerSecondary : LightCheckerSecondary;
+
+        canvas.Clear(primary);
+        using var paint = new SKPaint
+        {
+            Color = secondary,
+            Style = SKPaintStyle.Fill
+        };
+
+        for (int y = 0; y < height; y += CheckerTileSize)
+        {
+            int rowIndex = y / CheckerTileSize;
+            for (int x = 0; x < width; x += CheckerTileSize)
+            {
+                int colIndex = x / CheckerTileSize;
+                if (((rowIndex + colIndex) % 2) == 1)
+                {
+                    canvas.DrawRect(x, y, CheckerTileSize, CheckerTileSize, paint);
+                }
+            }
+        }
     }
 }

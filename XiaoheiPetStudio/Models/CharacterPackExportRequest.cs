@@ -1,0 +1,33 @@
+using System.Collections.Generic;
+using SkiaSharp;
+using XiaoheiDesktopPet.Contracts;
+
+namespace XiaoheiPetStudio.Models;
+
+/// <summary>
+/// Input contract for exporting a complete character pack directory atomically.
+/// </summary>
+public sealed class CharacterPackExportRequest
+{
+    public const string DefaultBadgeColorHex = "#1E1D23";
+
+    public string CharacterId { get; init; } = string.Empty;
+    public string DisplayName { get; init; } = string.Empty;
+    public string BadgeColorHex { get; init; } = DefaultBadgeColorHex;
+    public string OutputRootDirectory { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Optional single raw solid-background character image. Exported as main_idle.png
+    /// unless overridden in <see cref="PartOverrides"/>.
+    /// </summary>
+    public SKBitmap? RawSourceImage { get; init; }
+
+    /// <summary>
+    /// Optional individual pre-split PNG part overrides keyed by canonical part kind.
+    /// </summary>
+    public IReadOnlyDictionary<CharacterPartKind, PartImageSource>? PartOverrides { get; init; }
+
+    public CharacterRigConfig RigConfig { get; init; } = new();
+    public WalkSheetConfig? WalkSheet { get; init; }
+    public ImageCleanupOptions CleanupOptions { get; init; } = new();
+}
