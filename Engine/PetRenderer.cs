@@ -294,8 +294,8 @@ public sealed class PetRenderer
         // 1. Special poses (Sleep / Mid-air Fly)
         if (blob.State == PetState.Sleeping && pack.MiniSleep != null)
         {
-            double breath = Math.Sin(blob.TailPhase * 0.9 + blob.Id) * 0.03;
-            dc.PushTransform(new ScaleTransform(1.0 + breath, 1.0 - breath));
+            double sleepBreath = Math.Sin(blob.TailPhase * 0.9 + blob.Id) * 0.03;
+            dc.PushTransform(new ScaleTransform(1.0 + sleepBreath, 1.0 - sleepBreath));
             DrawSpriteAnchoredBottomCenter(dc, pack.MiniSleep, blob.BaseRadius * 1.92, blob.Facing < 0);
             dc.Pop();
             return;
@@ -417,38 +417,39 @@ public sealed class PetRenderer
             }
             else
             {
-                // Clamp pupil travel cleanly inside the eye socket
-                double maxDx = eyeRx * 0.42;
-                double maxDy = eyeRy * 0.36;
-                double px = cx + Math.Clamp(lookX * (isMini ? 0.95 : 0.88), -maxDx, maxDx);
-                double py = cy + Math.Clamp(lookY * (isMini ? 0.95 : 0.88), -maxDy, maxDy);
+                // Clamp pupil travel cleanly inside the eye socket (subtle natural glance — never bug-eyed!)
+                double maxDx = eyeRx * (isMini ? 0.34 : 0.24);
+                double maxDy = eyeRy * (isMini ? 0.30 : 0.20);
+                double px = cx + Math.Clamp(lookX * (isMini ? 0.85 : 0.65), -maxDx, maxDx);
+                double py = cy + Math.Clamp(lookY * (isMini ? 0.85 : 0.65), -maxDy, maxDy);
 
-                double pupilScale = isSurprised ? 0.82 : 1.0;
-                double pRx = eyeRx * (isMini ? 0.54 : 0.62) * pupilScale;
-                double pRy = eyeRy * (isMini ? 0.58 : 0.68) * pupilScale;
+                // Large warm Ghibli iris filling ~80% of the eye socket (matches original Xiaohei art!)
+                double pupilScale = isSurprised ? 0.86 : 1.0;
+                double pRx = eyeRx * (isMini ? 0.56 : 0.80) * pupilScale;
+                double pRy = eyeRy * (isMini ? 0.60 : 0.84) * pupilScale;
 
                 // Soft warm Ghibli iris + deep core pupil + dual anime catchlights
                 dc.DrawEllipse(irisBrush, null, new Point(px, py), pRx, pRy);
-                dc.DrawEllipse(pupilBrush, null, new Point(px, py), pRx * 0.72, pRy * 0.72);
+                dc.DrawEllipse(pupilBrush, null, new Point(px, py), pRx * 0.74, pRy * 0.74);
 
-                // Subtle warm crescent sheen at bottom of iris (Ghibli eye depth!)
+                // Warm lower-iris crescent reflection (gives soft Ghibli anime depth!)
                 dc.DrawEllipse(
-                    new SolidColorBrush(Color.FromArgb(70, 165, 152, 140)),
+                    new SolidColorBrush(Color.FromArgb(95, 175, 164, 152)),
                     null,
-                    new Point(px, py + pRy * 0.46),
-                    pRx * 0.50,
-                    pRy * 0.22);
+                    new Point(px, py + pRy * 0.44),
+                    pRx * 0.54,
+                    pRy * 0.24);
 
-                // Primary + secondary crisp white anime catchlights
-                dc.DrawEllipse(Brushes.White, null, new Point(px + pRx * 0.34, py - pRy * 0.34), pRx * 0.30, pRx * 0.30);
+                // Big bright upper-left catchlight + tiny lower-right catchlight (matches main_fly.png!)
+                dc.DrawEllipse(Brushes.White, null, new Point(px - pRx * 0.30, py - pRy * 0.32), pRx * 0.32, pRx * 0.32);
                 if (!isMini)
                 {
                     dc.DrawEllipse(
-                        new SolidColorBrush(Color.FromArgb(210, 255, 255, 255)),
+                        new SolidColorBrush(Color.FromArgb(225, 255, 255, 255)),
                         null,
-                        new Point(px - pRx * 0.28, py + pRy * 0.30),
-                        pRx * 0.14,
-                        pRx * 0.14);
+                        new Point(px + pRx * 0.28, py + pRy * 0.28),
+                        pRx * 0.15,
+                        pRx * 0.15);
                 }
 
                 // Smooth sweeping upper eyelid during blink
