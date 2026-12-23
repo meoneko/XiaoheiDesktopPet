@@ -475,10 +475,10 @@ public sealed class BubbleMenuPanel : Canvas
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        for (int i = 0; i < PetSkin.BuiltInSkins.Count; i++)
+        for (int i = 0; i < Services.SpritePackLoader.Skins.Count; i++)
         {
             int idx = i;
-            var s = PetSkin.BuiltInSkins[i];
+            var s = Services.SpritePackLoader.Skins[i];
             swatches.Children.Add(CreateSkinSwatchDot(s, idx == _world.CurrentSkinIndex, () =>
             {
                 _world.SelectSkin(idx);
@@ -716,10 +716,10 @@ public sealed class BubbleMenuPanel : Canvas
                 break;
 
             case WheelSubArc.Skins:
-                for (int i = 0; i < PetSkin.BuiltInSkins.Count; i++)
+                for (int i = 0; i < Services.SpritePackLoader.Skins.Count; i++)
                 {
                     int idx = i;
-                    var s = PetSkin.BuiltInSkins[i];
+                    var s = Services.SpritePackLoader.Skins[i];
                     row.Children.Add(CreateSkinSwatchDot(s, idx == _world.CurrentSkinIndex, () =>
                     {
                         _world.SelectSkin(idx);

@@ -92,6 +92,9 @@ public sealed class MainWindow : Window
         SyncToPrimaryScreen();
 
         _keyboardHook.Start();
+        SpritePackLoader.Manager.AvailablePacksChanged += OnAvailablePacksChanged;
+        SpritePackLoader.Manager.ActivePackReloaded += OnActivePackReloaded;
+        SpritePackLoader.StartWatching();
         _lastFrameSeconds = _clock.Elapsed.TotalSeconds;
         _lastTopmostSyncSeconds = _lastFrameSeconds;
         CompositionTarget.Rendering += OnCompositionRendering;
@@ -108,8 +111,21 @@ public sealed class MainWindow : Window
 
         CompositionTarget.Rendering -= OnCompositionRendering;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SpritePackLoader.Manager.AvailablePacksChanged -= OnAvailablePacksChanged;
+        SpritePackLoader.Manager.ActivePackReloaded -= OnActivePackReloaded;
+        SpritePackLoader.StopWatching();
         _keyboardHook.Dispose();
         _trayIcon.Dispose();
+    }
+
+    private void OnAvailablePacksChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(SpritePackLoader.RefreshSkins);
+    }
+
+    private void OnActivePackReloaded(object? sender, CharacterPackReloadedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(_stage.InvalidateVisual);
     }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
