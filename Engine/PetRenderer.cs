@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows.Media.Imaging;
+using XiaoheiDesktopPet.Contracts;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
