@@ -71,7 +71,109 @@ public sealed class WalkFrameAligner
                 var destRect = new SKRect(destLeft, destTop, destLeft + destWidth, baselineY);
 
                 SKBitmap cellBitmap = RenderAlignedCell(frames[i], srcBounds, destRect, frameWidth, frameHeight);
-                aligned.Add(new WalkAlignedFrame(cellBitmap, srcBounds, destRect));
+                aligned.Add(new WalkAlignedFrame(cellBitmap, srcBounds, destRect, uniformScale: uniformScale));
+            }
+
+            return aligned;
+        }
+        catch
+        {
+            foreach (WalkAlignedFrame frame in aligned)
+            {
+                frame.Dispose();
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Computes uniform scaling across all frames and locks each frame horizontally and vertically
+    /// around its fixed anatomical <paramref name="anchorPoints"/> so the torso never sways when
+    /// limbs or tail extend.
+    /// </summary>
+    public IReadOnlyList<WalkAlignedFrame> AlignFramesToAnchor(
+        IReadOnlyList<SKBitmap> frames,
+        IReadOnlyList<SKPoint> anchorPoints,
+        int frameWidth,
+        int frameHeight,
+        byte alphaCutoff,
+        out float uniformScale)
+    {
+        ArgumentNullException.ThrowIfNull(frames);
+        ArgumentNullException.ThrowIfNull(anchorPoints);
+
+        if (frames.Count == 0)
+        {
+            throw new ArgumentException("At least one frame is required.", nameof(frames));
+        }
+
+        if (anchorPoints.Count != frames.Count)
+        {
+            throw new ArgumentException("Anchor point count must match frame count.", nameof(anchorPoints));
+        }
+
+        if ((frameWidth <= 0) || (frameHeight <= 0))
+        {
+            throw new ArgumentException("Frame dimensions must be positive.");
+        }
+
+        var boundsList = new SKRect[frames.Count];
+        float maxLeftExtent = 1f;
+        float maxRightExtent = 1f;
+        float maxTopExtent = 1f;
+        float maxBottomExtent = 1f;
+
+        for (int i = 0; i < frames.Count; i++)
+        {
+            SKRect contentBounds = MeasureContentBounds(frames[i], alphaCutoff);
+            boundsList[i] = contentBounds;
+            SKPoint anchor = anchorPoints[i];
+
+            maxLeftExtent = Math.Max(maxLeftExtent, anchor.X - contentBounds.Left);
+            maxRightExtent = Math.Max(maxRightExtent, contentBounds.Right - anchor.X);
+            maxTopExtent = Math.Max(maxTopExtent, anchor.Y - contentBounds.Top);
+            maxBottomExtent = Math.Max(maxBottomExtent, contentBounds.Bottom - anchor.Y);
+        }
+
+        int horizontalMargin = Math.Min(DefaultHorizontalMarginPx, Math.Max(0, (frameWidth - 2) / 4));
+        int topMargin = Math.Min(DefaultTopMarginPx, Math.Max(0, (frameHeight - 2) / 4));
+        int bottomMargin = Math.Min(DefaultBottomBaselineMarginPx, Math.Max(0, (frameHeight - 2) / 4));
+
+        float usableWidth = Math.Max(1f, frameWidth - (horizontalMargin * 2));
+        float usableHeight = Math.Max(1f, frameHeight - topMargin - bottomMargin);
+        float totalSpanWidth = Math.Max(1f, maxLeftExtent + maxRightExtent);
+        float totalSpanHeight = Math.Max(1f, maxTopExtent + maxBottomExtent);
+
+        uniformScale = Math.Min(usableWidth / totalSpanWidth, usableHeight / totalSpanHeight);
+
+        float scaledWidth = totalSpanWidth * uniformScale;
+        float targetAnchorX = horizontalMargin + ((usableWidth - scaledWidth) * 0.5f) + (maxLeftExtent * uniformScale);
+        float baselineY = frameHeight - bottomMargin;
+        float targetAnchorY = baselineY - (maxBottomExtent * uniformScale);
+        var fixedAnchorInCell = new SKPoint(targetAnchorX, targetAnchorY);
+
+        var aligned = new List<WalkAlignedFrame>(frames.Count);
+        try
+        {
+            for (int i = 0; i < frames.Count; i++)
+            {
+                SKRect srcBounds = boundsList[i];
+                SKPoint anchor = anchorPoints[i];
+
+                float destLeft = targetAnchorX - ((anchor.X - srcBounds.Left) * uniformScale);
+                float destTop = targetAnchorY - ((anchor.Y - srcBounds.Top) * uniformScale);
+                float destWidth = srcBounds.Width * uniformScale;
+                float destHeight = srcBounds.Height * uniformScale;
+                var destRect = new SKRect(destLeft, destTop, destLeft + destWidth, destTop + destHeight);
+
+                SKBitmap cellBitmap = RenderAlignedCell(frames[i], srcBounds, destRect, frameWidth, frameHeight);
+                aligned.Add(new WalkAlignedFrame(
+                    cellBitmap,
+                    srcBounds,
+                    destRect,
+                    fixedAnchorInCell,
+                    uniformScale));
             }
 
             return aligned;

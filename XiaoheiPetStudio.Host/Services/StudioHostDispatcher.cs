@@ -34,6 +34,7 @@ public sealed class StudioHostDispatcher : IDisposable
     private readonly AtomicPackExporter _exporter;
     private readonly StudioProjectService _projectService;
     private readonly PreviewArtifactService _previewService;
+    private readonly WalkBakeCommandHandler _walkBakeHandler;
     private readonly Func<DateTimeOffset> _utcNowProvider;
     private bool _disposed;
 
@@ -52,6 +53,11 @@ public sealed class StudioHostDispatcher : IDisposable
             new AnimatedGifEncoder(),
             _projectService,
             _utcNowProvider);
+        _walkBakeHandler = new WalkBakeCommandHandler(
+            new WalkCycleBakerService(_cleanupService),
+            new WalkQualityMetricsService(),
+            _diagnosticOverlayRenderer,
+            _projectService);
     }
 
     public int WarmSessionCount
@@ -87,9 +93,10 @@ public sealed class StudioHostDispatcher : IDisposable
                     "project" => HandleProject(args),
                     "cleanup_split" or "cleanup-split" => HandleCleanupSplit(args),
                     "rig" => HandleRig(args),
+                    "walk_bake" or "walk-bake" => HandleWalkBake(args),
                     "preview" => HandlePreview(args),
                     "export" => HandleExport(args),
-                    _ => Fail($"Unknown command '{request.Command}'. Supported: project, cleanup_split, rig, preview, export.")
+                    _ => Fail($"Unknown command '{request.Command}'. Supported: project, cleanup_split, rig, walk_bake, preview, export.")
                 };
             }
             catch (Exception ex)
@@ -566,6 +573,14 @@ public sealed class StudioHostDispatcher : IDisposable
         };
 
         return Ok(payload, includeImage ? result.ContactSheetPath : null);
+    }
+
+    private HostCommandResponse HandleWalkBake(JsonElement args)
+    {
+        string projectPath = RequireString(args, "projectPath");
+        string normalizedPath = Path.GetFullPath(projectPath);
+        WarmProjectSession session = EnsureWarmSession(normalizedPath, out bool wasWarm);
+        return _walkBakeHandler.Execute(session, normalizedPath, wasWarm, args);
     }
 
     private HostCommandResponse HandleExport(JsonElement args)

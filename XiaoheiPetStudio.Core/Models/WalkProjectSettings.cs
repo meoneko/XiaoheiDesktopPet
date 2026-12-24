@@ -21,6 +21,7 @@ public sealed class WalkProjectSettings
     public string? SourceImageRelativePath { get; init; }
     public string? OptimizationStylePreset { get; init; }
     public int? OptimizationSeed { get; init; }
+    public GaitProfile GaitProfile { get; init; } = GaitProfile.CreateDefault();
     public Dictionary<string, double> GaitParameters { get; init; } = new();
     public Dictionary<string, double> OptimizationObjectiveWeights { get; init; } = new();
 
@@ -42,6 +43,7 @@ public sealed class WalkProjectSettings
             SourceImageRelativePath = relativePath,
             OptimizationStylePreset = OptimizationStylePreset,
             OptimizationSeed = OptimizationSeed,
+            GaitProfile = GaitProfile,
             GaitParameters = new Dictionary<string, double>(GaitParameters),
             OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
         };
@@ -65,7 +67,33 @@ public sealed class WalkProjectSettings
             SourceImageRelativePath = SourceImageRelativePath,
             OptimizationStylePreset = OptimizationStylePreset,
             OptimizationSeed = OptimizationSeed,
+            GaitProfile = GaitProfile,
             GaitParameters = new Dictionary<string, double>(GaitParameters),
+            OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
+        };
+    }
+
+    public WalkProjectSettings WithGaitProfile(GaitProfile gaitProfile)
+    {
+        GaitProfile normalized = (gaitProfile ?? GaitProfile.CreateDefault()).Normalized();
+        return new WalkProjectSettings
+        {
+            BakeMode = BakeMode,
+            BoneRig = BoneRig,
+            EyeSockets = EyeSockets,
+            EyeTrackingInWalk = EyeTrackingInWalk,
+            RequiresBackgroundRemoval = RequiresBackgroundRemoval,
+            FrameCount = FrameCount,
+            Fps = Fps,
+            FrameWidth = FrameWidth,
+            FrameHeight = FrameHeight,
+            GridColumns = GridColumns,
+            GridRows = GridRows,
+            SourceImageRelativePath = SourceImageRelativePath,
+            OptimizationStylePreset = OptimizationStylePreset,
+            OptimizationSeed = OptimizationSeed,
+            GaitProfile = normalized,
+            GaitParameters = normalized.ToParameterDictionary(),
             OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
         };
     }

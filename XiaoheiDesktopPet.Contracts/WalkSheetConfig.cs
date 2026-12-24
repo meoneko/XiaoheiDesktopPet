@@ -14,5 +14,7 @@ public sealed class WalkSheetConfig
     public int FrameWidth { get; init; }
     public int FrameHeight { get; init; }
     public bool EyeTrackingInWalk { get; init; }
+    public double? StrideWidthRatio { get; init; }
+    public double? WalkTiltDegrees { get; init; }
     public IReadOnlyList<WalkFrameEyeSocket> FrameEyes { get; init; } = Array.Empty<WalkFrameEyeSocket>();
 }

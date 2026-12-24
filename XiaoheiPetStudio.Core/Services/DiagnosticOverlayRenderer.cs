@@ -17,6 +17,10 @@ public sealed class DiagnosticOverlayRenderer
     private static readonly SKColor PivotColor = new(0xFF, 0xC8, 0x57);
     private static readonly SKColor EyeSocketColor = new(0x63, 0xE6, 0xBE);
     private static readonly SKColor SeamGapColor = new(0xFF, 0x4D, 0x6D, 0xE0);
+    private static readonly SKColor AnchorPointColor = new(0xFF, 0x59, 0x64);
+    private static readonly SKColor StanceTrajectoryColor = new(0x4E, 0xC9, 0xB0, 0xE6);
+    private static readonly SKColor SwingTrajectoryColor = new(0xFF, 0xC8, 0x57, 0xE6);
+    private static readonly SKColor PinFillColor = new(0x52, 0xD1, 0xFF);
 
     public SKBitmap Render(
         SKBitmap cleanedCharacter,
@@ -104,6 +108,154 @@ public sealed class DiagnosticOverlayRenderer
         }
 
         return output;
+    }
+
+    /// <summary>
+    /// Renders a Walk Cycle Diagnostic Overlay PNG visualizing the 6 bone pins, fixed anatomical
+    /// Anchor Point, and sampled paw trajectories (stance vs. swing) over the side-view source.
+    /// </summary>
+    public SKBitmap RenderWalkOverlay(
+        SKBitmap walkSource,
+        WalkBoneRig boneRig,
+        GaitProfile gaitProfile,
+        WalkMeshDeformer? deformer = null,
+        int trajectorySamples = 48)
+    {
+        ArgumentNullException.ThrowIfNull(walkSource);
+        ArgumentNullException.ThrowIfNull(boneRig);
+        ArgumentNullException.ThrowIfNull(gaitProfile);
+
+        WalkMeshDeformer meshDeformer = deformer ?? new WalkMeshDeformer();
+        GaitProfile profile = gaitProfile.Normalized();
+        int samples = Math.Clamp(trajectorySamples, 16, 120);
+
+        int w = Math.Max(1, walkSource.Width);
+        int h = Math.Max(1, walkSource.Height);
+
+        var output = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(output);
+        canvas.Clear(BackdropColor);
+        canvas.DrawBitmap(walkSource, 0f, 0f);
+
+        DrawPawTrajectory(canvas, w, h, boneRig.FrontLeftLeg, boneRig, profile, profile.FrontLeftPhaseOffset, meshDeformer, samples);
+        DrawPawTrajectory(canvas, w, h, boneRig.FrontRightLeg, boneRig, profile, profile.FrontRightPhaseOffset, meshDeformer, samples);
+        DrawPawTrajectory(canvas, w, h, boneRig.BackLeftLeg, boneRig, profile, profile.BackLeftPhaseOffset, meshDeformer, samples);
+        DrawPawTrajectory(canvas, w, h, boneRig.BackRightLeg, boneRig, profile, profile.BackRightPhaseOffset, meshDeformer, samples);
+
+        DrawLabeledPin(canvas, (float)(boneRig.Head.X * w), (float)(boneRig.Head.Y * h), PinFillColor, "Head");
+        DrawLabeledPin(canvas, (float)(boneRig.Tail.X * w), (float)(boneRig.Tail.Y * h), PinFillColor, "Tail");
+        DrawLabeledPin(canvas, (float)(boneRig.FrontLeftLeg.X * w), (float)(boneRig.FrontLeftLeg.Y * h), PivotColor, "FL");
+        DrawLabeledPin(canvas, (float)(boneRig.FrontRightLeg.X * w), (float)(boneRig.FrontRightLeg.Y * h), EyeSocketColor, "FR");
+        DrawLabeledPin(canvas, (float)(boneRig.BackLeftLeg.X * w), (float)(boneRig.BackLeftLeg.Y * h), EyeSocketColor, "BL");
+        DrawLabeledPin(canvas, (float)(boneRig.BackRightLeg.X * w), (float)(boneRig.BackRightLeg.Y * h), PivotColor, "BR");
+
+        DrawAnchorCrosshair(
+            canvas,
+            (float)(profile.AnchorPoint.X * w),
+            (float)(profile.AnchorPoint.Y * h));
+
+        return output;
+    }
+
+    private static void DrawPawTrajectory(
+        SKCanvas canvas,
+        int width,
+        int height,
+        WalkNormalizedPoint pawPin,
+        WalkBoneRig boneRig,
+        GaitProfile profile,
+        double phaseOffset,
+        WalkMeshDeformer deformer,
+        int samples)
+    {
+        using var stancePaint = new SKPaint
+        {
+            Color = StanceTrajectoryColor,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = 2f,
+            IsAntialias = true
+        };
+        using var swingPaint = new SKPaint
+        {
+            Color = SwingTrajectoryColor,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = 2f,
+            IsAntialias = true
+        };
+
+        var points = new SKPoint[samples];
+        var isStance = new bool[samples];
+
+        for (int i = 0; i < samples; i++)
+        {
+            double phase = (double)i / samples;
+            (double nx, double ny) = deformer.TransformNormalizedPoint(pawPin, boneRig, profile, phase);
+            points[i] = new SKPoint((float)(nx * width), (float)(ny * height));
+
+            double localPhase = (phase - phaseOffset) % 1.0;
+            if (localPhase < 0.0)
+            {
+                localPhase += 1.0;
+            }
+
+            isStance[i] = localPhase <= profile.DutyFactor;
+        }
+
+        for (int i = 0; i < samples; i++)
+        {
+            int next = (i + 1) % samples;
+            canvas.DrawLine(points[i], points[next], isStance[i] ? stancePaint : swingPaint);
+        }
+    }
+
+    private static void DrawLabeledPin(SKCanvas canvas, float x, float y, SKColor color, string label)
+    {
+        using var fillPaint = new SKPaint
+        {
+            Color = color,
+            Style = SKPaintStyle.Fill,
+            IsAntialias = true
+        };
+        using var strokePaint = new SKPaint
+        {
+            Color = SKColors.White,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = 1.4f,
+            IsAntialias = true
+        };
+        using var textPaint = new SKPaint
+        {
+            Color = SKColors.White,
+            TextSize = 11f,
+            IsAntialias = true
+        };
+
+        canvas.DrawCircle(x, y, 4.5f, fillPaint);
+        canvas.DrawCircle(x, y, 4.5f, strokePaint);
+        canvas.DrawText(label, x + 6f, y - 4f, textPaint);
+    }
+
+    private static void DrawAnchorCrosshair(SKCanvas canvas, float x, float y)
+    {
+        using var paint = new SKPaint
+        {
+            Color = AnchorPointColor,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = 2f,
+            IsAntialias = true
+        };
+        using var textPaint = new SKPaint
+        {
+            Color = AnchorPointColor,
+            TextSize = 11.5f,
+            IsAntialias = true
+        };
+
+        const float arm = 8f;
+        canvas.DrawLine(x - arm, y, x + arm, y, paint);
+        canvas.DrawLine(x, y - arm, x, y + arm, paint);
+        canvas.DrawCircle(x, y, 5f, paint);
+        canvas.DrawText("Anchor", x + 8f, y + 4f, textPaint);
     }
 
     private static void DrawPivot(SKCanvas canvas, float x, float y)

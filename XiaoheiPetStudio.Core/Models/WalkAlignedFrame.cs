@@ -14,16 +14,22 @@ public sealed class WalkAlignedFrame : IDisposable
     public WalkAlignedFrame(
         SKBitmap cellBitmap,
         SKRect contentSourceBounds,
-        SKRect contentDestBounds)
+        SKRect contentDestBounds,
+        SKPoint? anchorInCell = null,
+        float uniformScale = 1f)
     {
         CellBitmap = cellBitmap ?? throw new ArgumentNullException(nameof(cellBitmap));
         ContentSourceBounds = contentSourceBounds;
         ContentDestBounds = contentDestBounds;
+        AnchorInCell = anchorInCell ?? new SKPoint(contentDestBounds.MidX, contentDestBounds.MidY);
+        UniformScale = uniformScale;
     }
 
     public SKBitmap CellBitmap { get; }
     public SKRect ContentSourceBounds { get; }
     public SKRect ContentDestBounds { get; }
+    public SKPoint AnchorInCell { get; }
+    public float UniformScale { get; }
 
     public void Dispose()
     {

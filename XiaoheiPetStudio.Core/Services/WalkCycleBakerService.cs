@@ -37,9 +37,11 @@ public sealed class WalkCycleBakerService
             request.RequiresBackgroundRemoval);
 
         using SKBitmap cleanedSource = _cleanupService.Process(request.SourceImage, sourceCleanup);
+        GaitProfile gaitProfile = (request.GaitProfile ?? GaitProfile.CreateDefault()).Normalized();
 
         var deformedFrames = new List<SKBitmap>(request.FrameCount);
         var canvasOffsets = new SKPoint[request.FrameCount];
+        var anchorPoints = new SKPoint[request.FrameCount];
         try
         {
             for (int frameIndex = 0; frameIndex < request.FrameCount; frameIndex++)
@@ -48,17 +50,28 @@ public sealed class WalkCycleBakerService
                 SKBitmap deformed = _meshDeformer.RenderDeformedFrame(
                     cleanedSource,
                     request.BoneRig,
+                    gaitProfile,
                     phase,
                     out SKPoint originOffset);
                 deformedFrames.Add(deformed);
                 canvasOffsets[frameIndex] = originOffset;
+                anchorPoints[frameIndex] = _meshDeformer.TransformSourcePointToDeformedCanvas(
+                    gaitProfile.AnchorPoint,
+                    cleanedSource.Width,
+                    cleanedSource.Height,
+                    request.BoneRig,
+                    gaitProfile,
+                    phase,
+                    originOffset);
             }
 
-            IReadOnlyList<WalkAlignedFrame> alignedFrames = _frameAligner.AlignFrames(
+            IReadOnlyList<WalkAlignedFrame> alignedFrames = _frameAligner.AlignFramesToAnchor(
                 deformedFrames,
+                anchorPoints,
                 request.FrameWidth,
                 request.FrameHeight,
-                request.CleanupOptions.AlphaCutoff);
+                request.CleanupOptions.AlphaCutoff,
+                out float uniformScale);
 
             try
             {
@@ -70,6 +83,7 @@ public sealed class WalkCycleBakerService
                         cleanedSource.Width,
                         cleanedSource.Height,
                         request,
+                        gaitProfile,
                         canvasOffsets);
                 }
 
@@ -77,6 +91,12 @@ public sealed class WalkCycleBakerService
                     alignedFrames,
                     request.FrameWidth,
                     request.FrameHeight);
+
+                double strideWidthRatio = ComputeStrideWidthRatio(
+                    gaitProfile,
+                    cleanedSource.Width,
+                    uniformScale,
+                    request.FrameWidth);
 
                 var config = new WalkSheetConfig
                 {
@@ -86,6 +106,8 @@ public sealed class WalkCycleBakerService
                     FrameWidth = request.FrameWidth,
                     FrameHeight = request.FrameHeight,
                     EyeTrackingInWalk = request.EyeTrackingInWalk,
+                    StrideWidthRatio = strideWidthRatio,
+                    WalkTiltDegrees = 0.0,
                     FrameEyes = frameEyes
                 };
 
@@ -293,6 +315,7 @@ public sealed class WalkCycleBakerService
         int sourceWidth,
         int sourceHeight,
         WalkMeshBakeRequest request,
+        GaitProfile gaitProfile,
         SKPoint[] canvasOffsets)
     {
         WalkEyeSocketSpec spec = request.EyeSockets.Clamp();
@@ -310,6 +333,7 @@ public sealed class WalkCycleBakerService
                 sourceWidth,
                 sourceHeight,
                 request.BoneRig,
+                gaitProfile,
                 phase,
                 canvasOffsets[i]);
 
@@ -318,6 +342,7 @@ public sealed class WalkCycleBakerService
                 sourceWidth,
                 sourceHeight,
                 request.BoneRig,
+                gaitProfile,
                 phase,
                 canvasOffsets[i]);
 
@@ -334,6 +359,17 @@ public sealed class WalkCycleBakerService
         }
 
         return frameEyes;
+    }
+
+    private static double ComputeStrideWidthRatio(
+        GaitProfile gaitProfile,
+        int sourceWidth,
+        float uniformScale,
+        int frameWidth)
+    {
+        double stanceTravelPx = 2.0 * gaitProfile.LegStrideAmplitudeX * sourceWidth * uniformScale;
+        double ratio = stanceTravelPx / Math.Max(1, frameWidth);
+        return Math.Round(Math.Max(0.0, ratio), 4);
     }
 
     private static WalkFrameEyeSocket ProjectAndClearEyes(

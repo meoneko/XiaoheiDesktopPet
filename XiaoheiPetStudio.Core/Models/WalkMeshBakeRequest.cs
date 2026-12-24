@@ -17,6 +17,7 @@ public sealed class WalkMeshBakeRequest
 
     public required SKBitmap SourceImage { get; init; }
     public WalkBoneRig BoneRig { get; init; } = new();
+    public GaitProfile GaitProfile { get; init; } = GaitProfile.CreateDefault();
     public int FrameCount { get; init; } = DefaultFrameCount;
     public int Fps { get; init; } = DefaultFps;
     public int FrameWidth { get; init; } = DefaultFrameWidth;

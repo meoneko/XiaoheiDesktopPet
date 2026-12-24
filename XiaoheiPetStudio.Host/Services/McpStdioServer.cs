@@ -284,6 +284,34 @@ public sealed class McpStdioServer
             },
             new
             {
+                name = "walk_bake",
+                description = "Bake a smooth C2 mesh Walk Cycle using Gait Profile and fixed Anchor Point, returning Tier-1/Tier-2 smoothness metrics and a Diagnostic Overlay.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        projectPath = new { type = "string" },
+                        mode = new { type = "string", description = "mesh" },
+                        frames = new { type = "integer" },
+                        fps = new { type = "integer" },
+                        width = new { type = "integer" },
+                        height = new { type = "integer" },
+                        dutyFactor = new { type = "number" },
+                        legStrideAmplitudeX = new { type = "number" },
+                        legLiftAmplitudeY = new { type = "number" },
+                        anchorX = new { type = "number" },
+                        anchorY = new { type = "number" },
+                        gridColumns = new { type = "integer" },
+                        gridRows = new { type = "integer" },
+                        eyeTrackingInWalk = new { type = "boolean" },
+                        includeImage = new { type = "boolean" }
+                    },
+                    required = new[] { "projectPath" }
+                }
+            },
+            new
+            {
                 name = "preview",
                 description = "Render a Run Artifact (Dark + Light Contact Sheet, GIF, metrics JSON) for any state.",
                 inputSchema = new

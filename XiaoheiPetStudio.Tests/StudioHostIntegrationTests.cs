@@ -223,7 +223,7 @@ public sealed class StudioHostIntegrationTests : IDisposable
             using (JsonDocument listDoc = JsonDocument.Parse(listLine!))
             {
                 JsonElement tools = listDoc.RootElement.GetProperty("result").GetProperty("tools");
-                Assert.Equal(5, tools.GetArrayLength());
+                Assert.Equal(6, tools.GetArrayLength());
             }
 
             await SendJsonLineAsync(proc.StandardInput, new

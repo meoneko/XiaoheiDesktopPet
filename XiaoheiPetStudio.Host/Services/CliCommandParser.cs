@@ -45,7 +45,31 @@ public static class CliCommandParser
         ["--mini-right-eye-x"] = "miniRightEyeX",
         ["--mini-right-eye-y"] = "miniRightEyeY",
         ["--mini-eye-rx"] = "miniEyeRx",
-        ["--mini-eye-ry"] = "miniEyeRy"
+        ["--mini-eye-ry"] = "miniEyeRy",
+        ["--duty-factor"] = "dutyFactor",
+        ["--stride-x"] = "legStrideAmplitudeX",
+        ["--lift-y"] = "legLiftAmplitudeY",
+        ["--anchor-x"] = "anchorX",
+        ["--anchor-y"] = "anchorY",
+        ["--head-bob-x"] = "headBobAmplitudeX",
+        ["--head-bob-y"] = "headBobAmplitudeY",
+        ["--tail-sway-x"] = "tailSwayAmplitudeX",
+        ["--tail-sway-y"] = "tailSwayAmplitudeY",
+        ["--leg-sigma"] = "legInfluenceSigma",
+        ["--tail-sigma"] = "tailInfluenceSigma",
+        ["--head-sigma"] = "headInfluenceSigma",
+        ["--head-x"] = "headX",
+        ["--head-y"] = "headY",
+        ["--tail-x"] = "tailX",
+        ["--tail-y"] = "tailY",
+        ["--fl-x"] = "frontLeftLegX",
+        ["--fl-y"] = "frontLeftLegY",
+        ["--fr-x"] = "frontRightLegX",
+        ["--fr-y"] = "frontRightLegY",
+        ["--bl-x"] = "backLeftLegX",
+        ["--bl-y"] = "backLeftLegY",
+        ["--br-x"] = "backRightLegX",
+        ["--br-y"] = "backRightLegY"
     };
 
     private static readonly Dictionary<string, string> IntFlagMap = new(StringComparer.OrdinalIgnoreCase)
@@ -53,11 +77,14 @@ public static class CliCommandParser
         ["--bg-tolerance"] = "backgroundColorTolerance",
         ["--anti-halo-passes"] = "antiHaloPasses",
         ["--anti-halo-tolerance"] = "antiHaloColorTolerance",
-        ["--alpha-cutoff"] = "alphaCutoff"
+        ["--alpha-cutoff"] = "alphaCutoff",
+        ["--grid-cols"] = "gridColumns",
+        ["--grid-rows"] = "gridRows"
     };
 
     private static readonly Dictionary<string, string> StringFlagMap = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["--mode"] = "mode",
         ["--eyelid-color"] = "eyelidColorHex",
         ["--iris-color"] = "irisColorHex",
         ["--pupil-color"] = "pupilColorHex",
@@ -262,6 +289,9 @@ public static class CliCommandParser
                     break;
                 case "--no-fill-sclera":
                     properties["fillEyeSocketsSclera"] = false;
+                    break;
+                case "--eye-tracking-in-walk":
+                    properties["eyeTrackingInWalk"] = true;
                     break;
                 case "--args-json":
                     if (!TryReadValue(args, ref i, out string? jsonVal))
