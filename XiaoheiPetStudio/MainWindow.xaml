@@ -86,7 +86,7 @@
                 BorderBrush="#3A3844"
                 SelectionChanged="OnStudioTabSelectionChanged">
       <TabItem Header="Nhập ảnh &amp; Xuất gói">
-        <Grid Margin="8">
+        <Grid Margin="8" TextElement.Foreground="#F5F5F7">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="360" />
