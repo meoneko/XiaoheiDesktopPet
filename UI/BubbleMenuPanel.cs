@@ -1204,7 +1204,7 @@ public sealed class BubbleMenuPanel : Canvas
     // 24x24 Lucide-style clean vector path geometries
     private const string IconSlingshot = "M5,4 L10,11 L10,20 M19,4 L14,11 M6.5,6.5 Q12,9.5 17.5,6.5";
     private const string IconSpark = "M12,3 L13.9,8.1 L19,10 L13.9,11.9 L12,17 L10.1,11.9 L5,10 L10.1,8.1 Z M19,15 L19.8,17.2 L22,18 L19.8,18.8 L19,21 L18.2,18.8 L16,18 L18.2,17.2 Z";
-    private const string IconPaw = "M7,9 A1.6,1.6 0 1 1 6.99,9 M12,6.5 A1.6,1.6 0 1 1 11.99,6.5 M17,9 A1.6,1.6 0 1 1 16.99,9 M7.5,16.5 C7.5,13.5 9.5,11.5 12,11.5 C14.5,11.5 16.5,13.5 16.5,16.5 C16.5,18 15.3,19 13.8,19 C13,19 12.5,18.6 12,18.6 C11.5,18.6 11,19 10.2,19 C8.7,19 7.5,18 7.5,16.5 Z";
+    private const string IconPaw = PawIcon.PathData;
     private const string IconRecall = "M3,12 A9,9 0 1 0 6,5.3 L3,8 M3,3 L3,8 L8,8";
     private const string IconPalette = "M12,2 A10,10 0 1 0 12,22 C13.5,22 14.3,21 14.3,19.9 C14.3,19.2 14,18.7 13.6,18.2 C13.2,17.8 13,17.3 13,16.7 C13,15.6 13.9,14.7 15,14.7 L17.4,14.7 A4.6,4.6 0 0 0 22,10.1 C22,5.6 17.5,2 12,2 Z";
     private const string IconPin = "M12,17 L12,22 M8,4 L16,4 M9,4 L9,10.5 L6,14 L6,16 L18,16 L18,14 L15,10.5 L15,4";

@@ -63,9 +63,9 @@ public sealed class MainWindow : Window
         _stage.MouseRightButtonUp += OnStageMouseRightButtonUp;
 
         _keyboardHook = new GlobalKeyboardHook();
-        _keyboardHook.KeyPressed += keyLabel =>
+        _keyboardHook.KeyPressed += () =>
         {
-            Dispatcher.BeginInvoke(() => _world.OnGlobalKeyPressed(keyLabel));
+            Dispatcher.BeginInvoke(() => _world.OnGlobalKeyPressed());
         };
 
         _trayIcon = new TrayIconService(
