@@ -354,6 +354,46 @@ public sealed class McpStdioServer
             },
             new
             {
+                name = "walk_optimize",
+                description = "Run deterministic seeded pure-C# LHS + CMA-ES two-tier optimization over Gait Profile "
+                    + "space using a style-weighted Optimization Objective and Fidelity Penalty, generating "
+                    + "a comparative top-K Run Artifact.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        projectPath = new { type = "string" },
+                        style = new { type = "string", description = "balanced | grounded | ghibli" },
+                        seed = new { type = "integer" },
+                        lhsSamples = new { type = "integer" },
+                        generations = new { type = "integer" },
+                        populationSize = new { type = "integer" },
+                        topK = new { type = "integer" },
+                        persist = new { type = "boolean" },
+                        includeImage = new { type = "boolean" },
+                        label = new { type = "string" },
+                        frames = new { type = "integer" },
+                        fps = new { type = "integer" },
+                        width = new { type = "integer" },
+                        height = new { type = "integer" },
+                        footSlideWeight = new { type = "number" },
+                        jerkWeight = new { type = "number" },
+                        ldljWeight = new { type = "number" },
+                        contactKinkWeight = new { type = "number" },
+                        bodyAnchorJitterWeight = new { type = "number" },
+                        baselineJitterWeight = new { type = "number" },
+                        loopSeamWeight = new { type = "number" },
+                        flickerScoreWeight = new { type = "number" },
+                        maskIoUPenaltyWeight = new { type = "number" },
+                        fidelityPenaltyWeight = new { type = "number" },
+                        minimumMotionRatio = new { type = "number" }
+                    },
+                    required = new[] { "projectPath" }
+                }
+            },
+            new
+            {
                 name = "preview",
                 description = "Render a Run Artifact (Dark + Light Contact Sheet, GIF, metrics JSON) for any state.",
                 inputSchema = new

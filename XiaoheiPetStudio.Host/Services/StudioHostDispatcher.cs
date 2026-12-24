@@ -35,6 +35,7 @@ public sealed class StudioHostDispatcher : IDisposable
     private readonly PreviewArtifactService _previewService;
     private readonly RigAndSplitCommandHandler _rigAndSplitHandler;
     private readonly WalkBakeCommandHandler _walkBakeHandler;
+    private readonly WalkOptimizeCommandHandler _walkOptimizeHandler;
     private readonly Func<DateTimeOffset> _utcNowProvider;
     private bool _disposed;
 
@@ -57,10 +58,21 @@ public sealed class StudioHostDispatcher : IDisposable
             new SplitRigDiagnosticsService(_partSplitter),
             _diagnosticOverlayRenderer,
             _projectService);
+        var walkBaker = new WalkCycleBakerService(_cleanupService);
+        var walkMetrics = new WalkQualityMetricsService();
         _walkBakeHandler = new WalkBakeCommandHandler(
-            new WalkCycleBakerService(_cleanupService),
-            new WalkQualityMetricsService(),
+            walkBaker,
+            walkMetrics,
             _diagnosticOverlayRenderer,
+            _projectService);
+        _walkOptimizeHandler = new WalkOptimizeCommandHandler(
+            new WalkOptimizerService(walkBaker, walkMetrics),
+            new WalkOptimizationArtifactService(
+                walkBaker,
+                _diagnosticOverlayRenderer,
+                new AnimatedGifEncoder(),
+                _projectService,
+                _utcNowProvider),
             _projectService);
     }
 
@@ -98,11 +110,12 @@ public sealed class StudioHostDispatcher : IDisposable
                     "cleanup_split" or "cleanup-split" => HandleCleanupSplit(args),
                     "rig" => HandleRig(args),
                     "walk_bake" or "walk-bake" => HandleWalkBake(args),
+                    "walk_optimize" or "walk-optimize" => HandleWalkOptimize(args),
                     "preview" => HandlePreview(args),
                     "export" => HandleExport(args),
                     _ => HostJsonArgs.Fail(
                         $"Unknown command '{request.Command}'. "
-                        + "Supported: project, cleanup_split, rig, walk_bake, preview, export.")
+                        + "Supported: project, cleanup_split, rig, walk_bake, walk_optimize, preview, export.")
                 };
             }
             catch (Exception ex)
@@ -332,6 +345,13 @@ public sealed class StudioHostDispatcher : IDisposable
         string normalizedPath = Path.GetFullPath(HostJsonArgs.RequireString(args, "projectPath"));
         WarmProjectSession session = EnsureWarmSession(normalizedPath, out bool wasWarm);
         return _walkBakeHandler.Execute(session, normalizedPath, wasWarm, args);
+    }
+
+    private HostCommandResponse HandleWalkOptimize(JsonElement args)
+    {
+        string normalizedPath = Path.GetFullPath(HostJsonArgs.RequireString(args, "projectPath"));
+        WarmProjectSession session = EnsureWarmSession(normalizedPath, out bool wasWarm);
+        return _walkOptimizeHandler.Execute(session, normalizedPath, wasWarm, args);
     }
 
     private HostCommandResponse HandlePreview(JsonElement args)

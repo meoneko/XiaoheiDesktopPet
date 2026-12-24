@@ -82,7 +82,18 @@ public static class CliCommandParser
         ["--walk-eye-ry"] = "walkEyeRy",
         ["--max-ghosting"] = "maxGhostingScore",
         ["--max-sharpness-drop"] = "maxEdgeSharpnessDrop",
-        ["--max-occlusion"] = "maxOcclusionRatio"
+        ["--max-occlusion"] = "maxOcclusionRatio",
+        ["--foot-slide-weight"] = "footSlideWeight",
+        ["--jerk-weight"] = "jerkWeight",
+        ["--ldlj-weight"] = "ldljWeight",
+        ["--contact-kink-weight"] = "contactKinkWeight",
+        ["--anchor-jitter-weight"] = "bodyAnchorJitterWeight",
+        ["--baseline-jitter-weight"] = "baselineJitterWeight",
+        ["--loop-seam-weight"] = "loopSeamWeight",
+        ["--flicker-weight"] = "flickerScoreWeight",
+        ["--iou-weight"] = "maskIoUPenaltyWeight",
+        ["--fidelity-weight"] = "fidelityPenaltyWeight",
+        ["--min-motion-ratio"] = "minimumMotionRatio"
     };
 
     private static readonly Dictionary<string, string> IntFlagMap = new(StringComparer.OrdinalIgnoreCase)
@@ -97,12 +108,19 @@ public static class CliCommandParser
         ["--grid-cols"] = "gridColumns",
         ["--grid-rows"] = "gridRows",
         ["--source-frames"] = "sourceFrames",
-        ["--target-frames"] = "targetFrames"
+        ["--target-frames"] = "targetFrames",
+        ["--seed"] = "seed",
+        ["--lhs-samples"] = "lhsSamples",
+        ["--generations"] = "generations",
+        ["--population"] = "populationSize",
+        ["--top-k"] = "topK"
     };
 
     private static readonly Dictionary<string, string> StringFlagMap = new(StringComparer.OrdinalIgnoreCase)
     {
         ["--mode"] = "mode",
+        ["--style"] = "style",
+        ["--preset"] = "style",
         ["--interpolator"] = "interpolator",
         ["--eyelid-color"] = "eyelidColorHex",
         ["--iris-color"] = "irisColorHex",
@@ -244,6 +262,12 @@ public static class CliCommandParser
                 case "--remove-bg":
                     properties["requiresBackgroundRemoval"] = true;
                     properties["skipBackgroundRemoval"] = false;
+                    break;
+                case "--persist":
+                    properties["persist"] = true;
+                    break;
+                case "--no-persist":
+                    properties["persist"] = false;
                     break;
                 case "--crop":
                     properties["cropToContentBounds"] = true;
@@ -423,7 +447,7 @@ public static class CliCommandParser
 
         if (positional.Count == 0)
         {
-            return Error("Missing command (project | cleanup_split | rig | walk_bake | preview | export | mcp).");
+            return Error("Missing command (project | cleanup_split | rig | walk_bake | walk_optimize | preview | export | mcp).");
         }
 
         string command = positional[0].ToLowerInvariant();
