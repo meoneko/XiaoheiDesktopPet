@@ -499,7 +499,7 @@ public sealed class PetWorld
         StateChanged?.Invoke();
     }
 
-    public void OnGlobalKeyPressed(string keyLabel)
+    public void OnGlobalKeyPressed()
     {
         if (_worldTime - _lastKeyReactTime < 0.045)
             return;
@@ -529,8 +529,7 @@ public sealed class PetWorld
             Life = 0.65,
             MaxLife = 0.65,
             Size = 14,
-            Color = Color.FromRgb(255, 138, 165),
-            Text = keyLabel
+            Color = Color.FromRgb(255, 138, 165)
         });
 
         Sound.PlayKeyTap();
