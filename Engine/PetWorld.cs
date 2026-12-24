@@ -1,3 +1,4 @@
+using XiaoheiDesktopPet.Contracts;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
@@ -26,9 +27,11 @@ public sealed class PetWorld
         double PowerFraction);
 
     private readonly Random _rng = new();
+    private readonly TaskbarWalkController _walkController;
     private readonly List<PetEntity> _pets = new();
     private readonly List<Particle> _particles = new();
     private readonly Queue<(Point Pos, double Time)> _dragSamples = new();
+    private Func<string, WalkSheetConfig?> _walkSheetConfigProvider;
 
     private int _nextPetId = 1;
     private double _worldTime;
@@ -71,7 +74,14 @@ public sealed class PetWorld
 
     public PetWorld()
     {
+        _walkController = new TaskbarWalkController(_rng);
+        _walkSheetConfigProvider = static skinId => SpritePackLoader.GetPack(skinId)?.Animation?.WalkSheet;
         InitializeEntities(miniCount: 6);
+    }
+
+    public void SetWalkSheetConfigProvider(Func<string, WalkSheetConfig?>? provider)
+    {
+        _walkSheetConfigProvider = provider ?? (static skinId => SpritePackLoader.GetPack(skinId)?.Animation?.WalkSheet);
     }
 
     public MonitorFloorBand GetMonitorBandAt(double x)
@@ -1561,53 +1571,16 @@ public sealed class PetWorld
 
     private void UpdateAutonomousTaskbarPet(PetEntity pet, double dt)
     {
-        pet.PeekProgress *= Math.Pow(0.02, dt);
-
-        double localFloor = GetFloorYAt(pet.X);
-        if (pet.Y < localFloor - 14.0)
-        {
-            pet.State = PetState.Flying;
-            return;
-        }
-        pet.Y += (localFloor - pet.Y) * Math.Min(1.0, dt * 14.0);
-
-        pet.StateTimer -= dt;
-        if (pet.State == PetState.Walking)
-        {
-            pet.X += pet.Vx * dt;
-            pet.WalkPhase += dt * (pet.Kind == PetKind.MainCat ? 8.0 : 11.5);
-            pet.RotationDeg = Math.Sin(pet.WalkPhase) * 4.5;
-
-            double margin = pet.CollisionRadius + 16;
-            if (pet.X < margin)
-            {
-                pet.X = margin;
-                pet.Vx = Math.Abs(pet.Vx);
-                pet.Facing = 1.0;
-            }
-            else if (pet.X > StageWidth - margin)
-            {
-                pet.X = StageWidth - margin;
-                pet.Vx = -Math.Abs(pet.Vx);
-                pet.Facing = -1.0;
-            }
-
-            if (pet.StateTimer <= 0)
-            {
-                pet.State = PetState.Idle;
-                pet.Vx = 0;
-                pet.RotationDeg = 0;
-                pet.StateTimer = 2.0 + _rng.NextDouble() * 4.5;
-            }
-        }
-        else
-        {
-            pet.RotationDeg *= Math.Pow(0.04, dt);
-            if (pet.StateTimer <= 0)
-            {
-                ChooseNextIdleAction(pet);
-            }
-        }
+        WalkSheetConfig? walkConfig = pet.Kind == PetKind.MainCat
+            ? _walkSheetConfigProvider(CurrentSkin.Id)
+            : null;
+        _walkController.UpdateAutonomousTaskbarPet(
+            pet,
+            dt,
+            StageWidth,
+            GetFloorYAt,
+            walkConfig,
+            ChooseNextIdleAction);
     }
 
     private void ChooseNextIdleAction(PetEntity pet)
@@ -1621,14 +1594,10 @@ public sealed class PetWorld
         double roll = _rng.NextDouble();
         if (roll < 0.55)
         {
-            pet.State = PetState.Walking;
-            double dir = _rng.NextDouble() > 0.5 ? 1.0 : -1.0;
-            if (pet.X < 140) dir = 1.0;
-            if (pet.X > StageWidth - 140) dir = -1.0;
-            pet.Facing = dir;
-            double speed = pet.Kind == PetKind.MainCat ? 58 + _rng.NextDouble() * 35 : 46 + _rng.NextDouble() * 42;
-            pet.Vx = dir * speed;
-            pet.StateTimer = 2.2 + _rng.NextDouble() * 3.8;
+            WalkSheetConfig? walkConfig = pet.Kind == PetKind.MainCat
+                ? _walkSheetConfigProvider(CurrentSkin.Id)
+                : null;
+            _walkController.BeginWalk(pet, StageWidth, walkConfig);
         }
         else if (roll < 0.72 && pet.Kind == PetKind.MiniBlob && CurrentFormation == FormationMode.FreeRoam)
         {

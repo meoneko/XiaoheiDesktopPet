@@ -136,5 +136,36 @@ public sealed class CharacterAnimationContractTests
         Assert.Single(config.WalkSheet.FrameEyes);
         Assert.Equal(0.62, config.WalkSheet.FrameEyes[0].LeftX);
         Assert.Equal(0.062, config.WalkSheet.FrameEyes[0].Ry);
+        Assert.Null(config.WalkSheet.StrideWidthRatio);
+        Assert.Null(config.WalkSheet.WalkTiltDegrees);
+    }
+
+    [Fact]
+    public void Anim_config_with_stride_width_ratio_and_walk_tilt_round_trips_through_json()
+    {
+        CharacterAnimationConfig original = new()
+        {
+            CharacterId = "xiaohei",
+            DisplayName = "Tiểu Hắc (Ghibli)",
+            BadgeColorHex = "#1E1D23",
+            WalkSheet = new WalkSheetConfig
+            {
+                File = "walk_sheet.png",
+                FrameCount = 12,
+                Fps = 12,
+                FrameWidth = 220,
+                FrameHeight = 180,
+                EyeTrackingInWalk = false,
+                StrideWidthRatio = 0.4825,
+                WalkTiltDegrees = 0.0
+            }
+        };
+
+        string json = CharacterPackJsonSerializer.SerializeAnimation(original);
+        CharacterAnimationConfig deserialized = CharacterPackJsonSerializer.DeserializeAnimation(json);
+
+        Assert.NotNull(deserialized.WalkSheet);
+        Assert.Equal(0.4825, deserialized.WalkSheet.StrideWidthRatio);
+        Assert.Equal(0.0, deserialized.WalkSheet.WalkTiltDegrees);
     }
 }

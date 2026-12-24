@@ -83,8 +83,10 @@ public sealed class PetRenderer
         double typingLift = pet.TypingBounceTimer > 0 ? Math.Sin((pet.TypingBounceTimer / 0.16) * Math.PI) * 5.0 : 0.0;
         double drawY = pet.Y + peekDrop - typingLift;
 
+        double renderWalkTiltDeg = WalkSheetPlayback.ComputeRenderWalkTiltDegrees(pet, spritePack);
+
         dc.PushTransform(new TranslateTransform(pet.X, drawY));
-        dc.PushTransform(new RotateTransform(pet.RotationDeg));
+        dc.PushTransform(new RotateTransform(pet.RotationDeg + renderWalkTiltDeg));
         dc.PushTransform(new ScaleTransform(pet.ScaleX * pet.VisualScale, pet.ScaleY * pet.VisualScale));
 
         if (pet.Kind == PetKind.MainCat)
@@ -173,13 +175,15 @@ public sealed class PetRenderer
     private void DrawBakedWalkSheetFrame(DrawingContext dc, PetEntity pet, CharacterSpritePack pack, bool flipX)
     {
         WalkSheetConfig? walkConfig = pack.Animation?.WalkSheet;
-        int frameIdx = WalkSheetPlayback.SelectFrameIndex(
-            pet.WalkPhase,
-            pack.WalkSheetFrames.Count,
-            walkConfig?.Fps ?? 12);
+        int frameIdx = (walkConfig?.StrideWidthRatio is > 0.0)
+            ? WalkSheetPlayback.SelectFrameIndexFromCycleProgress(pet.WalkCycleProgress, pack.WalkSheetFrames.Count)
+            : WalkSheetPlayback.SelectFrameIndex(
+                pet.WalkPhase,
+                pack.WalkSheetFrames.Count,
+                walkConfig?.Fps ?? 12);
         BitmapSource frame = pack.WalkSheetFrames[frameIdx];
 
-        double targetH = pet.BaseRadius * 2.28;
+        double targetH = pet.BaseRadius * WalkSheetPlayback.MainCatWalkHeightRatio;
         double aspect = frame.PixelWidth / (double)Math.Max(1, frame.PixelHeight);
         double w = targetH * aspect;
         double h = targetH;
