@@ -36,11 +36,17 @@ dotnet run
 ### 2. Đóng gói thành 1 file `.exe` duy nhất (chạy máy Windows nào cũng được)
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+dotnet publish XiaoheiDesktopPet.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
 File `.exe` sẽ nằm tại:
 `bin/Release/net10.0-windows/win-x64/publish/XiaoheiDesktopPet.exe`
+
+Để mở được XiaoheiPetStudio từ menu của pet, đóng gói thêm Studio vào cùng thư mục đó:
+
+```powershell
+dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o bin/Release/net10.0-windows/win-x64/publish
+```
 
 ---
 
