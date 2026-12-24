@@ -1,9 +1,12 @@
+using System.Collections.Generic;
 using SkiaSharp;
+using XiaoheiPetStudio.Services;
 
 namespace XiaoheiPetStudio.Models;
 
 /// <summary>
-/// Input parameters for Sheet Import walk cycle baking from a multi-frame grid image (e.g., 2x2 or 4x2).
+/// Input parameters for Sheet Import walk cycle baking from a multi-frame grid image (e.g., 2x2 or 4x2),
+/// including 3-step pre-normalization and pluggable in-between synthesis options.
 /// </summary>
 public sealed class WalkSheetImportRequest
 {
@@ -15,9 +18,15 @@ public sealed class WalkSheetImportRequest
     public int Rows { get; init; } = DefaultRows;
 
     /// <summary>
-    /// Optional explicit frame count to extract in row-major order. Defaults to Columns * Rows.
+    /// Optional explicit source frame count to extract in row-major order. Defaults to Columns * Rows.
     /// </summary>
     public int? FrameCount { get; init; }
+
+    /// <summary>
+    /// Optional target frame count after in-between synthesis (e.g., expanding 4 source frames to 8).
+    /// Defaults to the extracted source frame count (no expansion).
+    /// </summary>
+    public int? TargetFrameCount { get; init; }
 
     public int Fps { get; init; } = WalkMeshBakeRequest.DefaultFps;
     public int FrameWidth { get; init; } = WalkMeshBakeRequest.DefaultFrameWidth;
@@ -27,4 +36,12 @@ public sealed class WalkSheetImportRequest
     public WalkEyeSocketSpec EyeSockets { get; init; } = new();
     public ImageCleanupOptions CleanupOptions { get; init; } = new();
     public string OutputFileName { get; init; } = WalkMeshBakeRequest.DefaultOutputFileName;
+
+    public WalkNormalizedPoint AnchorPoint { get; init; } = new(0.50, 0.52);
+    public WalkInterpolationEngine InterpolationEngine { get; init; } = WalkInterpolationEngine.LandmarkMeshWarp;
+    public IFrameInterpolator? CustomInterpolator { get; init; }
+    public IReadOnlyList<GridFrameLandmarks>? Landmarks { get; init; }
+    public bool Loop { get; init; } = true;
+    public bool AutoFallbackToSource { get; init; } = true;
+    public SynthesisQualityThresholds QualityThresholds { get; init; } = new();
 }

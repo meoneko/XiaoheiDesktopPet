@@ -20,6 +20,8 @@ public sealed record WalkProjectSettings
     public int FrameHeight { get; init; } = WalkMeshBakeRequest.DefaultFrameHeight;
     public int GridColumns { get; init; } = WalkSheetImportRequest.DefaultColumns;
     public int GridRows { get; init; } = WalkSheetImportRequest.DefaultRows;
+    public WalkInterpolationEngine InterpolationEngine { get; init; } = WalkInterpolationEngine.LandmarkMeshWarp;
+    public bool AutoFallbackToSource { get; init; } = true;
     public string? SourceImageRelativePath { get; init; }
     public string? BakedWalkSheetRelativePath { get; init; }
     public WalkSheetConfig? BakedWalkSheetConfig { get; init; }

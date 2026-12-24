@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SkiaSharp;
 using XiaoheiDesktopPet.Contracts;
 using XiaoheiPetStudio.Models;
@@ -21,6 +22,9 @@ public sealed class DiagnosticOverlayRenderer
     private static readonly SKColor StanceTrajectoryColor = new(0x4E, 0xC9, 0xB0, 0xE6);
     private static readonly SKColor SwingTrajectoryColor = new(0xFF, 0xC8, 0x57, 0xE6);
     private static readonly SKColor PinFillColor = new(0x52, 0xD1, 0xFF);
+    private static readonly SKColor ProblemZoneFillColor = new(0xFF, 0x4D, 0x6D, 0x45);
+    private const float GridStrokeWidth = 1.5f;
+    private const float ProblemLabelTextSize = 11f;
 
     public SKBitmap Render(
         SKBitmap cleanedCharacter,
@@ -172,6 +176,128 @@ public sealed class DiagnosticOverlayRenderer
                 canvas,
                 (float)(profile.AnchorPoint.X * w),
                 (float)(profile.AnchorPoint.Y * h));
+
+            return output;
+        }
+        catch
+        {
+            output.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Renders a Grid Sheet Diagnostic Overlay PNG showing cell grid boundaries, optional landmarks,
+    /// and highlighted problem zones reported by <see cref="GridBakeDiagnostics.PerPairDiagnostics"/>.
+    /// </summary>
+    public SKBitmap RenderGridSheetOverlay(
+        SKBitmap gridSheet,
+        int columns,
+        int rows,
+        GridBakeDiagnostics? diagnostics,
+        IReadOnlyList<GridFrameLandmarks>? landmarks = null)
+    {
+        ArgumentNullException.ThrowIfNull(gridSheet);
+
+        int safeCols = Math.Max(1, columns);
+        int safeRows = Math.Max(1, rows);
+        int w = Math.Max(1, gridSheet.Width);
+        int h = Math.Max(1, gridSheet.Height);
+
+        var output = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
+        try
+        {
+            using var canvas = new SKCanvas(output);
+            canvas.Clear(BackdropColor);
+            canvas.DrawBitmap(gridSheet, 0f, 0f);
+
+            using var gridPaint = new SKPaint
+            {
+                Color = SplitLineColor,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = GridStrokeWidth,
+                IsAntialias = true
+            };
+
+            float cellW = (float)w / safeCols;
+            float cellH = (float)h / safeRows;
+
+            for (int c = 1; c < safeCols; c++)
+            {
+                float x = c * cellW;
+                canvas.DrawLine(x, 0f, x, h, gridPaint);
+            }
+
+            for (int r = 1; r < safeRows; r++)
+            {
+                float y = r * cellH;
+                canvas.DrawLine(0f, y, w, y, gridPaint);
+            }
+
+            if (landmarks is not null)
+            {
+                for (int i = 0; (i < landmarks.Count) && (i < safeCols * safeRows); i++)
+                {
+                    int col = i % safeCols;
+                    int row = i / safeCols;
+                    float ox = col * cellW;
+                    float oy = row * cellH;
+                    GridFrameLandmarks lm = landmarks[i].Clamp();
+                    DrawAnchorCrosshair(canvas, ox + (float)(lm.Anchor.X * cellW), oy + (float)(lm.Anchor.Y * cellH));
+                }
+            }
+
+            if (diagnostics is not null)
+            {
+                using var zoneFillPaint = new SKPaint
+                {
+                    Color = ProblemZoneFillColor,
+                    Style = SKPaintStyle.Fill
+                };
+                using var zoneStrokePaint = new SKPaint
+                {
+                    Color = SeamGapColor,
+                    Style = SKPaintStyle.Stroke,
+                    StrokeWidth = GridStrokeWidth
+                };
+                using var labelPaint = new SKPaint
+                {
+                    Color = SKColors.White,
+                    TextSize = ProblemLabelTextSize,
+                    IsAntialias = true
+                };
+
+                foreach (PairSynthesisDiagnostic pair in diagnostics.PerPairDiagnostics)
+                {
+                    if (pair.ProblemZones.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    int cellIndex = pair.FromFrameIndex;
+                    if ((cellIndex < 0) || (cellIndex >= safeCols * safeRows))
+                    {
+                        continue;
+                    }
+
+                    float cellLeft = (cellIndex % safeCols) * cellW;
+                    float cellTop = (cellIndex / safeCols) * cellH;
+
+                    foreach (WalkNormalizedRect zone in pair.ProblemZones)
+                    {
+                        var rect = new SKRect(
+                            cellLeft + (float)(zone.Left * cellW),
+                            cellTop + (float)(zone.Top * cellH),
+                            cellLeft + (float)(zone.Right * cellW),
+                            cellTop + (float)(zone.Bottom * cellH));
+                        canvas.DrawRect(rect, zoneFillPaint);
+                        canvas.DrawRect(rect, zoneStrokePaint);
+                    }
+
+                    string badge = $"P{pair.FromFrameIndex}->{pair.ToFrameIndex}";
+                    canvas.DrawText(badge, cellLeft + 6f, cellTop + 16f, labelPaint);
+                }
+            }
 
             return output;
         }

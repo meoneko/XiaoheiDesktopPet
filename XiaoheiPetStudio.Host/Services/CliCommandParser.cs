@@ -79,7 +79,10 @@ public static class CliCommandParser
         ["--walk-right-eye-x"] = "walkRightEyeX",
         ["--walk-right-eye-y"] = "walkRightEyeY",
         ["--walk-eye-rx"] = "walkEyeRx",
-        ["--walk-eye-ry"] = "walkEyeRy"
+        ["--walk-eye-ry"] = "walkEyeRy",
+        ["--max-ghosting"] = "maxGhostingScore",
+        ["--max-sharpness-drop"] = "maxEdgeSharpnessDrop",
+        ["--max-occlusion"] = "maxOcclusionRatio"
     };
 
     private static readonly Dictionary<string, string> IntFlagMap = new(StringComparer.OrdinalIgnoreCase)
@@ -92,12 +95,15 @@ public static class CliCommandParser
         ["--max-width"] = "targetMaxWidth",
         ["--max-height"] = "targetMaxHeight",
         ["--grid-cols"] = "gridColumns",
-        ["--grid-rows"] = "gridRows"
+        ["--grid-rows"] = "gridRows",
+        ["--source-frames"] = "sourceFrames",
+        ["--target-frames"] = "targetFrames"
     };
 
     private static readonly Dictionary<string, string> StringFlagMap = new(StringComparer.OrdinalIgnoreCase)
     {
         ["--mode"] = "mode",
+        ["--interpolator"] = "interpolator",
         ["--eyelid-color"] = "eyelidColorHex",
         ["--iris-color"] = "irisColorHex",
         ["--pupil-color"] = "pupilColorHex",
@@ -322,6 +328,12 @@ public static class CliCommandParser
                     break;
                 case "--no-eye-tracking-in-walk":
                     properties["eyeTrackingInWalk"] = false;
+                    break;
+                case "--auto-fallback":
+                    properties["autoFallbackToSource"] = true;
+                    break;
+                case "--no-auto-fallback":
+                    properties["autoFallbackToSource"] = false;
                     break;
                 case "--args-json":
                     if (!TryReadValue(args, ref i, out string? jsonVal))

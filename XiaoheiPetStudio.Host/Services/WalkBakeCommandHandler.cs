@@ -44,10 +44,25 @@ public sealed class WalkBakeCommandHandler
         ArgumentNullException.ThrowIfNull(session);
 
         string mode = (HostJsonArgs.GetString(args, "mode") ?? "mesh").Trim().ToLowerInvariant();
-        if (mode != "mesh")
+        if (mode == "mesh")
         {
-            return HostJsonArgs.Fail($"Unsupported walk_bake mode '{mode}'. Only 'mesh' is supported.");
+            return ExecuteMeshBake(session, normalizedProjectPath, wasWarm, args);
         }
+
+        if ((mode == "grid") || (mode == "sheet") || (mode == "grid_sheet"))
+        {
+            return ExecuteGridBake(session, normalizedProjectPath, wasWarm, args);
+        }
+
+        return HostJsonArgs.Fail($"Unsupported walk_bake mode '{mode}'. Supported modes: 'mesh', 'grid'.");
+    }
+
+    private HostCommandResponse ExecuteMeshBake(
+        WarmProjectSession session,
+        string normalizedProjectPath,
+        bool wasWarm,
+        JsonElement args)
+    {
 
         SKBitmap? sourceBitmap = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
         if (sourceBitmap is null)
@@ -87,8 +102,7 @@ public sealed class WalkBakeCommandHandler
 
         // Validate and bake BEFORE mutating or saving project state so invalid args never corrupt studio-project.json.
         WalkBakeResult bakeResult = _walkBaker.BakeFromMesh(request);
-        session.Workspace.SetBakedWalkSheet(bakeResult);
-        session.Workspace.WalkSettings = current with
+        WalkProjectSettings updatedSettings = current with
         {
             BakeMode = WalkBakeMode.MeshBone,
             BoneRig = updatedRig,
@@ -103,22 +117,14 @@ public sealed class WalkBakeCommandHandler
             GaitParameters = updatedGait.ToParameterDictionary()
         };
 
-        // Persist BOTH WalkSettings AND BakedWalkSheet so --no-daemon preview/export see the baked sheet.
-        _projectService.SaveProject(
+        WalkTier2Metrics tier2 = PersistAndMeasure(
+            session,
             normalizedProjectPath,
-            session.Workspace,
-            session.CharacterId,
-            session.DisplayName,
-            session.BadgeColorHex);
+            bakeResult,
+            updatedSettings,
+            updatedGait.AnchorPoint);
 
         WalkTier1Metrics tier1 = _metricsService.ComputeTier1Analytic(updatedRig, updatedGait);
-        WalkTier2Metrics tier2 = _metricsService.ComputeTier2Pixel(
-            bakeResult.SheetBitmap,
-            bakeResult.Config.FrameCount,
-            bakeResult.Config.FrameWidth,
-            bakeResult.Config.FrameHeight,
-            updatedGait.AnchorPoint,
-            session.Workspace.CleanupOptions.AlphaCutoff);
 
         string overlayPath = SaveWalkDiagnosticOverlay(
             normalizedProjectPath,
@@ -141,6 +147,184 @@ public sealed class WalkBakeCommandHandler
         };
 
         return HostJsonArgs.Ok(payload, includeImage ? overlayPath : null);
+    }
+
+    private WalkTier2Metrics PersistAndMeasure(
+        WarmProjectSession session,
+        string normalizedProjectPath,
+        WalkBakeResult bakeResult,
+        WalkProjectSettings updatedSettings,
+        WalkNormalizedPoint anchorPoint)
+    {
+        session.Workspace.SetBakedWalkSheet(bakeResult);
+        session.Workspace.WalkSettings = updatedSettings;
+
+        _projectService.SaveProject(
+            normalizedProjectPath,
+            session.Workspace,
+            session.CharacterId,
+            session.DisplayName,
+            session.BadgeColorHex);
+
+        return _metricsService.ComputeTier2Pixel(
+            bakeResult.SheetBitmap,
+            bakeResult.Config.FrameCount,
+            bakeResult.Config.FrameWidth,
+            bakeResult.Config.FrameHeight,
+            anchorPoint,
+            session.Workspace.CleanupOptions.AlphaCutoff);
+    }
+
+    private HostCommandResponse ExecuteGridBake(
+        WarmProjectSession session,
+        string normalizedProjectPath,
+        bool wasWarm,
+        JsonElement args)
+    {
+        SKBitmap? gridBitmap = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
+        if (gridBitmap is null)
+        {
+            return HostJsonArgs.Fail("No walk grid sheet image is loaded in the project.");
+        }
+
+        WalkProjectSettings current = session.Workspace.WalkSettings;
+        int columns = HostJsonArgs.GetInt(args, "gridColumns", HostJsonArgs.GetInt(args, "columns", current.GridColumns));
+        int rows = HostJsonArgs.GetInt(args, "gridRows", HostJsonArgs.GetInt(args, "rows", current.GridRows));
+        int? sourceFrameCount = TryGetOptionalInt(args, "sourceFrames") ?? TryGetOptionalInt(args, "frames");
+        int? targetFrameCount = TryGetOptionalInt(args, "targetFrames") ?? TryGetOptionalInt(args, "targetFrameCount");
+        int fps = HostJsonArgs.GetInt(args, "fps", current.Fps);
+        int frameWidth = HostJsonArgs.GetInt(args, "width", HostJsonArgs.GetInt(args, "frameWidth", current.FrameWidth));
+        int frameHeight = HostJsonArgs.GetInt(args, "height", HostJsonArgs.GetInt(args, "frameHeight", current.FrameHeight));
+        bool eyeTrackingInWalk = HostJsonArgs.GetBool(args, "eyeTrackingInWalk", current.EyeTrackingInWalk);
+        bool requiresBackgroundRemoval = HostJsonArgs.GetBool(
+            args,
+            "requiresBackgroundRemoval",
+            current.RequiresBackgroundRemoval);
+        bool autoFallback = HostJsonArgs.GetBool(args, "autoFallbackToSource", current.AutoFallbackToSource);
+
+        WalkInterpolationEngine engine = ParseInterpolationEngine(
+            HostJsonArgs.GetString(args, "interpolator"),
+            current.InterpolationEngine);
+
+        WalkNormalizedPoint anchor = ReadPoint(args, "anchorX", "anchorY", current.GaitProfile.AnchorPoint);
+        WalkEyeSocketSpec updatedEyes = MergeEyeSockets(current.EyeSockets, args);
+        var thresholds = new SynthesisQualityThresholds
+        {
+            MaxGhostingScore = HostJsonArgs.GetDouble(
+                args,
+                "maxGhostingScore",
+                SynthesisQualityThresholds.DefaultMaxGhostingScore),
+            MaxEdgeSharpnessDrop = HostJsonArgs.GetDouble(
+                args,
+                "maxEdgeSharpnessDrop",
+                SynthesisQualityThresholds.DefaultMaxEdgeSharpnessDrop),
+            MaxOcclusionRatio = HostJsonArgs.GetDouble(
+                args,
+                "maxOcclusionRatio",
+                SynthesisQualityThresholds.DefaultMaxOcclusionRatio)
+        }.Clamp();
+
+        var request = new WalkSheetImportRequest
+        {
+            GridSheetImage = gridBitmap,
+            Columns = columns,
+            Rows = rows,
+            FrameCount = sourceFrameCount,
+            TargetFrameCount = targetFrameCount,
+            Fps = fps,
+            FrameWidth = frameWidth,
+            FrameHeight = frameHeight,
+            RequiresBackgroundRemoval = requiresBackgroundRemoval,
+            EyeTrackingInWalk = eyeTrackingInWalk,
+            EyeSockets = updatedEyes,
+            CleanupOptions = session.Workspace.CleanupOptions,
+            AnchorPoint = anchor,
+            InterpolationEngine = engine,
+            AutoFallbackToSource = autoFallback,
+            QualityThresholds = thresholds
+        };
+
+        WalkBakeResult bakeResult = _walkBaker.BakeFromGridSheet(request);
+        WalkProjectSettings updatedSettings = current with
+        {
+            BakeMode = WalkBakeMode.SheetImport,
+            GridColumns = columns,
+            GridRows = rows,
+            InterpolationEngine = engine,
+            AutoFallbackToSource = autoFallback,
+            EyeSockets = updatedEyes,
+            EyeTrackingInWalk = eyeTrackingInWalk,
+            RequiresBackgroundRemoval = requiresBackgroundRemoval,
+            FrameCount = bakeResult.Config.FrameCount,
+            Fps = fps,
+            FrameWidth = frameWidth,
+            FrameHeight = frameHeight
+        };
+
+        WalkTier2Metrics tier2 = PersistAndMeasure(
+            session,
+            normalizedProjectPath,
+            bakeResult,
+            updatedSettings,
+            anchor);
+
+        string overlayPath = Path.Combine(normalizedProjectPath, DiagnosticsFolderName, WalkDiagnosticFileName);
+        using (SKBitmap overlay = _overlayRenderer.RenderGridSheetOverlay(
+            gridBitmap,
+            columns,
+            rows,
+            bakeResult.GridDiagnostics))
+        {
+            HostJsonArgs.WritePngAtomically(overlay, overlayPath);
+        }
+
+        bool includeImage = HostJsonArgs.GetBool(args, "includeImage", false);
+        var payload = new
+        {
+            projectPath = normalizedProjectPath,
+            wasWarm,
+            mode = "grid",
+            walkSheetConfig = bakeResult.Config,
+            interpolator = bakeResult.GridDiagnostics?.InterpolatorName ?? engine.ToString(),
+            usedFallbackToSource = bakeResult.GridDiagnostics?.UsedFallbackToSource ?? false,
+            fallbackReason = bakeResult.GridDiagnostics?.FallbackReason,
+            perPairDiagnostics = bakeResult.GridDiagnostics?.PerPairDiagnostics
+                ?? Array.Empty<PairSynthesisDiagnostic>(),
+            tier2Metrics = tier2,
+            diagnosticOverlayPath = overlayPath
+        };
+
+        return HostJsonArgs.Ok(payload, includeImage ? overlayPath : null);
+    }
+
+    private static int? TryGetOptionalInt(JsonElement args, string name)
+    {
+        if (args.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (!args.TryGetProperty(name, out JsonElement prop) || (prop.ValueKind != JsonValueKind.Number))
+        {
+            return null;
+        }
+
+        return prop.TryGetInt32(out int val) ? val : null;
+    }
+
+    private static WalkInterpolationEngine ParseInterpolationEngine(string? raw, WalkInterpolationEngine fallback)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return fallback;
+        }
+
+        return raw.Trim().ToLowerInvariant() switch
+        {
+            "flow" or "flowmeshwarp" or "flow_mesh_warp" => WalkInterpolationEngine.FlowMeshWarp,
+            "landmark" or "landmarkmeshwarp" or "landmark_mesh_warp" => WalkInterpolationEngine.LandmarkMeshWarp,
+            _ => fallback
+        };
     }
 
     private string SaveWalkDiagnosticOverlay(

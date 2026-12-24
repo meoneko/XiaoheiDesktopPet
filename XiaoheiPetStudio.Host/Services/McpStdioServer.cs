@@ -288,19 +288,27 @@ public sealed class McpStdioServer
             new
             {
                 name = "walk_bake",
-                description = "Bake a smooth C2 mesh Walk Cycle using Gait Profile and fixed Anchor Point, "
-                    + "returning Tier-1/Tier-2 smoothness metrics and a Diagnostic Overlay.",
+                description = "Bake a Walk Cycle via C2 mesh deformation (mode='mesh') or 3-step pre-normalized "
+                    + "Grid Sheet in-between synthesis (mode='grid'), returning smoothness/pair diagnostics "
+                    + "and a Diagnostic Overlay.",
                 inputSchema = new
                 {
                     type = "object",
                     properties = new
                     {
                         projectPath = new { type = "string" },
-                        mode = new { type = "string", description = "mesh" },
+                        mode = new { type = "string", description = "mesh | grid" },
                         frames = new { type = "integer" },
+                        sourceFrames = new { type = "integer" },
+                        targetFrames = new { type = "integer" },
                         fps = new { type = "integer" },
                         width = new { type = "integer" },
                         height = new { type = "integer" },
+                        interpolator = new { type = "string", description = "LandmarkMeshWarp | FlowMeshWarp" },
+                        autoFallbackToSource = new { type = "boolean" },
+                        maxGhostingScore = new { type = "number" },
+                        maxEdgeSharpnessDrop = new { type = "number" },
+                        maxOcclusionRatio = new { type = "number" },
                         dutyFactor = new { type = "number" },
                         frontLeftPhaseOffset = new { type = "number" },
                         backRightPhaseOffset = new { type = "number" },

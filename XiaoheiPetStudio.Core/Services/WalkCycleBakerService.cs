@@ -15,12 +15,14 @@ public sealed class WalkCycleBakerService
     private readonly ImageCleanupService _cleanupService;
     private readonly WalkMeshDeformer _meshDeformer;
     private readonly WalkFrameAligner _frameAligner;
+    private readonly GridSheetWalkBaker _gridWalkBaker;
 
     public WalkCycleBakerService(ImageCleanupService cleanupService)
     {
         _cleanupService = cleanupService ?? throw new ArgumentNullException(nameof(cleanupService));
         _meshDeformer = new WalkMeshDeformer();
         _frameAligner = new WalkFrameAligner();
+        _gridWalkBaker = new GridSheetWalkBaker(_cleanupService, _frameAligner);
     }
 
     /// <summary>
@@ -126,189 +128,14 @@ public sealed class WalkCycleBakerService
     }
 
     /// <summary>
-    /// Extracts frames from a multi-frame grid image (e.g., 2x2 or 4x2), strips solid backgrounds,
-    /// aligns foot baselines and horizontal centers, and packs a uniform horizontal walk_sheet.png.
+    /// Extracts frames from a multi-frame grid image (e.g., 2x2 or 4x2), runs 3-step pre-normalization
+    /// (cell isolation, per-frame scale normalization, fixed Anchor Point alignment), optionally
+    /// synthesizes in-between frames via a pluggable <see cref="IFrameInterpolator"/>, and packs
+    /// a uniform horizontal walk_sheet.png.
     /// </summary>
     public WalkBakeResult BakeFromGridSheet(WalkSheetImportRequest request)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        int frameCount = ValidateSheetImportRequest(request);
-
-        ImageCleanupOptions cellCleanup = CreateNoCropCleanupOptions(
-            request.CleanupOptions,
-            request.RequiresBackgroundRemoval);
-
-        var cleanedCells = new List<SKBitmap>(frameCount);
-        try
-        {
-            ExtractAndCleanGridCells(
-                request.GridSheetImage,
-                request.Columns,
-                request.Rows,
-                frameCount,
-                cellCleanup,
-                cleanedCells);
-
-            IReadOnlyList<WalkAlignedFrame> alignedFrames = _frameAligner.AlignFrames(
-                cleanedCells,
-                request.FrameWidth,
-                request.FrameHeight,
-                request.CleanupOptions.AlphaCutoff);
-
-            try
-            {
-                IReadOnlyList<WalkFrameEyeSocket> frameEyes = Array.Empty<WalkFrameEyeSocket>();
-                if (request.EyeTrackingInWalk)
-                {
-                    frameEyes = ApplyEyeSocketClearingForSheetImport(
-                        alignedFrames,
-                        request.EyeSockets,
-                        request.FrameWidth,
-                        request.FrameHeight);
-                }
-
-                SKBitmap strip = _frameAligner.PackHorizontalStrip(
-                    alignedFrames,
-                    request.FrameWidth,
-                    request.FrameHeight);
-
-                var config = new WalkSheetConfig
-                {
-                    File = ResolveOutputFileName(request.OutputFileName),
-                    FrameCount = frameCount,
-                    Fps = request.Fps,
-                    FrameWidth = request.FrameWidth,
-                    FrameHeight = request.FrameHeight,
-                    EyeTrackingInWalk = request.EyeTrackingInWalk,
-                    FrameEyes = frameEyes
-                };
-
-                return new WalkBakeResult(strip, config);
-            }
-            finally
-            {
-                DisposeAlignedFrames(alignedFrames);
-            }
-        }
-        finally
-        {
-            DisposeBitmaps(cleanedCells);
-        }
-    }
-
-    private void ExtractAndCleanGridCells(
-        SKBitmap gridSheet,
-        int columns,
-        int rows,
-        int frameCount,
-        ImageCleanupOptions cellCleanup,
-        List<SKBitmap> outputCells)
-    {
-        int sheetWidth = gridSheet.Width;
-        int sheetHeight = gridSheet.Height;
-        int extracted = 0;
-
-        for (int row = 0; (row < rows) && (extracted < frameCount); row++)
-        {
-            int top = (int)Math.Round(row * (double)sheetHeight / rows);
-            int bottom = (int)Math.Round((row + 1) * (double)sheetHeight / rows);
-            int cellHeight = Math.Max(1, bottom - top);
-
-            for (int col = 0; (col < columns) && (extracted < frameCount); col++)
-            {
-                int left = (int)Math.Round(col * (double)sheetWidth / columns);
-                int right = (int)Math.Round((col + 1) * (double)sheetWidth / columns);
-                int cellWidth = Math.Max(1, right - left);
-
-                using SKBitmap rawCell = CopySubBitmap(gridSheet, left, top, cellWidth, cellHeight);
-                SKBitmap cleanedCell = _cleanupService.Process(rawCell, cellCleanup);
-                outputCells.Add(cleanedCell);
-                extracted++;
-            }
-        }
-    }
-
-    private static SKBitmap CopySubBitmap(SKBitmap source, int left, int top, int width, int height)
-    {
-        var cell = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
-        using var canvas = new SKCanvas(cell);
-        canvas.Clear(SKColors.Transparent);
-
-        var srcRect = new SKRect(left, top, left + width, top + height);
-        var dstRect = new SKRect(0, 0, width, height);
-        canvas.DrawBitmap(source, srcRect, dstRect);
-        return cell;
-    }
-
-    private static IReadOnlyList<WalkFrameEyeSocket> ApplyEyeSocketClearingForSheetImport(
-        IReadOnlyList<WalkAlignedFrame> alignedFrames,
-        WalkEyeSocketSpec rawSpec,
-        int frameWidth,
-        int frameHeight)
-    {
-        WalkEyeSocketSpec spec = rawSpec.Clamp();
-        var frameEyes = new List<WalkFrameEyeSocket>(alignedFrames.Count);
-
-        for (int i = 0; i < alignedFrames.Count; i++)
-        {
-            WalkAlignedFrame aligned = alignedFrames[i];
-            SKRect dest = aligned.ContentDestBounds;
-
-            float cellLeftX = dest.Left + (float)(spec.LeftX * dest.Width);
-            float cellLeftY = dest.Top + (float)(spec.LeftY * dest.Height);
-            float cellRightX = dest.Left + (float)(spec.RightX * dest.Width);
-            float cellRightY = dest.Top + (float)(spec.RightY * dest.Height);
-            float cellRx = Math.Max(1f, (float)(spec.Rx * dest.Width));
-            float cellRy = Math.Max(1f, (float)(spec.Ry * dest.Height));
-
-            ClearEyeEllipsesInPlace(aligned.CellBitmap, cellLeftX, cellLeftY, cellRightX, cellRightY, cellRx, cellRy);
-
-            frameEyes.Add(new WalkFrameEyeSocket
-            {
-                LeftX = Math.Clamp(Math.Round(cellLeftX / frameWidth, 4), 0.0, 1.0),
-                LeftY = Math.Clamp(Math.Round(cellLeftY / frameHeight, 4), 0.0, 1.0),
-                RightX = Math.Clamp(Math.Round(cellRightX / frameWidth, 4), 0.0, 1.0),
-                RightY = Math.Clamp(Math.Round(cellRightY / frameHeight, 4), 0.0, 1.0),
-                Rx = Math.Clamp(Math.Round(cellRx / frameWidth, 4), 0.005, 0.25),
-                Ry = Math.Clamp(Math.Round(cellRy / frameHeight, 4), 0.005, 0.25)
-            });
-        }
-
-        return frameEyes;
-    }
-
-    private static int ValidateSheetImportRequest(WalkSheetImportRequest request)
-    {
-        if (request.GridSheetImage is null)
-        {
-            throw new ArgumentException("GridSheetImage is required.", nameof(request));
-        }
-
-        if ((request.Columns <= 0) || (request.Rows <= 0))
-        {
-            throw new ArgumentOutOfRangeException(nameof(request), "Columns and Rows must be positive.");
-        }
-
-        int totalCells = request.Columns * request.Rows;
-        int frameCount = request.FrameCount ?? totalCells;
-        if ((frameCount <= 0) || (frameCount > totalCells))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(request),
-                $"FrameCount must be between 1 and {totalCells}.");
-        }
-
-        if ((request.FrameWidth <= 0) || (request.FrameHeight <= 0))
-        {
-            throw new ArgumentOutOfRangeException(nameof(request), "Frame dimensions must be positive.");
-        }
-
-        if (request.Fps <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(request), "Fps must be positive.");
-        }
-
-        return frameCount;
+        return _gridWalkBaker.Bake(request);
     }
 
     private IReadOnlyList<WalkFrameEyeSocket> ApplyEyeSocketClearingForMesh(
@@ -490,7 +317,7 @@ public sealed class WalkCycleBakerService
             : fileName.Trim();
     }
 
-    private static void DisposeBitmaps(List<SKBitmap> bitmaps)
+    private static void DisposeBitmaps(IReadOnlyList<SKBitmap> bitmaps)
     {
         foreach (SKBitmap bitmap in bitmaps)
         {
