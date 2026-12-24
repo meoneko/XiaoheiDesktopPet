@@ -1569,17 +1569,19 @@ public sealed class PetWorld
         }
     }
 
+    private WalkSheetConfig? GetWalkSheetConfigFor(PetEntity pet)
+    {
+        return pet.Kind == PetKind.MainCat ? _walkSheetConfigProvider(CurrentSkin.Id) : null;
+    }
+
     private void UpdateAutonomousTaskbarPet(PetEntity pet, double dt)
     {
-        WalkSheetConfig? walkConfig = pet.Kind == PetKind.MainCat
-            ? _walkSheetConfigProvider(CurrentSkin.Id)
-            : null;
         _walkController.UpdateAutonomousTaskbarPet(
             pet,
             dt,
             StageWidth,
             GetFloorYAt,
-            walkConfig,
+            GetWalkSheetConfigFor(pet),
             ChooseNextIdleAction);
     }
 
@@ -1594,10 +1596,7 @@ public sealed class PetWorld
         double roll = _rng.NextDouble();
         if (roll < 0.55)
         {
-            WalkSheetConfig? walkConfig = pet.Kind == PetKind.MainCat
-                ? _walkSheetConfigProvider(CurrentSkin.Id)
-                : null;
-            _walkController.BeginWalk(pet, StageWidth, walkConfig);
+            _walkController.BeginWalk(pet, StageWidth, GetWalkSheetConfigFor(pet));
         }
         else if (roll < 0.72 && pet.Kind == PetKind.MiniBlob && CurrentFormation == FormationMode.FreeRoam)
         {

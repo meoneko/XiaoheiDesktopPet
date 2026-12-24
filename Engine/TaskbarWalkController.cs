@@ -15,8 +15,25 @@ public sealed class TaskbarWalkController
 
     private const double EdgeBiasMargin = 140.0;
     private const double EdgeMarginPadding = 16.0;
+    private const double AirborneThresholdPx = 14.0;
+    private const double PeekDecayBase = 0.02;
+    private const double FloorSnapRate = 14.0;
+    private const double RotationDecayBase = 0.04;
     private const double MinSpeedJitterMultiplier = 0.90;
     private const double SpeedJitterSpan = 0.20;
+    private const double WalkDurationMinSeconds = 2.2;
+    private const double WalkDurationRangeSeconds = 3.8;
+    private const double IdleDurationMinSeconds = 2.0;
+    private const double IdleDurationRangeSeconds = 4.5;
+    private const double MainCatLegacySpeedMin = 58.0;
+    private const double MainCatLegacySpeedRange = 35.0;
+    private const double MiniBlobLegacySpeedMin = 46.0;
+    private const double MiniBlobLegacySpeedRange = 42.0;
+    private const double MainCatWalkPhaseRate = 8.0;
+    private const double MiniBlobWalkPhaseRate = 11.5;
+    private const double MinTransitionDuration = 1e-6;
+    private const double MinTargetSpeedThreshold = 1.0;
+    private const double MinNaturalSpeedThreshold = 1e-3;
     private const double StartSquashX = 1.06;
     private const double StartSquashY = 0.94;
     private const double StopSquashX = 1.07;
@@ -58,7 +75,7 @@ public sealed class TaskbarWalkController
         pet.WalkTransitionKind = WalkTransitionKind.Starting;
         pet.WalkTransitionElapsed = 0.0;
         pet.WalkTransitionDuration = StartEaseDurationSeconds;
-        pet.StateTimer = 2.2 + (_rng.NextDouble() * 3.8);
+        pet.StateTimer = WalkDurationMinSeconds + (_rng.NextDouble() * WalkDurationRangeSeconds);
         pet.TriggerSquash(StartSquashX, StartSquashY);
     }
 
@@ -74,17 +91,17 @@ public sealed class TaskbarWalkController
         ArgumentNullException.ThrowIfNull(getFloorYAt);
         ArgumentNullException.ThrowIfNull(onIdleTimerElapsed);
 
-        pet.PeekProgress *= Math.Pow(0.02, dt);
+        pet.PeekProgress *= Math.Pow(PeekDecayBase, dt);
 
         double localFloor = getFloorYAt(pet.X);
-        if (pet.Y < localFloor - 14.0)
+        if (pet.Y < localFloor - AirborneThresholdPx)
         {
             pet.WalkTransitionKind = WalkTransitionKind.None;
             pet.State = PetState.Flying;
             return;
         }
 
-        pet.Y += (localFloor - pet.Y) * Math.Min(1.0, dt * 14.0);
+        pet.Y += (localFloor - pet.Y) * Math.Min(1.0, dt * FloorSnapRate);
         pet.StateTimer -= dt;
 
         if (pet.State == PetState.Walking)
@@ -94,7 +111,7 @@ public sealed class TaskbarWalkController
         else
         {
             pet.WalkTransitionKind = WalkTransitionKind.None;
-            pet.RotationDeg *= Math.Pow(0.04, dt);
+            pet.RotationDeg *= Math.Pow(RotationDecayBase, dt);
             if (pet.StateTimer <= 0.0)
             {
                 onIdleTimerElapsed(pet);
@@ -110,15 +127,15 @@ public sealed class TaskbarWalkController
                 walkConfig,
                 pet.BaseRadius,
                 pet.VisualScale);
-            if (naturalSpeed > 1e-3)
+            if (naturalSpeed > MinNaturalSpeedThreshold)
             {
                 return naturalSpeed * (MinSpeedJitterMultiplier + (_rng.NextDouble() * SpeedJitterSpan));
             }
         }
 
         return pet.Kind == PetKind.MainCat
-            ? 58.0 + (_rng.NextDouble() * 35.0)
-            : 46.0 + (_rng.NextDouble() * 42.0);
+            ? MainCatLegacySpeedMin + (_rng.NextDouble() * MainCatLegacySpeedRange)
+            : MiniBlobLegacySpeedMin + (_rng.NextDouble() * MiniBlobLegacySpeedRange);
     }
 
     private void UpdateWalking(PetEntity pet, double dt, double stageWidth, WalkSheetConfig? walkConfig)
@@ -127,7 +144,7 @@ public sealed class TaskbarWalkController
         {
             pet.WalkTransitionElapsed += dt;
             double duration = pet.WalkTransitionDuration;
-            double t = duration > 1e-6
+            double t = duration > MinTransitionDuration
                 ? Math.Clamp(pet.WalkTransitionElapsed / duration, 0.0, 1.0)
                 : 1.0;
             double eased = SmoothStep(t);
@@ -146,7 +163,7 @@ public sealed class TaskbarWalkController
                     pet.TargetWalkVx = 0.0;
                     pet.WalkTransitionKind = WalkTransitionKind.None;
                     pet.State = PetState.Idle;
-                    pet.StateTimer = 2.0 + (_rng.NextDouble() * 4.5);
+                    pet.StateTimer = IdleDurationMinSeconds + (_rng.NextDouble() * IdleDurationRangeSeconds);
                     return;
                 }
 
@@ -162,18 +179,12 @@ public sealed class TaskbarWalkController
         double margin = pet.CollisionRadius + EdgeMarginPadding;
         double maxMargin = Math.Max(margin, stageWidth - margin);
 
-        if ((pet.X < margin)
-            && (pet.TargetWalkVx < 0.0)
-            && (pet.WalkTransitionKind != WalkTransitionKind.Turning)
-            && (pet.WalkTransitionKind != WalkTransitionKind.Stopping))
+        if (CanBeginEdgeTurn(pet) && (pet.X < margin) && (pet.TargetWalkVx < 0.0))
         {
             pet.X = margin;
             BeginEdgeTurn(pet, newDir: 1.0);
         }
-        else if ((pet.X > maxMargin)
-            && (pet.TargetWalkVx > 0.0)
-            && (pet.WalkTransitionKind != WalkTransitionKind.Turning)
-            && (pet.WalkTransitionKind != WalkTransitionKind.Stopping))
+        else if (CanBeginEdgeTurn(pet) && (pet.X > maxMargin) && (pet.TargetWalkVx > 0.0))
         {
             pet.X = maxMargin;
             BeginEdgeTurn(pet, newDir: -1.0);
@@ -185,7 +196,7 @@ public sealed class TaskbarWalkController
 
         double distanceMoved = Math.Abs(pet.X - prevX);
         pet.WalkDistance += distanceMoved;
-        pet.WalkPhase += dt * (pet.Kind == PetKind.MainCat ? 8.0 : 11.5);
+        pet.WalkPhase += dt * (pet.Kind == PetKind.MainCat ? MainCatWalkPhaseRate : MiniBlobWalkPhaseRate);
 
         if ((pet.Kind == PetKind.MainCat) && (walkConfig?.StrideWidthRatio is > 0.0))
         {
@@ -199,12 +210,18 @@ public sealed class TaskbarWalkController
         }
 
         // Keep physics rotation clean during walking; decorative tilt is applied in the renderer.
-        pet.RotationDeg *= Math.Pow(0.04, dt);
+        pet.RotationDeg *= Math.Pow(RotationDecayBase, dt);
 
         if ((pet.StateTimer <= 0.0) && (pet.WalkTransitionKind != WalkTransitionKind.Stopping))
         {
             BeginStop(pet);
         }
+    }
+
+    private static bool CanBeginEdgeTurn(PetEntity pet)
+    {
+        return (pet.WalkTransitionKind != WalkTransitionKind.Turning)
+            && (pet.WalkTransitionKind != WalkTransitionKind.Stopping);
     }
 
     private static void BeginStop(PetEntity pet)
@@ -219,7 +236,7 @@ public sealed class TaskbarWalkController
 
     private static void BeginEdgeTurn(PetEntity pet, double newDir)
     {
-        double cruiseSpeed = Math.Abs(pet.TargetWalkVx) > 1.0
+        double cruiseSpeed = Math.Abs(pet.TargetWalkVx) > MinTargetSpeedThreshold
             ? Math.Abs(pet.TargetWalkVx)
             : Math.Abs(pet.Vx);
         pet.WalkTransitionKind = WalkTransitionKind.Turning;

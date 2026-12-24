@@ -294,4 +294,69 @@ public sealed class TaskbarRootMotionHybridTests : IDisposable
         Assert.Equal(0.0, pet.Vx, precision: 6);
         Assert.Equal(WalkTransitionKind.None, pet.WalkTransitionKind);
     }
+
+    [Fact]
+    public void Legacy_pack_without_stride_width_ratio_falls_back_cleanly_and_pet_world_steps_root_motion()
+    {
+        var legacyConfig = new WalkSheetConfig
+        {
+            FrameCount = 8,
+            Fps = 12,
+            FrameWidth = 200,
+            FrameHeight = 180,
+            StrideWidthRatio = null,
+            WalkTiltDegrees = null
+        };
+
+        Assert.Equal(0.0, WalkSheetPlayback.ComputeNaturalWalkSpeed(legacyConfig, baseRadius: 38.0, visualScale: 1.0));
+
+        var controller = new TaskbarWalkController(new Random(11));
+        var legacyPet = new PetEntity
+        {
+            Id = 1,
+            Kind = PetKind.MainCat,
+            BaseRadius = 38.0,
+            X = 500.0,
+            Y = 600.0
+        };
+
+        controller.BeginWalk(legacyPet, stageWidth: 1280.0, legacyConfig);
+        Assert.InRange(Math.Abs(legacyPet.TargetWalkVx), 58.0, 93.0);
+
+        for (int i = 0; i < 20; i++)
+        {
+            controller.UpdateAutonomousTaskbarPet(legacyPet, 1.0 / 60.0, 1280.0, _ => 600.0, legacyConfig, _ => { });
+        }
+
+        Assert.True(legacyPet.WalkDistance > 0.0);
+        Assert.Equal(0.0, legacyPet.WalkCycleProgress);
+        Assert.True(legacyPet.WalkPhase > 0.0);
+        Assert.Equal(0.0, legacyPet.RotationDeg, precision: 6);
+
+        // PetWorld integration with injected WalkSheetConfig
+        var world = new PetWorld();
+        world.SetWalkSheetConfigProvider(_ => new WalkSheetConfig
+        {
+            FrameCount = 12,
+            Fps = 12,
+            FrameWidth = 220,
+            FrameHeight = 180,
+            StrideWidthRatio = 0.48,
+            WalkTiltDegrees = 0.0
+        });
+
+        world.MainCat.State = PetState.Walking;
+        world.MainCat.TargetWalkVx = 60.0;
+        world.MainCat.Vx = 60.0;
+        world.MainCat.StateTimer = 2.0;
+
+        for (int i = 0; i < 20; i++)
+        {
+            world.Step(1.0 / 60.0);
+        }
+
+        Assert.True(world.MainCat.WalkDistance > 0.0);
+        Assert.True(world.MainCat.WalkCycleProgress > 0.0);
+        Assert.Equal(0.0, world.MainCat.RotationDeg, precision: 6);
+    }
 }

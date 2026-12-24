@@ -175,7 +175,7 @@ public sealed class PetRenderer
     private void DrawBakedWalkSheetFrame(DrawingContext dc, PetEntity pet, CharacterSpritePack pack, bool flipX)
     {
         WalkSheetConfig? walkConfig = pack.Animation?.WalkSheet;
-        int frameIdx = (walkConfig?.StrideWidthRatio is > 0.0)
+        int frameIdx = (walkConfig?.StrideWidthRatio is > 0.0) && (pet.State == PetState.Walking)
             ? WalkSheetPlayback.SelectFrameIndexFromCycleProgress(pet.WalkCycleProgress, pack.WalkSheetFrames.Count)
             : WalkSheetPlayback.SelectFrameIndex(
                 pet.WalkPhase,

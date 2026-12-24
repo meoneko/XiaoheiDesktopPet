@@ -17,6 +17,8 @@ public static class WalkSheetPlayback
 
     private const double BaselineWalkFps = 12.0;
     private const double WalkPhaseToFrameFactor = 1.25;
+    private const double MinVisualScale = 0.01;
+    private const double Epsilon = 1e-6;
 
     public static int SelectFrameIndex(double walkPhase, int frameCount, int fps)
     {
@@ -39,7 +41,7 @@ public static class WalkSheetPlayback
             ? config.FrameWidth / (double)config.FrameHeight
             : 1.0;
         double baseHeight = baseRadius * MainCatWalkHeightRatio;
-        return baseHeight * aspect * Math.Max(0.01, visualScale);
+        return baseHeight * aspect * Math.Max(MinVisualScale, visualScale);
     }
 
     public static double ComputeNaturalWalkSpeed(WalkSheetConfig? config, double baseRadius, double visualScale)
@@ -53,7 +55,7 @@ public static class WalkSheetPlayback
 
         double effectiveFps = config.Fps > 0 ? config.Fps : BaselineWalkFps;
         double renderedWidth = ComputeRenderedWidth(config, baseRadius, visualScale: 1.0);
-        return (config.StrideWidthRatio.Value * renderedWidth * Math.Max(0.01, visualScale) * effectiveFps)
+        return (config.StrideWidthRatio.Value * renderedWidth * Math.Max(MinVisualScale, visualScale) * effectiveFps)
             / config.FrameCount;
     }
 
@@ -77,7 +79,7 @@ public static class WalkSheetPlayback
 
         double effectiveFps = config.Fps > 0 ? config.Fps : BaselineWalkFps;
         double strideWidth = config.StrideWidthRatio.Value * ComputeRenderedWidth(config, baseRadius, visualScale);
-        if (strideWidth <= 1e-6)
+        if (strideWidth <= Epsilon)
         {
             return currentProgress;
         }
@@ -119,7 +121,7 @@ public static class WalkSheetPlayback
             tiltAmplitude = DefaultLegacyWalkTiltDegrees;
         }
 
-        if (Math.Abs(tiltAmplitude) < 1e-6)
+        if (Math.Abs(tiltAmplitude) < Epsilon)
         {
             return 0.0;
         }
