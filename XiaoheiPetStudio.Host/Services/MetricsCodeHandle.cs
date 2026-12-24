@@ -13,6 +13,9 @@ namespace XiaoheiPetStudio.Host.Services;
 /// </summary>
 public sealed class MetricsCodeHandle
 {
+    public const int DefaultTier1SamplesPerCycle = 72;
+    public const byte DefaultAlphaCutoff = 16;
+
     private readonly StudioHostDispatcher _dispatcher;
     private readonly CancellationToken _cancellationToken;
 
@@ -25,10 +28,10 @@ public sealed class MetricsCodeHandle
     public WalkTier1Metrics ComputeTier1(
         string handleOrProjectPath,
         GaitProfile? profile = null,
-        int samplesPerCycle = 72)
+        int samplesPerCycle = DefaultTier1SamplesPerCycle)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         WalkProjectSettings settings = session.Workspace.WalkSettings;
         GaitProfile activeProfile = (profile ?? settings.GaitProfile ?? GaitProfile.CreateDefault()).Normalized();
         return _dispatcher.WalkMetrics.ComputeTier1Analytic(settings.BoneRig, activeProfile, samplesPerCycle);
@@ -37,7 +40,7 @@ public sealed class MetricsCodeHandle
     public WalkTier1Metrics ComputeTier1(
         WalkBoneRig boneRig,
         GaitProfile profile,
-        int samplesPerCycle = 72)
+        int samplesPerCycle = DefaultTier1SamplesPerCycle)
     {
         _cancellationToken.ThrowIfCancellationRequested();
         return _dispatcher.WalkMetrics.ComputeTier1Analytic(boneRig, profile.Normalized(), samplesPerCycle);
@@ -57,7 +60,7 @@ public sealed class MetricsCodeHandle
     public WalkTier2Metrics ComputeTier2(string handleOrProjectPath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         WalkBakeResult? baked = session.Workspace.BakedWalkSheet;
         if (baked is null)
         {
@@ -75,7 +78,10 @@ public sealed class MetricsCodeHandle
             session.Workspace.CleanupOptions.AlphaCutoff);
     }
 
-    public WalkTier2Metrics ComputeTier2(WalkBakeResult bakeResult, GaitProfile profile, byte alphaCutoff = 16)
+    public WalkTier2Metrics ComputeTier2(
+        WalkBakeResult bakeResult,
+        GaitProfile profile,
+        byte alphaCutoff = DefaultAlphaCutoff)
     {
         _cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(bakeResult);
@@ -92,8 +98,8 @@ public sealed class MetricsCodeHandle
     public WalkTier2Metrics ComputeBakeTier2(string bakeId, string handleOrProjectPath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
-        WarmBakeEntry bake = _dispatcher.ResolveWarmBake(bakeId);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
+        WarmBakeEntry bake = _dispatcher.Registry.ResolveBake(bakeId);
         WalkProjectSettings settings = session.Workspace.WalkSettings;
         GaitProfile profile = (settings.GaitProfile ?? GaitProfile.CreateDefault()).Normalized();
         return _dispatcher.WalkMetrics.ComputeTier2Pixel(
@@ -108,7 +114,7 @@ public sealed class MetricsCodeHandle
     public SplitRigDiagnosticsResult EvaluateSplitRig(string handleOrProjectPath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         SKBitmap? cleaned = session.Workspace.CleanedPreviewBitmap;
         if (cleaned is null)
         {

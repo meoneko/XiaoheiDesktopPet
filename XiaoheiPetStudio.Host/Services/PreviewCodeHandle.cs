@@ -12,6 +12,10 @@ namespace XiaoheiPetStudio.Host.Services;
 /// </summary>
 public sealed class PreviewCodeHandle
 {
+    private const int DiagnosticPreviewFrameCount = 4;
+    private const int DiagnosticPreviewFps = 8;
+    private const int DiagnosticPreviewSize = 128;
+
     private readonly StudioHostDispatcher _dispatcher;
     private readonly CancellationToken _cancellationToken;
 
@@ -32,7 +36,7 @@ public sealed class PreviewCodeHandle
         bool pin = false)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
 
         var request = new RunArtifactRequest
         {
@@ -62,10 +66,10 @@ public sealed class PreviewCodeHandle
         RunArtifactResult result = RenderContactSheet(
             handleOrProjectPath,
             state: state,
-            frames: 4,
-            fps: 8,
-            width: 128,
-            height: 128,
+            frames: DiagnosticPreviewFrameCount,
+            fps: DiagnosticPreviewFps,
+            width: DiagnosticPreviewSize,
+            height: DiagnosticPreviewSize,
             label: label ?? "diagnostic",
             pin: false);
         return result.DiagnosticOverlayPath;
@@ -74,7 +78,7 @@ public sealed class PreviewCodeHandle
     public IReadOnlyList<RunArtifactManifest> ListRuns(string handleOrProjectPath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         return _dispatcher.ProjectService.ListRuns(session.ProjectDirectory);
     }
 }

@@ -7,6 +7,13 @@ namespace XiaoheiPetStudio.Host.Models;
 /// </summary>
 public sealed record CodeModeExecutionResult
 {
+    public const string StatusOk = "ok";
+    public const string StatusValidationError = "validation_error";
+    public const string StatusGuardrailError = "guardrail_error";
+    public const string StatusCompileError = "compile_error";
+    public const string StatusTimeout = "timeout";
+    public const string StatusRuntimeError = "runtime_error";
+
     public required string Status { get; init; }
     public object? ReturnValue { get; init; }
     public IReadOnlyList<string> Logs { get; init; } = [];

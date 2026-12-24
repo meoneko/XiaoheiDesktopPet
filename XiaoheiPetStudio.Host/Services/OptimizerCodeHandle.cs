@@ -13,6 +13,10 @@ namespace XiaoheiPetStudio.Host.Services;
 /// </summary>
 public sealed class OptimizerCodeHandle
 {
+    private const int DefaultSweepLhsSamples = 64;
+    private const int DefaultSweepGenerations = 10;
+    private const int DefaultSweepTopK = 3;
+
     private readonly StudioHostDispatcher _dispatcher;
     private readonly CancellationToken _cancellationToken;
 
@@ -40,7 +44,7 @@ public sealed class OptimizerCodeHandle
         string? label = null)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         SKBitmap? source = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
         if (source is null)
         {
@@ -78,23 +82,24 @@ public sealed class OptimizerCodeHandle
             request,
             result,
             session.ProjectDirectory,
-            label);
+            label,
+            _cancellationToken);
 
         if (persist)
         {
             var persistedBake = new WalkBakeResult(
                 result.WinningBake.SheetBitmap.Copy(),
                 result.WinningBake.Config);
-            session.Workspace.SetBakedWalkSheet(persistedBake);
-            session.Workspace.WalkSettings = current with
-            {
-                BakeMode = WalkBakeMode.MeshBone,
-                OptimizationStylePreset = activeObjective.PresetName,
-                OptimizationSeed = seed,
-                OptimizationObjectiveWeights = activeObjective.ToWeightDictionary(),
-                GaitProfile = result.Winner.GaitProfile,
-                GaitParameters = result.Winner.GaitProfile.ToParameterDictionary()
-            };
+            _dispatcher.ApplyPersistedWalkBake(
+                session,
+                persistedBake,
+                result.Winner.GaitProfile,
+                current.FrameCount,
+                current.Fps,
+                current.FrameWidth,
+                current.FrameHeight,
+                activeObjective,
+                seed);
         }
 
         return new WalkOptimizationSummary
@@ -122,9 +127,9 @@ public sealed class OptimizerCodeHandle
         string handleOrProjectPath,
         IEnumerable<OptimizationObjective> objectives,
         int seed = WalkOptimizationRequest.DefaultSeed,
-        int lhsSamples = 64,
-        int generations = 10,
-        int topK = 3,
+        int lhsSamples = DefaultSweepLhsSamples,
+        int generations = DefaultSweepGenerations,
+        int topK = DefaultSweepTopK,
         bool persistBest = true)
     {
         ArgumentNullException.ThrowIfNull(objectives);
@@ -156,16 +161,39 @@ public sealed class OptimizerCodeHandle
 
         if (persistBest && (bestSummary is not null))
         {
-            WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+            WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
+            SKBitmap? source = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
             WalkProjectSettings current = session.Workspace.WalkSettings;
-            session.Workspace.WalkSettings = current with
+            if (source is not null)
             {
-                OptimizationStylePreset = bestSummary.StylePreset,
-                OptimizationSeed = seed,
-                OptimizationObjectiveWeights = bestSummary.Objective.ToWeightDictionary(),
-                GaitProfile = bestSummary.Winner.GaitProfile,
-                GaitParameters = bestSummary.Winner.GaitProfile.ToParameterDictionary()
-            };
+                var bakeRequest = new WalkMeshBakeRequest
+                {
+                    SourceImage = source,
+                    BoneRig = current.BoneRig,
+                    GaitProfile = bestSummary.Winner.GaitProfile,
+                    CleanupOptions = session.Workspace.CleanupOptions,
+                    EyeSockets = current.EyeSockets,
+                    EyeTrackingInWalk = current.EyeTrackingInWalk,
+                    RequiresBackgroundRemoval = session.Workspace.WalkSourceBitmap is not null
+                        && current.RequiresBackgroundRemoval,
+                    FrameCount = current.FrameCount,
+                    Fps = current.Fps,
+                    FrameWidth = current.FrameWidth,
+                    FrameHeight = current.FrameHeight
+                };
+
+                WalkBakeResult winningBake = _dispatcher.WalkBaker.BakeFromMesh(bakeRequest, _cancellationToken);
+                _dispatcher.ApplyPersistedWalkBake(
+                    session,
+                    winningBake,
+                    bestSummary.Winner.GaitProfile,
+                    current.FrameCount,
+                    current.Fps,
+                    current.FrameWidth,
+                    current.FrameHeight,
+                    bestSummary.Objective,
+                    seed);
+            }
         }
 
         return results;

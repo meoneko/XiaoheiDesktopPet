@@ -94,23 +94,7 @@ internal sealed class WarmSessionRegistry : IDisposable
         }
 
         DisposeSessionIfPresent(normalizedPath);
-
-        var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
-        try
-        {
-            StudioProjectOpenResult openResult = _projectService.OpenProject(normalizedPath, workspace);
-            return RegisterSession(
-                normalizedPath,
-                workspace,
-                openResult.Manifest.CharacterId,
-                openResult.Manifest.DisplayName,
-                openResult.Manifest.BadgeColorHex);
-        }
-        catch
-        {
-            workspace.Dispose();
-            throw;
-        }
+        return OpenAndRegisterSession(normalizedPath);
     }
 
     public WarmProjectSession EnsureSession(string normalizedPath, out bool wasWarm)
@@ -123,6 +107,11 @@ internal sealed class WarmSessionRegistry : IDisposable
         }
 
         wasWarm = false;
+        return OpenAndRegisterSession(normalizedPath);
+    }
+
+    private WarmProjectSession OpenAndRegisterSession(string normalizedPath)
+    {
         var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
         try
         {

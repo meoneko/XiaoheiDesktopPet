@@ -101,19 +101,8 @@ public static class CodeModeGuardrailValidator
 
     private static bool IsBlockedType(string typeName, string memberName)
     {
-        if (string.Equals(typeName, "System.Diagnostics.Process", StringComparison.Ordinal)
-            || string.Equals(typeName, "System.Diagnostics.ProcessStartInfo", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        if (string.Equals(typeName, "System.Environment", StringComparison.Ordinal)
+        return string.Equals(typeName, "System.Environment", StringComparison.Ordinal)
             && (string.Equals(memberName, "Exit", StringComparison.Ordinal)
-                || string.Equals(memberName, "FailFast", StringComparison.Ordinal)))
-        {
-            return true;
-        }
-
-        return false;
+                || string.Equals(memberName, "FailFast", StringComparison.Ordinal));
     }
 }

@@ -48,7 +48,7 @@ public sealed class RoslynCodeModeService
         {
             return new CodeModeExecutionResult
             {
-                Status = "validation_error",
+                Status = CodeModeExecutionResult.StatusValidationError,
                 TimeoutSeconds = DefaultTimeoutSeconds,
                 WarmProjects = dispatcher.WarmSessionCount,
                 WarmBakes = dispatcher.WarmBakeCount,
@@ -68,7 +68,7 @@ public sealed class RoslynCodeModeService
             stopwatch.Stop();
             return new CodeModeExecutionResult
             {
-                Status = "guardrail_error",
+                Status = CodeModeExecutionResult.StatusGuardrailError,
                 ElapsedMs = stopwatch.ElapsedMilliseconds,
                 TimeoutSeconds = effectiveTimeout,
                 WarmProjects = dispatcher.WarmSessionCount,
@@ -89,7 +89,7 @@ public sealed class RoslynCodeModeService
             stopwatch.Stop();
             return new CodeModeExecutionResult
             {
-                Status = "compile_error",
+                Status = CodeModeExecutionResult.StatusCompileError,
                 ElapsedMs = stopwatch.ElapsedMilliseconds,
                 TimeoutSeconds = effectiveTimeout,
                 WarmProjects = dispatcher.WarmSessionCount,
@@ -123,7 +123,7 @@ public sealed class RoslynCodeModeService
 
             return new CodeModeExecutionResult
             {
-                Status = "ok",
+                Status = CodeModeExecutionResult.StatusOk,
                 ReturnValue = SanitizeReturnValue(state.ReturnValue),
                 Logs = logs,
                 ElapsedMs = stopwatch.ElapsedMilliseconds,
@@ -140,7 +140,7 @@ public sealed class RoslynCodeModeService
             AppendCapturedStdout(capturedOut, logs);
             return new CodeModeExecutionResult
             {
-                Status = "timeout",
+                Status = CodeModeExecutionResult.StatusTimeout,
                 Logs = logs,
                 ElapsedMs = stopwatch.ElapsedMilliseconds,
                 TimeoutSeconds = effectiveTimeout,
@@ -156,7 +156,7 @@ public sealed class RoslynCodeModeService
             AppendCapturedStdout(capturedOut, logs);
             return new CodeModeExecutionResult
             {
-                Status = "compile_error",
+                Status = CodeModeExecutionResult.StatusCompileError,
                 Logs = logs,
                 ElapsedMs = stopwatch.ElapsedMilliseconds,
                 TimeoutSeconds = effectiveTimeout,
@@ -172,7 +172,7 @@ public sealed class RoslynCodeModeService
             AppendCapturedStdout(capturedOut, logs);
             return new CodeModeExecutionResult
             {
-                Status = "runtime_error",
+                Status = CodeModeExecutionResult.StatusRuntimeError,
                 Logs = logs,
                 ElapsedMs = stopwatch.ElapsedMilliseconds,
                 TimeoutSeconds = effectiveTimeout,

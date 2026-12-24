@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using SkiaSharp;
 using XiaoheiPetStudio.Host.Models;
 using XiaoheiPetStudio.Models;
@@ -111,6 +112,7 @@ public sealed class StudioHostDispatcher : IDisposable
         }
     }
 
+    internal WarmSessionRegistry Registry => _registry;
     internal WalkCycleBakerService WalkBaker => _walkBaker;
     internal WalkQualityMetricsService WalkMetrics => _walkMetrics;
     internal WalkObjectiveEvaluator WalkEvaluator => _walkEvaluator;
@@ -120,7 +122,7 @@ public sealed class StudioHostDispatcher : IDisposable
     internal StudioProjectService ProjectService => _projectService;
     internal SplitRigDiagnosticsService SplitRigDiagnostics => _splitRigDiagnostics;
 
-    public HostCommandResponse Execute(HostCommandRequest request)
+    public HostCommandResponse Execute(HostCommandRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -146,7 +148,7 @@ public sealed class StudioHostDispatcher : IDisposable
                     "walk_optimize" or "walk-optimize" => HandleWalkOptimize(args),
                     "preview" => HandlePreview(args),
                     "export" => HandleExport(args),
-                    "execute_code" or "execute-code" => HandleExecuteCode(args),
+                    "execute_code" or "execute-code" => HandleExecuteCode(args, cancellationToken),
                     _ => HostJsonArgs.Fail(
                         $"Unknown command '{request.Command}'. "
                         + "Supported: project, cleanup_split, rig, walk_bake, walk_optimize, preview, export, execute_code.")
@@ -409,7 +411,7 @@ public sealed class StudioHostDispatcher : IDisposable
         });
     }
 
-    private HostCommandResponse HandleExecuteCode(JsonElement args)
+    private HostCommandResponse HandleExecuteCode(JsonElement args, CancellationToken cancellationToken)
     {
         string code = HostJsonArgs.RequireString(args, "code");
         int timeoutSeconds = HostJsonArgs.GetInt(
@@ -417,8 +419,8 @@ public sealed class StudioHostDispatcher : IDisposable
             "timeoutSeconds",
             RoslynCodeModeService.DefaultTimeoutSeconds);
 
-        CodeModeExecutionResult result = _codeModeService.Execute(this, code, timeoutSeconds);
-        if (string.Equals(result.Status, "ok", StringComparison.Ordinal))
+        CodeModeExecutionResult result = _codeModeService.Execute(this, code, timeoutSeconds, cancellationToken);
+        if (string.Equals(result.Status, CodeModeExecutionResult.StatusOk, StringComparison.Ordinal))
         {
             return HostJsonArgs.Ok(result);
         }
@@ -426,49 +428,32 @@ public sealed class StudioHostDispatcher : IDisposable
         return HostJsonArgs.FailWithPayload(result.Error ?? "Code execution failed.", result);
     }
 
-    internal WarmProjectSession CreateWarmProject(
-        string projectPath,
-        string? characterId,
-        string? displayName,
-        string? badgeColorHex,
-        string? rawImagePath)
+    internal void ApplyPersistedWalkBake(
+        WarmProjectSession session,
+        WalkBakeResult bakeResult,
+        GaitProfile gaitProfile,
+        int frameCount,
+        int fps,
+        int frameWidth,
+        int frameHeight,
+        OptimizationObjective? objective = null,
+        int? seed = null)
     {
-        return _registry.CreateProject(projectPath, characterId, displayName, badgeColorHex, rawImagePath);
-    }
-
-    internal WarmProjectSession OpenWarmProject(string projectPath, bool reload)
-    {
-        return _registry.OpenProject(projectPath, reload);
-    }
-
-    internal WarmProjectSession ResolveWarmSession(string handleOrProjectPath)
-    {
-        return _registry.ResolveSession(handleOrProjectPath);
-    }
-
-    internal IReadOnlyList<WarmProjectSession> GetWarmSessions()
-    {
-        return _registry.GetSessions();
-    }
-
-    internal bool CloseWarmSession(string handleOrProjectPath)
-    {
-        return _registry.CloseSession(handleOrProjectPath);
-    }
-
-    internal string RegisterWarmBake(string projectHandleId, WalkBakeResult bakeResult)
-    {
-        return _registry.RegisterBake(projectHandleId, bakeResult);
-    }
-
-    internal WarmBakeEntry ResolveWarmBake(string bakeId)
-    {
-        return _registry.ResolveBake(bakeId);
-    }
-
-    internal IReadOnlyList<WarmBakeHandleSummary> ListWarmBakes()
-    {
-        return _registry.ListBakes();
+        WalkProjectSettings current = session.Workspace.WalkSettings;
+        session.Workspace.SetBakedWalkSheet(bakeResult);
+        session.Workspace.WalkSettings = current with
+        {
+            BakeMode = WalkBakeMode.MeshBone,
+            FrameCount = frameCount,
+            Fps = fps,
+            FrameWidth = frameWidth,
+            FrameHeight = frameHeight,
+            OptimizationStylePreset = objective?.PresetName ?? current.OptimizationStylePreset,
+            OptimizationSeed = seed ?? current.OptimizationSeed,
+            OptimizationObjectiveWeights = objective?.ToWeightDictionary() ?? current.OptimizationObjectiveWeights,
+            GaitProfile = gaitProfile,
+            GaitParameters = gaitProfile.ToParameterDictionary()
+        };
     }
 
     private WarmProjectSession EnsureWarmSession(string normalizedPath, out bool wasWarm)

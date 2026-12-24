@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using SkiaSharp;
 using XiaoheiPetStudio.Models;
 
@@ -68,10 +69,12 @@ public sealed class WalkOptimizationArtifactService
         WalkOptimizationRequest request,
         WalkOptimizationResult result,
         string projectDirectory,
-        string? label = null)
+        string? label = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(result);
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (string.IsNullOrWhiteSpace(projectDirectory))
         {

@@ -31,7 +31,7 @@ public sealed class StudioCodeHandle
         string? rawImagePath = null)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.CreateWarmProject(
+        WarmProjectSession session = _dispatcher.Registry.CreateProject(
             projectPath,
             characterId,
             displayName,
@@ -43,27 +43,27 @@ public sealed class StudioCodeHandle
     public string Open(string projectPath, bool reload = false)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.OpenWarmProject(projectPath, reload);
+        WarmProjectSession session = _dispatcher.Registry.OpenProject(projectPath, reload);
         return session.HandleId;
     }
 
     public StudioWorkspaceService GetWorkspace(string handleOrProjectPath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        return _dispatcher.ResolveWarmSession(handleOrProjectPath).Workspace;
+        return _dispatcher.Registry.ResolveSession(handleOrProjectPath).Workspace;
     }
 
     public WarmHandleSummary GetSummary(string handleOrProjectPath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         return ToSummary(session);
     }
 
     public IReadOnlyList<WarmHandleSummary> ListHandles()
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<WarmProjectSession> sessions = _dispatcher.GetWarmSessions();
+        IReadOnlyList<WarmProjectSession> sessions = _dispatcher.Registry.GetSessions();
         var list = new List<WarmHandleSummary>(sessions.Count);
         foreach (WarmProjectSession session in sessions)
         {
@@ -76,14 +76,14 @@ public sealed class StudioCodeHandle
     public void ImportRaw(string handleOrProjectPath, string imagePath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         session.Workspace.LoadRawImage(imagePath);
     }
 
     public void ImportWalk(string handleOrProjectPath, string imagePath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         session.Workspace.LoadWalkSourceImage(imagePath);
     }
 
@@ -94,7 +94,7 @@ public sealed class StudioCodeHandle
         bool requiresBackgroundRemoval = true)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         session.Workspace.SetPartOverride(partKind, imagePath, requiresBackgroundRemoval);
     }
 
@@ -108,7 +108,7 @@ public sealed class StudioCodeHandle
         bool persistToWorkspace = true)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         SKBitmap? source = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
         if (source is null)
         {
@@ -138,38 +138,35 @@ public sealed class StudioCodeHandle
         if (persistToWorkspace)
         {
             var workspaceCopy = new WalkBakeResult(result.SheetBitmap.Copy(), result.Config);
-            session.Workspace.SetBakedWalkSheet(workspaceCopy);
-            session.Workspace.WalkSettings = settings with
-            {
-                BakeMode = WalkBakeMode.MeshBone,
-                FrameCount = request.FrameCount,
-                Fps = request.Fps,
-                FrameWidth = request.FrameWidth,
-                FrameHeight = request.FrameHeight,
-                GaitProfile = activeProfile,
-                GaitParameters = activeProfile.ToParameterDictionary()
-            };
+            _dispatcher.ApplyPersistedWalkBake(
+                session,
+                workspaceCopy,
+                activeProfile,
+                request.FrameCount,
+                request.Fps,
+                request.FrameWidth,
+                request.FrameHeight);
         }
 
-        return _dispatcher.RegisterWarmBake(session.HandleId, result);
+        return _dispatcher.Registry.RegisterBake(session.HandleId, result);
     }
 
     public WalkBakeResult GetBake(string bakeId)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        return _dispatcher.ResolveWarmBake(bakeId).BakeResult;
+        return _dispatcher.Registry.ResolveBake(bakeId).BakeResult;
     }
 
     public IReadOnlyList<WarmBakeHandleSummary> ListBakes()
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        return _dispatcher.ListWarmBakes();
+        return _dispatcher.Registry.ListBakes();
     }
 
     public StudioProjectManifest Save(string handleOrProjectPath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         return _dispatcher.ProjectService.SaveProject(
             session.ProjectDirectory,
             session.Workspace,
@@ -186,7 +183,7 @@ public sealed class StudioCodeHandle
         string? badgeColorHex = null)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.ResolveWarmSession(handleOrProjectPath);
+        WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
         CharacterPackExportResult result = session.Workspace.ExportPack(
             characterId ?? session.CharacterId,
             displayName ?? session.DisplayName,
@@ -199,7 +196,7 @@ public sealed class StudioCodeHandle
     public bool Close(string handleOrProjectPath)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        return _dispatcher.CloseWarmSession(handleOrProjectPath);
+        return _dispatcher.Registry.CloseSession(handleOrProjectPath);
     }
 
     private static WarmHandleSummary ToSummary(WarmProjectSession session)
