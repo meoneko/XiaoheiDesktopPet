@@ -50,14 +50,14 @@ public sealed class ArchitectureBoundaryTests
         string targetFramework = projectDoc.Descendants("TargetFramework").FirstOrDefault()?.Value ?? string.Empty;
         string useWpf = projectDoc.Descendants("UseWPF").FirstOrDefault()?.Value ?? string.Empty;
 
-        Assert.Equal("net8.0", targetFramework);
+        Assert.Equal("net10.0", targetFramework);
         Assert.False(string.Equals(useWpf, "true", StringComparison.OrdinalIgnoreCase));
         Assert.Empty(projectDoc.Descendants("PackageReference"));
         Assert.Empty(projectDoc.Descendants("ProjectReference"));
     }
 
     [Fact]
-    public void Studio_core_project_targets_net80_with_skiasharp_only_and_zero_wpf()
+    public void Studio_core_project_targets_net100_with_skiasharp_only_and_zero_wpf()
     {
         string repoRoot = RepositoryPathLocator.FindRepoRoot();
         string csprojPath = Path.Combine(
@@ -79,7 +79,7 @@ public sealed class ArchitectureBoundaryTests
             .Select(e => (string?)e.Attribute("Include") ?? string.Empty)
             .ToArray();
 
-        Assert.Equal("net8.0", targetFramework);
+        Assert.Equal("net10.0", targetFramework);
         Assert.False(string.Equals(useWpf, "true", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(new[] { "SkiaSharp" }, packageRefs);
         Assert.Single(projectRefs);

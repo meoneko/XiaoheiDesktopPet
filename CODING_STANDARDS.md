@@ -2,7 +2,7 @@
 
 Read before writing C# and before reviewing a diff or authoring a commit or PR. Judgement calls only; anything a build, a test, or a linter can check is checked there.
 
-Adapted from `reco-match/CODING_STANDARDS.md` for `XiaoheiDesktopPet` (.NET 8 / WPF + SkiaSharp Studio).
+Adapted from `reco-match/CODING_STANDARDS.md` for `XiaoheiDesktopPet` (.NET 10 / WPF + SkiaSharp Studio).
 
 ## Quy chuẩn chung (General Standards)
 

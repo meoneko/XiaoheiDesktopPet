@@ -325,7 +325,7 @@ public sealed class CharacterPackManagerTests : IDisposable
     {
         string workspaceRoot = Path.Combine(_tempRoot, "dev_repo");
         string workspaceChars = Path.Combine(workspaceRoot, "Assets", "Characters");
-        string binDir = Path.Combine(workspaceRoot, "bin", "Debug", "net8.0-windows");
+        string binDir = Path.Combine(workspaceRoot, "bin", "Debug", "net10.0-windows");
         string binChars = Path.Combine(binDir, "Assets", "Characters");
         Directory.CreateDirectory(workspaceChars);
         Directory.CreateDirectory(binChars);
