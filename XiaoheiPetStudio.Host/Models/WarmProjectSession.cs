@@ -11,6 +11,7 @@ public sealed class WarmProjectSession : IDisposable
     private bool _disposed;
 
     public WarmProjectSession(
+        string handleId,
         string projectDirectory,
         StudioWorkspaceService workspace,
         string characterId,
@@ -18,6 +19,7 @@ public sealed class WarmProjectSession : IDisposable
         string? badgeColorHex,
         DateTimeOffset lastAccessedUtc)
     {
+        HandleId = handleId;
         ProjectDirectory = projectDirectory;
         Workspace = workspace;
         CharacterId = characterId;
@@ -26,6 +28,7 @@ public sealed class WarmProjectSession : IDisposable
         LastAccessedUtc = lastAccessedUtc;
     }
 
+    public string HandleId { get; }
     public string ProjectDirectory { get; }
     public StudioWorkspaceService Workspace { get; }
     public string CharacterId { get; set; }

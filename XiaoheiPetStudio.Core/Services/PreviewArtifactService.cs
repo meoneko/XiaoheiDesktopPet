@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using SkiaSharp;
 using XiaoheiPetStudio.Models;
 
@@ -66,10 +67,12 @@ public sealed class PreviewArtifactService
         StudioWorkspaceService workspace,
         RunArtifactRequest request,
         string? projectDirectory = null,
-        string? standaloneRunDirectory = null)
+        string? standaloneRunDirectory = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
 
         int frameCount = Math.Clamp(request.FrameCount, 1, 64);
         int fps = Math.Clamp(request.Fps, 1, 60);
@@ -101,7 +104,10 @@ public sealed class PreviewArtifactService
                 frameWidth,
                 frameHeight,
                 darkFrames,
-                lightFrames);
+                lightFrames,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             RenderContactSheet(contactSheetPath, darkFrames, lightFrames, request.State, fps);
             string? writtenDiagnosticPath = TryWriteDiagnosticOverlay(
@@ -176,7 +182,8 @@ public sealed class PreviewArtifactService
         int frameWidth,
         int frameHeight,
         List<SKBitmap> darkFrames,
-        List<SKBitmap> lightFrames)
+        List<SKBitmap> lightFrames,
+        CancellationToken cancellationToken)
     {
         var engine = new LivePreviewEngine();
         engine.SetState(state);
@@ -185,6 +192,7 @@ public sealed class PreviewArtifactService
         double deltaSeconds = 1.0 / fps;
         for (int i = 0; i < frameCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             LivePreviewFramePose pose = engine.Step(i == 0 ? 0.0 : deltaSeconds, assets.WalkSheetConfig);
             darkFrames.Add(RenderSingleFrame(pose, PreviewBackdropTheme.Dark, frameWidth, frameHeight, workspace, assets));
             lightFrames.Add(RenderSingleFrame(pose, PreviewBackdropTheme.Light, frameWidth, frameHeight, workspace, assets));

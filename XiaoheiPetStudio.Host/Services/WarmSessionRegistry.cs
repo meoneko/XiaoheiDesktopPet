@@ -1,0 +1,295 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using XiaoheiPetStudio.Host.Models;
+using XiaoheiPetStudio.Models;
+using XiaoheiPetStudio.Services;
+
+namespace XiaoheiPetStudio.Host.Services;
+
+/// <summary>
+/// Manages warm in-memory <see cref="WarmProjectSession"/> and <see cref="WarmBakeEntry"/>
+/// instances indexed by handle ID and project path.
+/// </summary>
+internal sealed class WarmSessionRegistry : IDisposable
+{
+    private readonly Dictionary<string, WarmProjectSession> _sessions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, WarmBakeEntry> _warmBakes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ImageCleanupService _cleanupService;
+    private readonly AtomicPackExporter _exporter;
+    private readonly StudioProjectService _projectService;
+    private readonly Func<DateTimeOffset> _utcNowProvider;
+    private int _nextHandleId;
+    private int _nextBakeId;
+    private bool _disposed;
+
+    public WarmSessionRegistry(
+        ImageCleanupService cleanupService,
+        AtomicPackExporter exporter,
+        StudioProjectService projectService,
+        Func<DateTimeOffset> utcNowProvider)
+    {
+        _cleanupService = cleanupService ?? throw new ArgumentNullException(nameof(cleanupService));
+        _exporter = exporter ?? throw new ArgumentNullException(nameof(exporter));
+        _projectService = projectService ?? throw new ArgumentNullException(nameof(projectService));
+        _utcNowProvider = utcNowProvider ?? throw new ArgumentNullException(nameof(utcNowProvider));
+    }
+
+    public int SessionCount => _sessions.Count;
+    public int BakeCount => _warmBakes.Count;
+
+    public bool ContainsProject(string normalizedPath) => _sessions.ContainsKey(normalizedPath);
+
+    public WarmProjectSession CreateProject(
+        string projectPath,
+        string? characterId,
+        string? displayName,
+        string? badgeColorHex,
+        string? rawImagePath)
+    {
+        string normalizedPath = Path.GetFullPath(projectPath);
+        string resolvedCharacterId = string.IsNullOrWhiteSpace(characterId)
+            ? Path.GetFileName(normalizedPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+            : characterId;
+        string resolvedDisplayName = displayName ?? resolvedCharacterId;
+
+        DisposeSessionIfPresent(normalizedPath);
+
+        var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(rawImagePath))
+            {
+                workspace.LoadRawImage(rawImagePath);
+            }
+
+            StudioProjectManifest manifest = _projectService.SaveProject(
+                normalizedPath,
+                workspace,
+                resolvedCharacterId,
+                resolvedDisplayName,
+                badgeColorHex);
+
+            return RegisterSession(
+                normalizedPath,
+                workspace,
+                manifest.CharacterId,
+                manifest.DisplayName,
+                manifest.BadgeColorHex);
+        }
+        catch
+        {
+            workspace.Dispose();
+            throw;
+        }
+    }
+
+    public WarmProjectSession OpenProject(string projectPath, bool reload)
+    {
+        string normalizedPath = Path.GetFullPath(projectPath);
+        if (!reload && _sessions.TryGetValue(normalizedPath, out WarmProjectSession? existing))
+        {
+            existing.LastAccessedUtc = _utcNowProvider();
+            return existing;
+        }
+
+        DisposeSessionIfPresent(normalizedPath);
+
+        var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
+        try
+        {
+            StudioProjectOpenResult openResult = _projectService.OpenProject(normalizedPath, workspace);
+            return RegisterSession(
+                normalizedPath,
+                workspace,
+                openResult.Manifest.CharacterId,
+                openResult.Manifest.DisplayName,
+                openResult.Manifest.BadgeColorHex);
+        }
+        catch
+        {
+            workspace.Dispose();
+            throw;
+        }
+    }
+
+    public WarmProjectSession EnsureSession(string normalizedPath, out bool wasWarm)
+    {
+        if (_sessions.TryGetValue(normalizedPath, out WarmProjectSession? existing))
+        {
+            existing.LastAccessedUtc = _utcNowProvider();
+            wasWarm = true;
+            return existing;
+        }
+
+        wasWarm = false;
+        var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
+        try
+        {
+            StudioProjectOpenResult openResult = _projectService.OpenProject(normalizedPath, workspace);
+            return RegisterSession(
+                normalizedPath,
+                workspace,
+                openResult.Manifest.CharacterId,
+                openResult.Manifest.DisplayName,
+                openResult.Manifest.BadgeColorHex);
+        }
+        catch
+        {
+            workspace.Dispose();
+            throw;
+        }
+    }
+
+    public WarmProjectSession ResolveSession(string handleOrProjectPath)
+    {
+        if (string.IsNullOrWhiteSpace(handleOrProjectPath))
+        {
+            throw new ArgumentException("Project handle or path cannot be empty.", nameof(handleOrProjectPath));
+        }
+
+        foreach (WarmProjectSession session in _sessions.Values)
+        {
+            if (string.Equals(session.HandleId, handleOrProjectPath, StringComparison.OrdinalIgnoreCase))
+            {
+                session.LastAccessedUtc = _utcNowProvider();
+                return session;
+            }
+        }
+
+        string normalizedPath = Path.GetFullPath(handleOrProjectPath);
+        return EnsureSession(normalizedPath, out _);
+    }
+
+    public IReadOnlyList<WarmProjectSession> GetSessions()
+    {
+        return new List<WarmProjectSession>(_sessions.Values);
+    }
+
+    public bool CloseSession(string handleOrProjectPath)
+    {
+        foreach (WarmProjectSession session in _sessions.Values)
+        {
+            if (string.Equals(session.HandleId, handleOrProjectPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return DisposeSessionIfPresent(session.ProjectDirectory);
+            }
+        }
+
+        string normalizedPath = Path.GetFullPath(handleOrProjectPath);
+        return DisposeSessionIfPresent(normalizedPath);
+    }
+
+    public string RegisterBake(string projectHandleId, WalkBakeResult bakeResult)
+    {
+        _nextBakeId++;
+        string bakeId = $"bake-{_nextBakeId}";
+        var entry = new WarmBakeEntry(bakeId, projectHandleId, bakeResult, _utcNowProvider());
+        _warmBakes[bakeId] = entry;
+        return bakeId;
+    }
+
+    public WarmBakeEntry ResolveBake(string bakeId)
+    {
+        if (!_warmBakes.TryGetValue(bakeId, out WarmBakeEntry? entry))
+        {
+            throw new KeyNotFoundException($"Warm bake handle '{bakeId}' was not found.");
+        }
+
+        return entry;
+    }
+
+    public IReadOnlyList<WarmBakeHandleSummary> ListBakes()
+    {
+        var list = new List<WarmBakeHandleSummary>(_warmBakes.Count);
+        foreach (WarmBakeEntry entry in _warmBakes.Values)
+        {
+            list.Add(new WarmBakeHandleSummary
+            {
+                BakeId = entry.BakeId,
+                ProjectHandleId = entry.ProjectHandleId,
+                Config = entry.BakeResult.Config,
+                CreatedUtc = entry.CreatedUtc
+            });
+        }
+
+        return list;
+    }
+
+    private WarmProjectSession RegisterSession(
+        string normalizedPath,
+        StudioWorkspaceService workspace,
+        string characterId,
+        string displayName,
+        string? badgeColorHex)
+    {
+        _nextHandleId++;
+        string handleId = $"ws-{_nextHandleId}";
+        var session = new WarmProjectSession(
+            handleId,
+            normalizedPath,
+            workspace,
+            characterId,
+            displayName,
+            badgeColorHex,
+            _utcNowProvider());
+        _sessions[normalizedPath] = session;
+        return session;
+    }
+
+    private bool DisposeSessionIfPresent(string normalizedPath)
+    {
+        if (!_sessions.TryGetValue(normalizedPath, out WarmProjectSession? existing))
+        {
+            return false;
+        }
+
+        _sessions.Remove(normalizedPath);
+        RemoveBakesForProject(existing.HandleId);
+        existing.Dispose();
+        return true;
+    }
+
+    private void RemoveBakesForProject(string projectHandleId)
+    {
+        var toRemove = new List<string>();
+        foreach (KeyValuePair<string, WarmBakeEntry> kvp in _warmBakes)
+        {
+            if (string.Equals(kvp.Value.ProjectHandleId, projectHandleId, StringComparison.OrdinalIgnoreCase))
+            {
+                toRemove.Add(kvp.Key);
+            }
+        }
+
+        foreach (string bakeId in toRemove)
+        {
+            if (_warmBakes.Remove(bakeId, out WarmBakeEntry? entry))
+            {
+                entry.Dispose();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        foreach (WarmBakeEntry bake in _warmBakes.Values)
+        {
+            bake.Dispose();
+        }
+
+        _warmBakes.Clear();
+
+        foreach (WarmProjectSession session in _sessions.Values)
+        {
+            session.Dispose();
+        }
+
+        _sessions.Clear();
+    }
+}

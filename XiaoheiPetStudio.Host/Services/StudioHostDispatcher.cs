@@ -26,16 +26,23 @@ public sealed class StudioHostDispatcher : IDisposable
     };
 
     private readonly object _sync = new();
-    private readonly Dictionary<string, WarmProjectSession> _sessions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly WarmSessionRegistry _registry;
     private readonly ImageCleanupService _cleanupService;
     private readonly PartSplitterService _partSplitter;
     private readonly DiagnosticOverlayRenderer _diagnosticOverlayRenderer;
     private readonly AtomicPackExporter _exporter;
     private readonly StudioProjectService _projectService;
     private readonly PreviewArtifactService _previewService;
+    private readonly SplitRigDiagnosticsService _splitRigDiagnostics;
     private readonly RigAndSplitCommandHandler _rigAndSplitHandler;
+    private readonly WalkCycleBakerService _walkBaker;
+    private readonly WalkQualityMetricsService _walkMetrics;
+    private readonly WalkObjectiveEvaluator _walkEvaluator;
+    private readonly WalkOptimizerService _walkOptimizer;
+    private readonly WalkOptimizationArtifactService _walkOptimizationArtifacts;
     private readonly WalkBakeCommandHandler _walkBakeHandler;
     private readonly WalkOptimizeCommandHandler _walkOptimizeHandler;
+    private readonly RoslynCodeModeService _codeModeService;
     private readonly Func<DateTimeOffset> _utcNowProvider;
     private bool _disposed;
 
@@ -47,6 +54,7 @@ public sealed class StudioHostDispatcher : IDisposable
         _diagnosticOverlayRenderer = new DiagnosticOverlayRenderer();
         _exporter = new AtomicPackExporter(_cleanupService, _partSplitter);
         _projectService = new StudioProjectService(_utcNowProvider);
+        _registry = new WarmSessionRegistry(_cleanupService, _exporter, _projectService, _utcNowProvider);
         _previewService = new PreviewArtifactService(
             new LivePreviewAssetBuilder(_partSplitter),
             new LivePreviewRenderer(),
@@ -54,26 +62,31 @@ public sealed class StudioHostDispatcher : IDisposable
             _projectService,
             _utcNowProvider,
             _diagnosticOverlayRenderer);
+        _splitRigDiagnostics = new SplitRigDiagnosticsService(_partSplitter);
         _rigAndSplitHandler = new RigAndSplitCommandHandler(
-            new SplitRigDiagnosticsService(_partSplitter),
+            _splitRigDiagnostics,
             _diagnosticOverlayRenderer,
             _projectService);
-        var walkBaker = new WalkCycleBakerService(_cleanupService);
-        var walkMetrics = new WalkQualityMetricsService();
+        _walkBaker = new WalkCycleBakerService(_cleanupService);
+        _walkMetrics = new WalkQualityMetricsService();
+        _walkEvaluator = new WalkObjectiveEvaluator();
+        _walkOptimizer = new WalkOptimizerService(_walkBaker, _walkMetrics, _walkEvaluator);
+        _walkOptimizationArtifacts = new WalkOptimizationArtifactService(
+            _walkBaker,
+            _diagnosticOverlayRenderer,
+            new AnimatedGifEncoder(),
+            _projectService,
+            _utcNowProvider);
         _walkBakeHandler = new WalkBakeCommandHandler(
-            walkBaker,
-            walkMetrics,
+            _walkBaker,
+            _walkMetrics,
             _diagnosticOverlayRenderer,
             _projectService);
         _walkOptimizeHandler = new WalkOptimizeCommandHandler(
-            new WalkOptimizerService(walkBaker, walkMetrics),
-            new WalkOptimizationArtifactService(
-                walkBaker,
-                _diagnosticOverlayRenderer,
-                new AnimatedGifEncoder(),
-                _projectService,
-                _utcNowProvider),
+            _walkOptimizer,
+            _walkOptimizationArtifacts,
             _projectService);
+        _codeModeService = new RoslynCodeModeService();
     }
 
     public int WarmSessionCount
@@ -82,10 +95,30 @@ public sealed class StudioHostDispatcher : IDisposable
         {
             lock (_sync)
             {
-                return _sessions.Count;
+                return _registry.SessionCount;
             }
         }
     }
+
+    public int WarmBakeCount
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _registry.BakeCount;
+            }
+        }
+    }
+
+    internal WalkCycleBakerService WalkBaker => _walkBaker;
+    internal WalkQualityMetricsService WalkMetrics => _walkMetrics;
+    internal WalkObjectiveEvaluator WalkEvaluator => _walkEvaluator;
+    internal WalkOptimizerService WalkOptimizer => _walkOptimizer;
+    internal WalkOptimizationArtifactService WalkOptimizationArtifacts => _walkOptimizationArtifacts;
+    internal PreviewArtifactService PreviewService => _previewService;
+    internal StudioProjectService ProjectService => _projectService;
+    internal SplitRigDiagnosticsService SplitRigDiagnostics => _splitRigDiagnostics;
 
     public HostCommandResponse Execute(HostCommandRequest request)
     {
@@ -105,7 +138,7 @@ public sealed class StudioHostDispatcher : IDisposable
 
                 return command switch
                 {
-                    "ping" => HostJsonArgs.Ok(new { status = "ok", warmProjects = _sessions.Count }),
+                    "ping" => HostJsonArgs.Ok(new { status = "ok", warmProjects = _registry.SessionCount }),
                     "project" => HandleProject(args),
                     "cleanup_split" or "cleanup-split" => HandleCleanupSplit(args),
                     "rig" => HandleRig(args),
@@ -113,9 +146,10 @@ public sealed class StudioHostDispatcher : IDisposable
                     "walk_optimize" or "walk-optimize" => HandleWalkOptimize(args),
                     "preview" => HandlePreview(args),
                     "export" => HandleExport(args),
+                    "execute_code" or "execute-code" => HandleExecuteCode(args),
                     _ => HostJsonArgs.Fail(
                         $"Unknown command '{request.Command}'. "
-                        + "Supported: project, cleanup_split, rig, walk_bake, walk_optimize, preview, export.")
+                        + "Supported: project, cleanup_split, rig, walk_bake, walk_optimize, preview, export, execute_code.")
                 };
             }
             catch (Exception ex)
@@ -149,78 +183,26 @@ public sealed class StudioHostDispatcher : IDisposable
     private HostCommandResponse CreateProject(string normalizedPath, JsonElement args)
     {
         string? characterId = HostJsonArgs.GetString(args, "characterId");
-        if (string.IsNullOrWhiteSpace(characterId))
-        {
-            characterId = Path.GetFileName(
-                normalizedPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        }
-
-        string displayName = HostJsonArgs.GetString(args, "displayName") ?? characterId;
+        string? displayName = HostJsonArgs.GetString(args, "displayName");
         string? badgeColorHex = HostJsonArgs.GetString(args, "badgeColorHex");
         string? rawImagePath = HostJsonArgs.GetString(args, "rawImagePath");
 
-        DisposeSessionIfPresent(normalizedPath);
+        WarmProjectSession session = _registry.CreateProject(
+            normalizedPath,
+            characterId,
+            displayName,
+            badgeColorHex,
+            rawImagePath);
 
-        var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(rawImagePath))
-            {
-                workspace.LoadRawImage(rawImagePath);
-            }
-
-            StudioProjectManifest manifest = _projectService.SaveProject(
-                normalizedPath,
-                workspace,
-                characterId,
-                displayName,
-                badgeColorHex);
-
-            WarmProjectSession session = RegisterWarmSession(
-                normalizedPath,
-                workspace,
-                manifest.CharacterId,
-                manifest.DisplayName,
-                manifest.BadgeColorHex);
-
-            string? calibrationGridPath = SaveFrontCalibrationGridIfAvailable(session);
-            return HostJsonArgs.Ok(BuildProjectSummary(session, manifest, wasWarm: false, calibrationGridPath));
-        }
-        catch
-        {
-            workspace.Dispose();
-            throw;
-        }
+        string? calibrationGridPath = SaveFrontCalibrationGridIfAvailable(session);
+        return HostJsonArgs.Ok(BuildProjectSummary(session, null, wasWarm: false, calibrationGridPath));
     }
 
     private HostCommandResponse OpenProject(string normalizedPath, bool reload)
     {
-        if (!reload && _sessions.TryGetValue(normalizedPath, out WarmProjectSession? existing))
-        {
-            existing.LastAccessedUtc = _utcNowProvider();
-            return HostJsonArgs.Ok(BuildProjectSummary(existing, null, wasWarm: true));
-        }
-
-        DisposeSessionIfPresent(normalizedPath);
-
-        var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
-        try
-        {
-            StudioProjectOpenResult openResult = _projectService.OpenProject(normalizedPath, workspace);
-            WarmProjectSession session = RegisterWarmSession(
-                normalizedPath,
-                workspace,
-                openResult.Manifest.CharacterId,
-                openResult.Manifest.DisplayName,
-                openResult.Manifest.BadgeColorHex);
-
-            return HostJsonArgs.Ok(BuildProjectSummary(session, openResult.Manifest, wasWarm: false));
-        }
-        catch
-        {
-            workspace.Dispose();
-            throw;
-        }
+        bool wasWarm = !reload && _registry.ContainsProject(normalizedPath);
+        WarmProjectSession session = _registry.OpenProject(normalizedPath, reload);
+        return HostJsonArgs.Ok(BuildProjectSummary(session, null, wasWarm));
     }
 
     private HostCommandResponse GetProjectStatus(string normalizedPath)
@@ -301,12 +283,12 @@ public sealed class StudioHostDispatcher : IDisposable
 
     private HostCommandResponse CloseProject(string normalizedPath)
     {
-        bool closed = DisposeSessionIfPresent(normalizedPath);
+        bool closed = _registry.CloseSession(normalizedPath);
         return HostJsonArgs.Ok(new
         {
             projectPath = normalizedPath,
             closed,
-            warmProjects = _sessions.Count
+            warmProjects = _registry.SessionCount
         });
     }
 
@@ -427,6 +409,73 @@ public sealed class StudioHostDispatcher : IDisposable
         });
     }
 
+    private HostCommandResponse HandleExecuteCode(JsonElement args)
+    {
+        string code = HostJsonArgs.RequireString(args, "code");
+        int timeoutSeconds = HostJsonArgs.GetInt(
+            args,
+            "timeoutSeconds",
+            RoslynCodeModeService.DefaultTimeoutSeconds);
+
+        CodeModeExecutionResult result = _codeModeService.Execute(this, code, timeoutSeconds);
+        if (string.Equals(result.Status, "ok", StringComparison.Ordinal))
+        {
+            return HostJsonArgs.Ok(result);
+        }
+
+        return HostJsonArgs.FailWithPayload(result.Error ?? "Code execution failed.", result);
+    }
+
+    internal WarmProjectSession CreateWarmProject(
+        string projectPath,
+        string? characterId,
+        string? displayName,
+        string? badgeColorHex,
+        string? rawImagePath)
+    {
+        return _registry.CreateProject(projectPath, characterId, displayName, badgeColorHex, rawImagePath);
+    }
+
+    internal WarmProjectSession OpenWarmProject(string projectPath, bool reload)
+    {
+        return _registry.OpenProject(projectPath, reload);
+    }
+
+    internal WarmProjectSession ResolveWarmSession(string handleOrProjectPath)
+    {
+        return _registry.ResolveSession(handleOrProjectPath);
+    }
+
+    internal IReadOnlyList<WarmProjectSession> GetWarmSessions()
+    {
+        return _registry.GetSessions();
+    }
+
+    internal bool CloseWarmSession(string handleOrProjectPath)
+    {
+        return _registry.CloseSession(handleOrProjectPath);
+    }
+
+    internal string RegisterWarmBake(string projectHandleId, WalkBakeResult bakeResult)
+    {
+        return _registry.RegisterBake(projectHandleId, bakeResult);
+    }
+
+    internal WarmBakeEntry ResolveWarmBake(string bakeId)
+    {
+        return _registry.ResolveBake(bakeId);
+    }
+
+    internal IReadOnlyList<WarmBakeHandleSummary> ListWarmBakes()
+    {
+        return _registry.ListBakes();
+    }
+
+    private WarmProjectSession EnsureWarmSession(string normalizedPath, out bool wasWarm)
+    {
+        return _registry.EnsureSession(normalizedPath, out wasWarm);
+    }
+
     private static string? SaveFrontCalibrationGridIfAvailable(WarmProjectSession session)
     {
         using SKBitmap? grid = session.Workspace.RenderCalibrationGrid(includeEstimate: true);
@@ -451,64 +500,6 @@ public sealed class StudioHostDispatcher : IDisposable
         string outputPath = Path.Combine(session.ProjectDirectory, "sources", "walk-calibration-grid.png");
         HostJsonArgs.WritePngAtomically(grid, outputPath);
         return outputPath;
-    }
-
-    private WarmProjectSession EnsureWarmSession(string normalizedPath, out bool wasWarm)
-    {
-        if (_sessions.TryGetValue(normalizedPath, out WarmProjectSession? existing))
-        {
-            existing.LastAccessedUtc = _utcNowProvider();
-            wasWarm = true;
-            return existing;
-        }
-
-        wasWarm = false;
-        var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
-        try
-        {
-            StudioProjectOpenResult openResult = _projectService.OpenProject(normalizedPath, workspace);
-            return RegisterWarmSession(
-                normalizedPath,
-                workspace,
-                openResult.Manifest.CharacterId,
-                openResult.Manifest.DisplayName,
-                openResult.Manifest.BadgeColorHex);
-        }
-        catch
-        {
-            workspace.Dispose();
-            throw;
-        }
-    }
-
-    private WarmProjectSession RegisterWarmSession(
-        string normalizedPath,
-        StudioWorkspaceService workspace,
-        string characterId,
-        string displayName,
-        string? badgeColorHex)
-    {
-        var session = new WarmProjectSession(
-            normalizedPath,
-            workspace,
-            characterId,
-            displayName,
-            badgeColorHex,
-            _utcNowProvider());
-        _sessions[normalizedPath] = session;
-        return session;
-    }
-
-    private bool DisposeSessionIfPresent(string normalizedPath)
-    {
-        if (!_sessions.TryGetValue(normalizedPath, out WarmProjectSession? existing))
-        {
-            return false;
-        }
-
-        _sessions.Remove(normalizedPath);
-        existing.Dispose();
-        return true;
     }
 
     private object BuildProjectSummary(
@@ -552,12 +543,7 @@ public sealed class StudioHostDispatcher : IDisposable
             }
 
             _disposed = true;
-            foreach (WarmProjectSession session in _sessions.Values)
-            {
-                session.Dispose();
-            }
-
-            _sessions.Clear();
+            _registry.Dispose();
         }
     }
 }

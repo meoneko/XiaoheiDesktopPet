@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.IO;
 using System.Text.Json;
 using XiaoheiPetStudio.Host.Models;
 
@@ -113,7 +114,9 @@ public static class CliCommandParser
         ["--lhs-samples"] = "lhsSamples",
         ["--generations"] = "generations",
         ["--population"] = "populationSize",
-        ["--top-k"] = "topK"
+        ["--top-k"] = "topK",
+        ["--timeout"] = "timeoutSeconds",
+        ["--timeout-seconds"] = "timeoutSeconds"
     };
 
     private static readonly Dictionary<string, string> StringFlagMap = new(StringComparer.OrdinalIgnoreCase)
@@ -132,7 +135,8 @@ public static class CliCommandParser
         ["--mini-base-image"] = "miniBaseImagePath",
         ["--mini-sleep-image"] = "miniSleepImagePath",
         ["--mini-fly-image"] = "miniFlyImagePath",
-        ["--mini-happy-image"] = "miniHappyImagePath"
+        ["--mini-happy-image"] = "miniHappyImagePath",
+        ["--code"] = "code"
     };
 
     public static CliParseResult Parse(string[] args)
@@ -359,6 +363,19 @@ public static class CliCommandParser
                 case "--no-auto-fallback":
                     properties["autoFallbackToSource"] = false;
                     break;
+                case "--code-file":
+                    if (!TryReadValue(args, ref i, out string? codeFileVal))
+                    {
+                        return Error("Missing value for --code-file.");
+                    }
+
+                    if (!File.Exists(codeFileVal))
+                    {
+                        return Error($"Code file not found: '{codeFileVal}'.");
+                    }
+
+                    properties["code"] = File.ReadAllText(codeFileVal);
+                    break;
                 case "--args-json":
                     if (!TryReadValue(args, ref i, out string? jsonVal))
                     {
@@ -447,13 +464,21 @@ public static class CliCommandParser
 
         if (positional.Count == 0)
         {
-            return Error("Missing command (project | cleanup_split | rig | walk_bake | walk_optimize | preview | export | mcp).");
+            return Error(
+                "Missing command (project | cleanup_split | rig | walk_bake | walk_optimize | "
+                + "preview | export | execute_code | mcp).");
         }
 
         string command = positional[0].ToLowerInvariant();
         if ((command == "project") && (positional.Count > 1) && !properties.ContainsKey("action"))
         {
             properties["action"] = positional[1];
+        }
+        else if ((command is "execute_code" or "execute-code")
+            && (positional.Count > 1)
+            && !properties.ContainsKey("code"))
+        {
+            properties["code"] = positional[1];
         }
 
         JsonElement argsElement = JsonSerializer.SerializeToElement(properties, StudioHostDispatcher.JsonOptions);

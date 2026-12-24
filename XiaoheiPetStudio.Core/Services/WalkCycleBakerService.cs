@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using SkiaSharp;
 using XiaoheiDesktopPet.Contracts;
 using XiaoheiPetStudio.Models;
@@ -29,9 +30,12 @@ public sealed class WalkCycleBakerService
     /// Bakes an 8-12 frame horizontal walk_sheet.png from a single side-view character image
     /// and 6 bone pins using SkiaSharp mesh deformation.
     /// </summary>
-    public WalkBakeResult BakeFromMesh(WalkMeshBakeRequest request)
+    public WalkBakeResult BakeFromMesh(
+        WalkMeshBakeRequest request,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
         ValidateMeshRequest(request);
 
         ImageCleanupOptions sourceCleanup = CreateNoCropCleanupOptions(
@@ -48,6 +52,7 @@ public sealed class WalkCycleBakerService
         {
             for (int frameIndex = 0; frameIndex < request.FrameCount; frameIndex++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 double phase = (double)frameIndex / request.FrameCount;
                 SKBitmap deformed = _meshDeformer.RenderDeformedFrame(
                     cleanedSource,

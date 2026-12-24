@@ -125,9 +125,11 @@ public sealed class McpStdioServer
             Arguments = arguments
         });
 
-        string textBody = response.Success && response.Payload.HasValue
+        string textBody = response.Payload.HasValue
             ? JsonSerializer.Serialize(response.Payload.Value, StudioHostDispatcher.JsonOptions)
-            : JsonSerializer.Serialize(new { error = response.Error ?? "Command failed." }, StudioHostDispatcher.JsonOptions);
+            : JsonSerializer.Serialize(
+                new { error = response.Error ?? "Command failed." },
+                StudioHostDispatcher.JsonOptions);
 
         var content = new List<object>
         {
@@ -434,6 +436,31 @@ public sealed class McpStdioServer
                         badgeColorHex = new { type = "string" }
                     },
                     required = new[] { "projectPath", "outputRoot" }
+                }
+            },
+            new
+            {
+                name = "execute_code",
+                description = "Execute a C# script via Roslyn Code Mode against warm in-memory handles "
+                    + "(Studio, Metrics, Optimizer, Preview) with fresh per-call local scope, blocked direct "
+                    + "System.IO/Process access, and configurable timeout.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        code = new
+                        {
+                            type = "string",
+                            description = "C# script body to execute."
+                        },
+                        timeoutSeconds = new
+                        {
+                            type = "integer",
+                            description = "Execution timeout in seconds (default 60, max 300)."
+                        }
+                    },
+                    required = new[] { "code" }
                 }
             }
         };

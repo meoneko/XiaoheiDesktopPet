@@ -34,6 +34,16 @@ internal static class HostJsonArgs
         };
     }
 
+    public static HostCommandResponse FailWithPayload(string error, object payload)
+    {
+        return new HostCommandResponse
+        {
+            Success = false,
+            Error = error,
+            Payload = JsonSerializer.SerializeToElement(payload, StudioHostDispatcher.JsonOptions)
+        };
+    }
+
     public static string RequireString(JsonElement args, string propertyName)
     {
         string? value = GetString(args, propertyName);

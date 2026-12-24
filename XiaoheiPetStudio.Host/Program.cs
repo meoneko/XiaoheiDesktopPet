@@ -85,6 +85,12 @@ public static class Program
             return 0;
         }
 
+        if (response.Payload.HasValue)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(response.Payload.Value, StudioHostDispatcher.JsonOptions));
+            return 1;
+        }
+
         WriteErrorJson(response.Error ?? "Command failed.");
         return 1;
     }
@@ -108,6 +114,7 @@ public static class Program
         Console.WriteLine("  walk_bake [options]              Bake smooth C2 mesh Walk Cycle with Tier-1/Tier-2 metrics");
         Console.WriteLine("  preview [options]                Render Run Artifact (Contact Sheet, Overlay, GIF, metrics)");
         Console.WriteLine("  export [options]                 Atomically export Character Pack");
+        Console.WriteLine("  execute_code [options]           Run C# Roslyn Code Mode script against warm handles");
         Console.WriteLine("Options:");
         Console.WriteLine("  --no-daemon                      Execute CLI command in-process without starting daemon");
         Console.WriteLine("  --pipe <name>                    Named Pipe name for daemon communication");
