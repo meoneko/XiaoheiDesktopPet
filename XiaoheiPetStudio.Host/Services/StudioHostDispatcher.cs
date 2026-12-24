@@ -149,14 +149,12 @@ public sealed class StudioHostDispatcher : IDisposable
             displayName,
             badgeColorHex);
 
-        var session = new WarmProjectSession(
+        var session = RegisterWarmSession(
             normalizedPath,
             workspace,
             manifest.CharacterId,
             manifest.DisplayName,
-            manifest.BadgeColorHex,
-            _utcNowProvider());
-        _sessions[normalizedPath] = session;
+            manifest.BadgeColorHex);
 
         return Ok(BuildProjectSummary(session, manifest, wasWarm: false));
     }
@@ -173,14 +171,12 @@ public sealed class StudioHostDispatcher : IDisposable
 
         var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
         StudioProjectOpenResult openResult = _projectService.OpenProject(normalizedPath, workspace);
-        var session = new WarmProjectSession(
+        WarmProjectSession session = RegisterWarmSession(
             normalizedPath,
             workspace,
             openResult.Manifest.CharacterId,
             openResult.Manifest.DisplayName,
-            openResult.Manifest.BadgeColorHex,
-            _utcNowProvider());
-        _sessions[normalizedPath] = session;
+            openResult.Manifest.BadgeColorHex);
 
         return Ok(BuildProjectSummary(session, openResult.Manifest, wasWarm: false));
     }
@@ -193,39 +189,18 @@ public sealed class StudioHostDispatcher : IDisposable
 
     private HostCommandResponse ImportRaw(string normalizedPath, JsonElement args)
     {
-        WarmProjectSession session = EnsureWarmSession(normalizedPath, out _);
-        string imagePath = RequireString(args, "imagePath");
-
-        session.Workspace.LoadRawImage(imagePath);
-        StudioProjectManifest manifest = _projectService.SaveProject(
-            normalizedPath,
-            session.Workspace,
-            session.CharacterId,
-            session.DisplayName,
-            session.BadgeColorHex);
-
-        return Ok(BuildProjectSummary(session, manifest, wasWarm: true));
+        string imagePath = GetString(args, "imagePath") ?? RequireString(args, "rawImagePath");
+        return ImportAndSave(normalizedPath, workspace => workspace.LoadRawImage(imagePath));
     }
 
     private HostCommandResponse ImportWalk(string normalizedPath, JsonElement args)
     {
-        WarmProjectSession session = EnsureWarmSession(normalizedPath, out _);
         string imagePath = RequireString(args, "imagePath");
-
-        session.Workspace.LoadWalkSourceImage(imagePath);
-        StudioProjectManifest manifest = _projectService.SaveProject(
-            normalizedPath,
-            session.Workspace,
-            session.CharacterId,
-            session.DisplayName,
-            session.BadgeColorHex);
-
-        return Ok(BuildProjectSummary(session, manifest, wasWarm: true));
+        return ImportAndSave(normalizedPath, workspace => workspace.LoadWalkSourceImage(imagePath));
     }
 
     private HostCommandResponse ImportPart(string normalizedPath, JsonElement args)
     {
-        WarmProjectSession session = EnsureWarmSession(normalizedPath, out _);
         string partName = RequireString(args, "part");
         string imagePath = RequireString(args, "imagePath");
         bool requiresBackgroundRemoval = GetBool(args, "requiresBackgroundRemoval", true);
@@ -235,7 +210,15 @@ public sealed class StudioHostDispatcher : IDisposable
             return Fail($"Invalid CharacterPartKind '{partName}'.");
         }
 
-        session.Workspace.SetPartOverride(partKind, imagePath, requiresBackgroundRemoval);
+        return ImportAndSave(
+            normalizedPath,
+            workspace => workspace.SetPartOverride(partKind, imagePath, requiresBackgroundRemoval));
+    }
+
+    private HostCommandResponse ImportAndSave(string normalizedPath, Action<StudioWorkspaceService> applyImport)
+    {
+        WarmProjectSession session = EnsureWarmSession(normalizedPath, out _);
+        applyImport(session.Workspace);
         StudioProjectManifest manifest = _projectService.SaveProject(
             normalizedPath,
             session.Workspace,
@@ -381,12 +364,27 @@ public sealed class StudioHostDispatcher : IDisposable
         wasWarm = false;
         var workspace = new StudioWorkspaceService(_cleanupService, _exporter);
         StudioProjectOpenResult openResult = _projectService.OpenProject(normalizedPath, workspace);
-        var session = new WarmProjectSession(
+        return RegisterWarmSession(
             normalizedPath,
             workspace,
             openResult.Manifest.CharacterId,
             openResult.Manifest.DisplayName,
-            openResult.Manifest.BadgeColorHex,
+            openResult.Manifest.BadgeColorHex);
+    }
+
+    private WarmProjectSession RegisterWarmSession(
+        string normalizedPath,
+        StudioWorkspaceService workspace,
+        string characterId,
+        string displayName,
+        string? badgeColorHex)
+    {
+        var session = new WarmProjectSession(
+            normalizedPath,
+            workspace,
+            characterId,
+            displayName,
+            badgeColorHex,
             _utcNowProvider());
         _sessions[normalizedPath] = session;
         return session;

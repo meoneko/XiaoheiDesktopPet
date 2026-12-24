@@ -252,7 +252,17 @@ public sealed class PreviewArtifactService
         string headerText = $"State: {state} | Frames: {cols} | FPS: {fps} | Top: Dark, Bottom: Light";
         canvas.DrawText(headerText, CellPadding, 19f, textPaint);
 
-        DrawContactRow(canvas, darkFrames, "Dark", HeaderHeight + CellPadding, cellWidth, cellHeight, textPaint, borderPaint, bitmapPaint);
+        int darkRowTop = HeaderHeight + CellPadding;
+        DrawContactRow(
+            canvas,
+            darkFrames,
+            "Dark",
+            darkRowTop,
+            cellWidth,
+            cellHeight,
+            textPaint,
+            borderPaint,
+            bitmapPaint);
         int lightRowY = HeaderHeight + CellPadding + rowHeight + CellPadding;
         DrawContactRow(canvas, lightFrames, "Light", lightRowY, cellWidth, cellHeight, textPaint, borderPaint, bitmapPaint);
 

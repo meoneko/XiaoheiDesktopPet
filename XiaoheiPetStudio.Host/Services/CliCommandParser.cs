@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using XiaoheiPetStudio.Host.Models;
 
@@ -53,10 +54,12 @@ public static class CliCommandParser
                         return Error("Missing value for --pipe.");
                     }
 
-                    pipeName = pipeVal!;
+                    pipeName = pipeVal;
                     break;
                 case "--idle-seconds":
-                    if (!TryReadValue(args, ref i, out string? idleVal) || !int.TryParse(idleVal, out int parsedIdle) || (parsedIdle <= 0))
+                    if (!TryReadValue(args, ref i, out string? idleVal)
+                        || !int.TryParse(idleVal, out int parsedIdle)
+                        || (parsedIdle <= 0))
                     {
                         return Error("Invalid positive integer for --idle-seconds.");
                     }
@@ -252,7 +255,7 @@ public static class CliCommandParser
         };
     }
 
-    private static bool TryReadValue(string[] args, ref int index, out string? value)
+    private static bool TryReadValue(string[] args, ref int index, [NotNullWhen(true)] out string? value)
     {
         if ((index + 1) >= args.Length)
         {

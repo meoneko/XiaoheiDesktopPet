@@ -28,11 +28,14 @@ public sealed class NamedPipeDaemonClient
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        NamedPipeClientStream? client = await TryConnectAsync(pipeName, InitialConnectTimeoutMs, cancellationToken).ConfigureAwait(false);
+        NamedPipeClientStream? client = await TryConnectAsync(
+            pipeName,
+            InitialConnectTimeoutMs,
+            cancellationToken).ConfigureAwait(false);
+
         if (client is null)
         {
-            StartBackgroundDaemon(pipeName, idleSeconds);
-            client = await WaitForDaemonAsync(pipeName, cancellationToken).ConfigureAwait(false);
+            client = await ConnectOrStartDaemonAsync(pipeName, idleSeconds, cancellationToken).ConfigureAwait(false);
         }
 
         await using (client)
@@ -41,7 +44,11 @@ public sealed class NamedPipeDaemonClient
             {
                 AutoFlush = true
             };
-            using var reader = new StreamReader(client, Utf8WithoutBom, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+            using var reader = new StreamReader(
+                client,
+                Utf8WithoutBom,
+                detectEncodingFromByteOrderMarks: false,
+                leaveOpen: true);
 
             string requestJson = JsonSerializer.Serialize(request, StudioHostDispatcher.JsonOptions);
             await writer.WriteLineAsync(requestJson.AsMemory(), cancellationToken).ConfigureAwait(false);
@@ -68,12 +75,46 @@ public sealed class NamedPipeDaemonClient
         }
     }
 
+    private static async Task<NamedPipeClientStream> ConnectOrStartDaemonAsync(
+        string pipeName,
+        int idleSeconds,
+        CancellationToken cancellationToken)
+    {
+        using var startupMutex = new Mutex(false, $"Local\\xiaohei-host-daemon-{pipeName}");
+        bool acquired = false;
+        try
+        {
+            acquired = startupMutex.WaitOne(StartupTimeoutMs);
+            NamedPipeClientStream? existing = await TryConnectAsync(
+                pipeName,
+                InitialConnectTimeoutMs,
+                cancellationToken).ConfigureAwait(false);
+            if (existing is not null)
+            {
+                return existing;
+            }
+
+            StartBackgroundDaemon(pipeName, idleSeconds);
+            return await WaitForDaemonAsync(pipeName, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (acquired)
+            {
+                startupMutex.ReleaseMutex();
+            }
+        }
+    }
+
     private static async Task<NamedPipeClientStream> WaitForDaemonAsync(string pipeName, CancellationToken cancellationToken)
     {
         Stopwatch sw = Stopwatch.StartNew();
         while (sw.ElapsedMilliseconds < StartupTimeoutMs)
         {
-            NamedPipeClientStream? client = await TryConnectAsync(pipeName, RetryConnectTimeoutMs, cancellationToken).ConfigureAwait(false);
+            NamedPipeClientStream? client = await TryConnectAsync(
+                pipeName,
+                RetryConnectTimeoutMs,
+                cancellationToken).ConfigureAwait(false);
             if (client is not null)
             {
                 return client;

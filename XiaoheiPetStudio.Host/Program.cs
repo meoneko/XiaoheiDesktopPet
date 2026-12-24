@@ -59,7 +59,13 @@ public static class Program
 
     private static async Task<int> RunCliAsync(CliParseResult parsed)
     {
-        HostCommandRequest request = parsed.Request!;
+        if (parsed.Request is null)
+        {
+            WriteErrorJson("Missing CLI command request.");
+            return 1;
+        }
+
+        HostCommandRequest request = parsed.Request;
         HostCommandResponse response;
 
         if (parsed.NoDaemon)
@@ -94,7 +100,8 @@ public static class Program
         Console.WriteLine("Modes:");
         Console.WriteLine("  mcp                              Run MCP JSON-RPC 2.0 server over stdio");
         Console.WriteLine("  --daemon [--pipe N] [--idle-seconds S]");
-        Console.WriteLine("  project <action> [options]       Manage Studio Projects (create|open|status|import-raw|import-walk|import-part|save|close|list-runs)");
+        Console.WriteLine("  project <action> [options]       Manage Studio Projects");
+        Console.WriteLine("                                   (create|open|status|import-raw|import-walk|import-part|save|close|list-runs)");
         Console.WriteLine("  preview [options]                Render Run Artifact (Contact Sheet PNG, GIF, metrics JSON)");
         Console.WriteLine("  export [options]                 Atomically export Character Pack");
         Console.WriteLine("Options:");

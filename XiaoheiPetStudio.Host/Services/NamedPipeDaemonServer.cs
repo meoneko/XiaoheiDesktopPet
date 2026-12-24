@@ -40,7 +40,8 @@ public sealed class NamedPipeDaemonServer
         _idleTimeout = idleTimeout > TimeSpan.Zero ? idleTimeout : TimeSpan.FromSeconds(1);
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _utcNowProvider = utcNowProvider ?? (() => DateTimeOffset.UtcNow);
-        _idlePollInterval = idlePollInterval ?? TimeSpan.FromMilliseconds(Math.Clamp(_idleTimeout.TotalMilliseconds / 4.0, 25.0, 1000.0));
+        double clampedPollMs = Math.Clamp(_idleTimeout.TotalMilliseconds / 4.0, 25.0, 1000.0);
+        _idlePollInterval = idlePollInterval ?? TimeSpan.FromMilliseconds(clampedPollMs);
         _lastActivityUtc = _utcNowProvider();
     }
 
@@ -115,14 +116,16 @@ public sealed class NamedPipeDaemonServer
         catch (JsonException ex)
         {
             var parseError = new HostCommandResponse { Success = false, Error = ex.Message };
-            await writer.WriteLineAsync(JsonSerializer.Serialize(parseError, StudioHostDispatcher.JsonOptions)).ConfigureAwait(false);
+            string errorJson = JsonSerializer.Serialize(parseError, StudioHostDispatcher.JsonOptions);
+            await writer.WriteLineAsync(errorJson).ConfigureAwait(false);
             return false;
         }
 
         if (request is null)
         {
             var nullError = new HostCommandResponse { Success = false, Error = "Empty request payload." };
-            await writer.WriteLineAsync(JsonSerializer.Serialize(nullError, StudioHostDispatcher.JsonOptions)).ConfigureAwait(false);
+            string nullJson = JsonSerializer.Serialize(nullError, StudioHostDispatcher.JsonOptions);
+            await writer.WriteLineAsync(nullJson).ConfigureAwait(false);
             return false;
         }
 

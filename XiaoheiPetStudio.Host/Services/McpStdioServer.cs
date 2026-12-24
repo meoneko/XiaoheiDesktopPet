@@ -15,6 +15,10 @@ namespace XiaoheiPetStudio.Host.Services;
 public sealed class McpStdioServer
 {
     private const string ProtocolVersion = "2024-11-05";
+    private const int JsonRpcParseError = -32700;
+    private const int JsonRpcMethodNotFound = -32601;
+    private const int JsonRpcInvalidParams = -32602;
+    private const int JsonRpcInternalError = -32603;
 
     private readonly StudioHostDispatcher _dispatcher;
     private readonly TextReader _input;
@@ -56,35 +60,47 @@ public sealed class McpStdioServer
 
     public string? ProcessMessage(string jsonLine)
     {
-        using JsonDocument doc = JsonDocument.Parse(jsonLine);
-        JsonElement root = doc.RootElement;
-
-        bool hasId = root.TryGetProperty("id", out JsonElement idElement);
-        string method = root.TryGetProperty("method", out JsonElement methodElement)
-            ? methodElement.GetString() ?? string.Empty
-            : string.Empty;
-
-        if (!hasId || method.StartsWith("notifications/", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        object idValue = ExtractId(idElement);
-
+        JsonDocument doc;
         try
         {
-            return method switch
-            {
-                "initialize" => SerializeResult(idValue, BuildInitializeResult()),
-                "ping" => SerializeResult(idValue, new { }),
-                "tools/list" => SerializeResult(idValue, new { tools = BuildToolDefinitions() }),
-                "tools/call" => HandleToolsCall(idValue, root),
-                _ => SerializeError(idValue, -32601, $"Method not found: {method}")
-            };
+            doc = JsonDocument.Parse(jsonLine);
         }
-        catch (Exception ex)
+        catch (JsonException ex)
         {
-            return SerializeError(idValue, -32603, ex.Message);
+            return SerializeError(0, JsonRpcParseError, $"Invalid JSON: {ex.Message}");
+        }
+
+        using (doc)
+        {
+            JsonElement root = doc.RootElement;
+
+            bool hasId = root.TryGetProperty("id", out JsonElement idElement);
+            string method = root.TryGetProperty("method", out JsonElement methodElement)
+                ? methodElement.GetString() ?? string.Empty
+                : string.Empty;
+
+            if (!hasId || method.StartsWith("notifications/", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            object idValue = ExtractId(idElement);
+
+            try
+            {
+                return method switch
+                {
+                    "initialize" => SerializeResult(idValue, BuildInitializeResult()),
+                    "ping" => SerializeResult(idValue, new { }),
+                    "tools/list" => SerializeResult(idValue, new { tools = BuildToolDefinitions() }),
+                    "tools/call" => HandleToolsCall(idValue, root),
+                    _ => SerializeError(idValue, JsonRpcMethodNotFound, $"Method not found: {method}")
+                };
+            }
+            catch (Exception ex)
+            {
+                return SerializeError(idValue, JsonRpcInternalError, ex.Message);
+            }
         }
     }
 
@@ -92,7 +108,7 @@ public sealed class McpStdioServer
     {
         if (!root.TryGetProperty("params", out JsonElement paramsEl) || (paramsEl.ValueKind != JsonValueKind.Object))
         {
-            return SerializeError(idValue, -32602, "Missing 'params' object.");
+            return SerializeError(idValue, JsonRpcInvalidParams, "Missing 'params' object.");
         }
 
         string toolName = paramsEl.TryGetProperty("name", out JsonElement nameEl)
@@ -168,7 +184,11 @@ public sealed class McpStdioServer
                     type = "object",
                     properties = new
                     {
-                        action = new { type = "string", description = "create | open | status | import-raw | import-walk | import-part | save | close | list-runs" },
+                        action = new
+                        {
+                            type = "string",
+                            description = "create | open | status | import-raw | import-walk | import-part | save | close | list-runs"
+                        },
                         projectPath = new { type = "string", description = "Path to the Studio Project directory." },
                         characterId = new { type = "string" },
                         displayName = new { type = "string" },
@@ -185,7 +205,7 @@ public sealed class McpStdioServer
             new
             {
                 name = "preview",
-                description = "Render a Run Artifact (Dark + Light Contact Sheet PNG, pure-C# animated GIF, and metrics JSON) for any animation state.",
+                description = "Render a Run Artifact (Dark + Light Contact Sheet, GIF, metrics JSON) for any state.",
                 inputSchema = new
                 {
                     type = "object",
@@ -214,7 +234,11 @@ public sealed class McpStdioServer
                     properties = new
                     {
                         projectPath = new { type = "string" },
-                        outputRoot = new { type = "string", description = "Target runtime characters root directory (e.g. Assets/Characters)." },
+                        outputRoot = new
+                        {
+                            type = "string",
+                            description = "Target runtime characters root directory (e.g. Assets/Characters)."
+                        },
                         characterId = new { type = "string" },
                         displayName = new { type = "string" },
                         badgeColorHex = new { type = "string" }

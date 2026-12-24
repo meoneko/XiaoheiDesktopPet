@@ -80,10 +80,13 @@ public sealed class StudioHostIntegrationTests : IDisposable
 
         using (JsonDocument previewDoc = JsonDocument.Parse(previewOut))
         {
-            string contactSheet = previewDoc.RootElement.GetProperty("contactSheetPath").GetString()!;
-            string gifPath = previewDoc.RootElement.GetProperty("animatedPreviewPath").GetString()!;
-            string metricsPath = previewDoc.RootElement.GetProperty("metricsPath").GetString()!;
+            string? contactSheet = previewDoc.RootElement.GetProperty("contactSheetPath").GetString();
+            string? gifPath = previewDoc.RootElement.GetProperty("animatedPreviewPath").GetString();
+            string? metricsPath = previewDoc.RootElement.GetProperty("metricsPath").GetString();
 
+            Assert.False(string.IsNullOrWhiteSpace(contactSheet));
+            Assert.False(string.IsNullOrWhiteSpace(gifPath));
+            Assert.False(string.IsNullOrWhiteSpace(metricsPath));
             Assert.True(File.Exists(contactSheet));
             Assert.True(File.Exists(gifPath));
             Assert.True(File.Exists(metricsPath));
@@ -99,7 +102,8 @@ public sealed class StudioHostIntegrationTests : IDisposable
 
         using (JsonDocument exportDoc = JsonDocument.Parse(exportOut))
         {
-            string charDir = exportDoc.RootElement.GetProperty("characterDirectory").GetString()!;
+            string? charDir = exportDoc.RootElement.GetProperty("characterDirectory").GetString();
+            Assert.False(string.IsNullOrWhiteSpace(charDir));
             Assert.True(File.Exists(Path.Combine(charDir, "rig.json")));
             Assert.True(File.Exists(Path.Combine(charDir, "anim.json")));
             Assert.True(File.Exists(Path.Combine(charDir, "main_idle.png")));
@@ -145,7 +149,8 @@ public sealed class StudioHostIntegrationTests : IDisposable
         using (JsonDocument previewDoc = JsonDocument.Parse(previewOut))
         {
             Assert.True(previewDoc.RootElement.GetProperty("wasWarm").GetBoolean());
-            Assert.True(File.Exists(previewDoc.RootElement.GetProperty("contactSheetPath").GetString()!));
+            string? contactSheetPath = previewDoc.RootElement.GetProperty("contactSheetPath").GetString();
+            Assert.True(File.Exists(contactSheetPath));
         }
 
         // Wait past the 4-second idle timeout without probing the pipe, then verify it has shut down.
@@ -188,7 +193,8 @@ public sealed class StudioHostIntegrationTests : IDisposable
         startInfo.ArgumentList.Add(hostExePath);
         startInfo.ArgumentList.Add("mcp");
 
-        using Process proc = Process.Start(startInfo)!;
+        using Process? proc = Process.Start(startInfo);
+        Assert.NotNull(proc);
         try
         {
             await SendJsonLineAsync(proc.StandardInput, new
@@ -200,10 +206,15 @@ public sealed class StudioHostIntegrationTests : IDisposable
             });
             string? initLine = await proc.StandardOutput.ReadLineAsync();
             Assert.NotNull(initLine);
-            using (JsonDocument initDoc = JsonDocument.Parse(initLine!))
+            using (JsonDocument initDoc = JsonDocument.Parse(initLine))
             {
                 Assert.Equal(1, initDoc.RootElement.GetProperty("id").GetInt32());
-                Assert.Equal("xiaohei-pet-studio-host", initDoc.RootElement.GetProperty("result").GetProperty("serverInfo").GetProperty("name").GetString());
+                string? serverName = initDoc.RootElement
+                    .GetProperty("result")
+                    .GetProperty("serverInfo")
+                    .GetProperty("name")
+                    .GetString();
+                Assert.Equal("xiaohei-pet-studio-host", serverName);
             }
 
             await SendJsonLineAsync(proc.StandardInput, new { jsonrpc = "2.0", id = 2, method = "tools/list" });
@@ -288,13 +299,15 @@ public sealed class StudioHostIntegrationTests : IDisposable
             });
             string? previewImgLine = await proc.StandardOutput.ReadLineAsync();
             Assert.NotNull(previewImgLine);
-            using (JsonDocument imgDoc = JsonDocument.Parse(previewImgLine!))
+            using (JsonDocument imgDoc = JsonDocument.Parse(previewImgLine))
             {
                 JsonElement content = imgDoc.RootElement.GetProperty("result").GetProperty("content");
                 Assert.Equal(2, content.GetArrayLength());
                 Assert.Equal("image", content[1].GetProperty("type").GetString());
                 Assert.Equal("image/png", content[1].GetProperty("mimeType").GetString());
-                byte[] decodedBytes = Convert.FromBase64String(content[1].GetProperty("data").GetString()!);
+                string? base64Data = content[1].GetProperty("data").GetString();
+                Assert.False(string.IsNullOrWhiteSpace(base64Data));
+                byte[] decodedBytes = Convert.FromBase64String(base64Data);
                 using SKBitmap decodedBitmap = SKBitmap.Decode(decodedBytes);
                 Assert.NotNull(decodedBitmap);
             }
@@ -382,7 +395,7 @@ public sealed class StudioHostIntegrationTests : IDisposable
 
         CharacterSpritePack? loadedV1 = packManager.GetPack("reloadcat");
         Assert.NotNull(loadedV1);
-        Assert.Equal("Reload Cat V1", loadedV1!.Animation?.DisplayName);
+        Assert.Equal("Reload Cat V1", loadedV1.Animation?.DisplayName);
 
         int reloadCount = 0;
         CharacterPackReloadedEventArgs? lastReloadArgs = null;
@@ -422,7 +435,7 @@ public sealed class StudioHostIntegrationTests : IDisposable
 
         Assert.True(reloadCount >= 1, "Expected CharacterPackManager to detect atomic export hot-reload.");
         Assert.NotNull(lastReloadArgs);
-        Assert.Equal("reloadcat", lastReloadArgs!.CharacterId);
+        Assert.Equal("reloadcat", lastReloadArgs.CharacterId);
         Assert.Equal("Reload Cat V2", lastReloadArgs.Pack?.Animation?.DisplayName);
     }
 
@@ -443,7 +456,8 @@ public sealed class StudioHostIntegrationTests : IDisposable
             startInfo.ArgumentList.Add(arg);
         }
 
-        using Process proc = Process.Start(startInfo)!;
+        using Process? proc = Process.Start(startInfo);
+        Assert.NotNull(proc);
         string stdout = await proc.StandardOutput.ReadToEndAsync();
         await proc.WaitForExitAsync();
         return (proc.ExitCode, stdout.Trim());
