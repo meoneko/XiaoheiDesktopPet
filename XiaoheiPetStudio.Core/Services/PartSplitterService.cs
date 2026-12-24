@@ -11,11 +11,6 @@ namespace XiaoheiPetStudio.Services;
 /// </summary>
 public sealed class PartSplitterService
 {
-    private const double JointOverlapRatio = 0.045;
-    private const double JointFeatherRatio = 0.025;
-    private const int MinOverlapPixels = 3;
-    private const int MinFeatherPixels = 2;
-
     public SplitPartSet Split(SKBitmap cleanedCharacter, PartSplitBounds bounds)
     {
         ArgumentNullException.ThrowIfNull(cleanedCharacter);
@@ -37,10 +32,10 @@ public sealed class PartSplitterService
         int rightEarLeftPx = (int)Math.Round(clamped.RightEarLeftX * (width - 1));
         int tailSplitPx = (int)Math.Round(clamped.TailSplitX * (width - 1));
 
-        int overlapX = Math.Max(MinOverlapPixels, (int)Math.Round(width * JointOverlapRatio));
-        int overlapY = Math.Max(MinOverlapPixels, (int)Math.Round(height * JointOverlapRatio));
-        int featherX = Math.Max(MinFeatherPixels, (int)Math.Round(width * JointFeatherRatio));
-        int featherY = Math.Max(MinFeatherPixels, (int)Math.Round(height * JointFeatherRatio));
+        int overlapX = (int)Math.Round(width * clamped.JointOverlapRatio);
+        int overlapY = (int)Math.Round(height * clamped.JointOverlapRatio);
+        int featherX = Math.Max(1, (int)Math.Round(width * clamped.JointFeatherRatio));
+        int featherY = Math.Max(1, (int)Math.Round(height * clamped.JointFeatherRatio));
 
         SKColor[] sourcePixels = cleanedCharacter.Pixels;
         var headPixels = new SKColor[totalPixels];

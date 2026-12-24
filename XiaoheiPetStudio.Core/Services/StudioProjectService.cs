@@ -175,6 +175,8 @@ public sealed class StudioProjectService
             SplitBounds = workspace.SplitBounds,
             EnableAutoSplit = workspace.EnableAutoSplit,
             RigConfig = workspace.RigConfig,
+            FillEyeSocketsSclera = workspace.FillEyeSocketsSclera,
+            ScleraColorHex = workspace.ScleraColorHex,
             PartOverrides = partRecords,
             WalkSettings = persistedWalkSettings
         };
@@ -209,11 +211,6 @@ public sealed class StudioProjectService
         workspace.ClearWalkSource();
         workspace.ClearBakedWalkSheet();
 
-        workspace.SplitBounds = manifest.SplitBounds ?? new PartSplitBounds();
-        workspace.EnableAutoSplit = manifest.EnableAutoSplit;
-        workspace.RigConfig = manifest.RigConfig ?? new XiaoheiDesktopPet.Contracts.CharacterRigConfig();
-        workspace.WalkSettings = manifest.WalkSettings ?? new WalkProjectSettings();
-
         bool hasRawSource = false;
         if (!string.IsNullOrWhiteSpace(manifest.RawSourceRelativePath))
         {
@@ -226,6 +223,16 @@ public sealed class StudioProjectService
         }
 
         workspace.RefreshPreview(manifest.CleanupOptions ?? new ImageCleanupOptions());
+
+        // Restore persisted authoring settings after LoadRawImage (which computes initial heuristics).
+        workspace.SplitBounds = manifest.SplitBounds ?? new PartSplitBounds();
+        workspace.EnableAutoSplit = manifest.EnableAutoSplit;
+        workspace.RigConfig = manifest.RigConfig ?? new XiaoheiDesktopPet.Contracts.CharacterRigConfig();
+        workspace.FillEyeSocketsSclera = manifest.FillEyeSocketsSclera;
+        workspace.ScleraColorHex = string.IsNullOrWhiteSpace(manifest.ScleraColorHex)
+            ? CharacterPackExportRequest.DefaultScleraColorHex
+            : manifest.ScleraColorHex;
+        workspace.WalkSettings = manifest.WalkSettings ?? new WalkProjectSettings();
 
         int loadedParts = 0;
         if (manifest.PartOverrides is not null)
@@ -258,6 +265,8 @@ public sealed class StudioProjectService
                 hasWalkSource = true;
             }
         }
+
+        workspace.WalkSettings = manifest.WalkSettings ?? new WalkProjectSettings();
 
         return new StudioProjectOpenResult
         {

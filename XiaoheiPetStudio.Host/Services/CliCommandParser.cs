@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Json;
 using XiaoheiPetStudio.Host.Models;
 
@@ -12,6 +13,64 @@ namespace XiaoheiPetStudio.Host.Services;
 /// </summary>
 public static class CliCommandParser
 {
+    private static readonly Dictionary<string, string> DoubleFlagMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["--ear-bottom-y"] = "earBottomY",
+        ["--head-bottom-y"] = "headBottomY",
+        ["--left-ear-right-x"] = "leftEarRightX",
+        ["--right-ear-left-x"] = "rightEarLeftX",
+        ["--tail-split-x"] = "tailSplitX",
+        ["--overlap"] = "jointOverlapRatio",
+        ["--joint-overlap-ratio"] = "jointOverlapRatio",
+        ["--feather"] = "jointFeatherRatio",
+        ["--joint-feather-ratio"] = "jointFeatherRatio",
+        ["--main-center-x"] = "mainCenterX",
+        ["--neck-pivot-x"] = "neckPivotX",
+        ["--neck-pivot-y"] = "neckPivotY",
+        ["--tail-pivot-x"] = "tailPivotX",
+        ["--tail-pivot-y"] = "tailPivotY",
+        ["--ear-left-pivot-x"] = "earLeftPivotX",
+        ["--ear-left-pivot-y"] = "earLeftPivotY",
+        ["--ear-right-pivot-x"] = "earRightPivotX",
+        ["--ear-right-pivot-y"] = "earRightPivotY",
+        ["--main-left-eye-x"] = "mainLeftEyeX",
+        ["--main-left-eye-y"] = "mainLeftEyeY",
+        ["--main-right-eye-x"] = "mainRightEyeX",
+        ["--main-right-eye-y"] = "mainRightEyeY",
+        ["--main-eye-rx"] = "mainEyeRx",
+        ["--main-eye-ry"] = "mainEyeRy",
+        ["--mini-center-x"] = "miniCenterX",
+        ["--mini-left-eye-x"] = "miniLeftEyeX",
+        ["--mini-left-eye-y"] = "miniLeftEyeY",
+        ["--mini-right-eye-x"] = "miniRightEyeX",
+        ["--mini-right-eye-y"] = "miniRightEyeY",
+        ["--mini-eye-rx"] = "miniEyeRx",
+        ["--mini-eye-ry"] = "miniEyeRy"
+    };
+
+    private static readonly Dictionary<string, string> IntFlagMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["--bg-tolerance"] = "backgroundColorTolerance",
+        ["--anti-halo-passes"] = "antiHaloPasses",
+        ["--anti-halo-tolerance"] = "antiHaloColorTolerance",
+        ["--alpha-cutoff"] = "alphaCutoff"
+    };
+
+    private static readonly Dictionary<string, string> StringFlagMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["--eyelid-color"] = "eyelidColorHex",
+        ["--iris-color"] = "irisColorHex",
+        ["--pupil-color"] = "pupilColorHex",
+        ["--blush-color"] = "blushColorHex",
+        ["--sclera-color"] = "scleraColorHex",
+        ["--main-sleep-image"] = "mainSleepImagePath",
+        ["--main-fly-image"] = "mainFlyImagePath",
+        ["--mini-base-image"] = "miniBaseImagePath",
+        ["--mini-sleep-image"] = "miniSleepImagePath",
+        ["--mini-fly-image"] = "miniFlyImagePath",
+        ["--mini-happy-image"] = "miniHappyImagePath"
+    };
+
     public static CliParseResult Parse(string[] args)
     {
         if ((args is null) || (args.Length == 0))
@@ -189,6 +248,29 @@ public static class CliCommandParser
                 case "--pin":
                     properties["pin"] = true;
                     break;
+                case "--include-image":
+                    properties["includeImage"] = true;
+                    break;
+                case "--auto-estimate":
+                    properties["autoEstimate"] = true;
+                    break;
+                case "--disable-auto-split":
+                    properties["enableAutoSplit"] = false;
+                    break;
+                case "--fill-sclera":
+                    properties["fillEyeSocketsSclera"] = true;
+                    break;
+                case "--no-fill-sclera":
+                    properties["fillEyeSocketsSclera"] = false;
+                    break;
+                case "--args-json":
+                    if (!TryReadValue(args, ref i, out string? jsonVal))
+                    {
+                        return Error("Missing value for --args-json.");
+                    }
+
+                    MergeJsonArgs(jsonVal, properties);
+                    break;
                 case "--output":
                 case "--output-root":
                     if (!TryReadValue(args, ref i, out string? outVal))
@@ -199,6 +281,40 @@ public static class CliCommandParser
                     properties["outputRoot"] = outVal;
                     break;
                 default:
+                    if (DoubleFlagMap.TryGetValue(token, out string? dblProp))
+                    {
+                        if (!TryReadValue(args, ref i, out string? dblVal)
+                            || !double.TryParse(dblVal, NumberStyles.Float, CultureInfo.InvariantCulture, out double d))
+                        {
+                            return Error($"Invalid number for {token}.");
+                        }
+
+                        properties[dblProp] = d;
+                        break;
+                    }
+
+                    if (IntFlagMap.TryGetValue(token, out string? intProp))
+                    {
+                        if (!TryReadValue(args, ref i, out string? intVal) || !int.TryParse(intVal, out int n))
+                        {
+                            return Error($"Invalid integer for {token}.");
+                        }
+
+                        properties[intProp] = n;
+                        break;
+                    }
+
+                    if (StringFlagMap.TryGetValue(token, out string? strProp))
+                    {
+                        if (!TryReadValue(args, ref i, out string? strVal))
+                        {
+                            return Error($"Missing value for {token}.");
+                        }
+
+                        properties[strProp] = strVal;
+                        break;
+                    }
+
                     if (token.StartsWith("--", StringComparison.Ordinal))
                     {
                         return Error($"Unknown flag '{token}'.");
@@ -266,6 +382,20 @@ public static class CliCommandParser
         index++;
         value = args[index];
         return true;
+    }
+
+    private static void MergeJsonArgs(string json, Dictionary<string, object?> properties)
+    {
+        using JsonDocument doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+        {
+            properties[prop.Name] = prop.Value.Clone();
+        }
     }
 
     private static CliParseResult Error(string message)

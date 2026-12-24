@@ -223,7 +223,7 @@ public sealed class StudioHostIntegrationTests : IDisposable
             using (JsonDocument listDoc = JsonDocument.Parse(listLine!))
             {
                 JsonElement tools = listDoc.RootElement.GetProperty("result").GetProperty("tools");
-                Assert.Equal(3, tools.GetArrayLength());
+                Assert.Equal(5, tools.GetArrayLength());
             }
 
             await SendJsonLineAsync(proc.StandardInput, new
@@ -437,6 +437,117 @@ public sealed class StudioHostIntegrationTests : IDisposable
         Assert.NotNull(lastReloadArgs);
         Assert.Equal("reloadcat", lastReloadArgs.CharacterId);
         Assert.Equal("Reload Cat V2", lastReloadArgs.Pack?.Animation?.DisplayName);
+    }
+
+    [Fact]
+    public async Task Cli_and_mcp_cleanup_split_and_rig_workflows_report_diagnostics_and_update_pack()
+    {
+        string rawImagePath = Path.Combine(_tempRoot, "raw_calib.png");
+        WriteSampleCharacterPng(rawImagePath);
+
+        string projectDir = Path.Combine(_tempRoot, "studio_proj_calib");
+        string charsRoot = Path.Combine(_tempRoot, "chars_calib");
+
+        (int createCode, string createOut) = await RunHostCliAsync(
+            "project", "create",
+            "--no-daemon",
+            "--project", projectDir,
+            "--character-id", "calibcat",
+            "--display-name", "Calib Cat",
+            "--raw-image", rawImagePath);
+        Assert.Equal(0, createCode);
+
+        using (JsonDocument createDoc = JsonDocument.Parse(createOut))
+        {
+            string? gridPath = createDoc.RootElement.GetProperty("calibrationGridPath").GetString();
+            Assert.False(string.IsNullOrWhiteSpace(gridPath));
+            Assert.True(File.Exists(gridPath));
+            Assert.True(createDoc.RootElement.TryGetProperty("initialGuesses", out _));
+        }
+
+        (int splitCode, string splitOut) = await RunHostCliAsync(
+            "cleanup_split",
+            "--no-daemon",
+            "--project", projectDir,
+            "--overlap", "0.06",
+            "--feather", "0.03",
+            "--head-bottom-y", "0.55",
+            "--ear-bottom-y", "0.26");
+        Assert.Equal(0, splitCode);
+
+        using (JsonDocument splitDoc = JsonDocument.Parse(splitOut))
+        {
+            Assert.True(splitDoc.RootElement.TryGetProperty("seamGap", out _));
+            Assert.True(splitDoc.RootElement.TryGetProperty("haloPixelCount", out _));
+            string? overlayPath = splitDoc.RootElement.GetProperty("diagnosticOverlayPath").GetString();
+            Assert.False(string.IsNullOrWhiteSpace(overlayPath));
+            Assert.True(File.Exists(overlayPath));
+            Assert.Equal(0.06, splitDoc.RootElement.GetProperty("splitBounds").GetProperty("jointOverlapRatio").GetDouble(), 3);
+        }
+
+        (int rigCode, string rigOut) = await RunHostCliAsync(
+            "rig",
+            "--no-daemon",
+            "--project", projectDir,
+            "--neck-pivot-x", "0.49",
+            "--neck-pivot-y", "0.57",
+            "--main-left-eye-x", "0.35",
+            "--iris-color", "#336699");
+        Assert.Equal(0, rigCode);
+
+        using (JsonDocument rigDoc = JsonDocument.Parse(rigOut))
+        {
+            string? rigOverlay = rigDoc.RootElement.GetProperty("diagnosticOverlayPath").GetString();
+            Assert.False(string.IsNullOrWhiteSpace(rigOverlay));
+            Assert.True(File.Exists(rigOverlay));
+            Assert.Equal("#336699", rigDoc.RootElement.GetProperty("rigConfig").GetProperty("irisColorHex").GetString());
+        }
+
+        // Verify MCP dispatcher also handles cleanup_split and rig.
+        using var dispatcher = new StudioHostDispatcher();
+        var mcp = new McpStdioServer(dispatcher);
+        string? mcpSplit = mcp.ProcessMessage(JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 10,
+            method = "tools/call",
+            @params = new
+            {
+                name = "cleanup_split",
+                arguments = new { projectPath = projectDir, jointOverlapRatio = 0.05 }
+            }
+        }));
+        Assert.NotNull(mcpSplit);
+        using (JsonDocument mcpSplitDoc = JsonDocument.Parse(mcpSplit))
+        {
+            Assert.False(mcpSplitDoc.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+        }
+
+        string? mcpRig = mcp.ProcessMessage(JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id = 11,
+            method = "tools/call",
+            @params = new
+            {
+                name = "rig",
+                arguments = new { projectPath = projectDir, mainRightEyeX = 0.65 }
+            }
+        }));
+        Assert.NotNull(mcpRig);
+        using (JsonDocument mcpRigDoc = JsonDocument.Parse(mcpRig))
+        {
+            Assert.False(mcpRigDoc.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+        }
+
+        (int exportCode, _) = await RunHostCliAsync(
+            "export",
+            "--no-daemon",
+            "--project", projectDir,
+            "--output-root", charsRoot);
+        Assert.Equal(0, exportCode);
+        Assert.True(File.Exists(Path.Combine(charsRoot, "calibcat", "main_head_core.png")));
+        Assert.True(File.Exists(Path.Combine(charsRoot, "calibcat", "rig.json")));
     }
 
     private static async Task<(int ExitCode, string StdOut)> RunHostCliAsync(params string[] args)

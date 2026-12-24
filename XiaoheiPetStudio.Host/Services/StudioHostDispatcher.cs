@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using XiaoheiDesktopPet.Contracts;
 using XiaoheiPetStudio.Host.Models;
 using XiaoheiPetStudio.Models;
 using XiaoheiPetStudio.Services;
@@ -27,6 +29,8 @@ public sealed class StudioHostDispatcher : IDisposable
     private readonly Dictionary<string, WarmProjectSession> _sessions = new(StringComparer.OrdinalIgnoreCase);
     private readonly ImageCleanupService _cleanupService;
     private readonly PartSplitterService _partSplitter;
+    private readonly SplitRigDiagnosticsService _diagnosticsService;
+    private readonly DiagnosticOverlayRenderer _diagnosticOverlayRenderer;
     private readonly AtomicPackExporter _exporter;
     private readonly StudioProjectService _projectService;
     private readonly PreviewArtifactService _previewService;
@@ -38,6 +42,8 @@ public sealed class StudioHostDispatcher : IDisposable
         _utcNowProvider = utcNowProvider ?? (() => DateTimeOffset.UtcNow);
         _cleanupService = new ImageCleanupService();
         _partSplitter = new PartSplitterService();
+        _diagnosticsService = new SplitRigDiagnosticsService(_partSplitter);
+        _diagnosticOverlayRenderer = new DiagnosticOverlayRenderer();
         _exporter = new AtomicPackExporter(_cleanupService, _partSplitter);
         _projectService = new StudioProjectService(_utcNowProvider);
         _previewService = new PreviewArtifactService(
@@ -79,9 +85,11 @@ public sealed class StudioHostDispatcher : IDisposable
                 {
                     "ping" => Ok(new { status = "ok", warmProjects = _sessions.Count }),
                     "project" => HandleProject(args),
+                    "cleanup_split" or "cleanup-split" => HandleCleanupSplit(args),
+                    "rig" => HandleRig(args),
                     "preview" => HandlePreview(args),
                     "export" => HandleExport(args),
-                    _ => Fail($"Unknown command '{request.Command}'. Supported commands: project, preview, export.")
+                    _ => Fail($"Unknown command '{request.Command}'. Supported: project, cleanup_split, rig, preview, export.")
                 };
             }
             catch (Exception ex)
@@ -156,7 +164,8 @@ public sealed class StudioHostDispatcher : IDisposable
             manifest.DisplayName,
             manifest.BadgeColorHex);
 
-        return Ok(BuildProjectSummary(session, manifest, wasWarm: false));
+        string? calibrationGridPath = SaveCalibrationGridIfAvailable(session);
+        return Ok(BuildProjectSummary(session, manifest, wasWarm: false, calibrationGridPath));
     }
 
     private HostCommandResponse OpenProject(string normalizedPath, bool reload)
@@ -226,7 +235,8 @@ public sealed class StudioHostDispatcher : IDisposable
             session.DisplayName,
             session.BadgeColorHex);
 
-        return Ok(BuildProjectSummary(session, manifest, wasWarm: true));
+        string? calibrationGridPath = SaveCalibrationGridIfAvailable(session);
+        return Ok(BuildProjectSummary(session, manifest, wasWarm: true, calibrationGridPath));
     }
 
     private HostCommandResponse SaveProject(string normalizedPath, JsonElement args)
@@ -270,6 +280,241 @@ public sealed class StudioHostDispatcher : IDisposable
             runCount = runs.Count,
             runs
         });
+    }
+
+    private HostCommandResponse HandleCleanupSplit(JsonElement args)
+    {
+        string projectPath = RequireString(args, "projectPath");
+        string normalizedPath = Path.GetFullPath(projectPath);
+        WarmProjectSession session = EnsureWarmSession(normalizedPath, out bool wasWarm);
+
+        ImageCleanupOptions currentCleanup = session.Workspace.CleanupOptions;
+        var updatedCleanup = new ImageCleanupOptions
+        {
+            BackgroundColorTolerance = GetInt(args, "backgroundColorTolerance", currentCleanup.BackgroundColorTolerance),
+            AntiHaloPasses = GetInt(args, "antiHaloPasses", currentCleanup.AntiHaloPasses),
+            AntiHaloColorTolerance = GetInt(args, "antiHaloColorTolerance", currentCleanup.AntiHaloColorTolerance),
+            AlphaCutoff = GetByte(args, "alphaCutoff", currentCleanup.AlphaCutoff),
+            SkipBackgroundRemoval = GetBool(args, "skipBackgroundRemoval", currentCleanup.SkipBackgroundRemoval),
+            CropToContentBounds = GetBool(args, "cropToContentBounds", currentCleanup.CropToContentBounds),
+            CropPaddingPixels = GetInt(args, "cropPaddingPixels", currentCleanup.CropPaddingPixels),
+            TargetMaxWidth = GetNullableInt(args, "targetMaxWidth", currentCleanup.TargetMaxWidth),
+            TargetMaxHeight = GetNullableInt(args, "targetMaxHeight", currentCleanup.TargetMaxHeight)
+        };
+
+        session.Workspace.RefreshPreview(updatedCleanup);
+
+        if (GetBool(args, "autoEstimate", false))
+        {
+            session.Workspace.EstimateAndApplyCalibration(applyToWorkspace: true);
+        }
+
+        PartSplitBounds currentSplit = session.Workspace.SplitBounds;
+        var updatedSplit = new PartSplitBounds
+        {
+            EarBottomY = GetDouble(args, "earBottomY", currentSplit.EarBottomY),
+            HeadBottomY = GetDouble(args, "headBottomY", currentSplit.HeadBottomY),
+            LeftEarRightX = GetDouble(args, "leftEarRightX", currentSplit.LeftEarRightX),
+            RightEarLeftX = GetDouble(args, "rightEarLeftX", currentSplit.RightEarLeftX),
+            TailSplitX = GetDouble(args, "tailSplitX", currentSplit.TailSplitX),
+            JointOverlapRatio = GetDouble(args, "jointOverlapRatio", currentSplit.JointOverlapRatio),
+            JointFeatherRatio = GetDouble(args, "jointFeatherRatio", currentSplit.JointFeatherRatio)
+        }.Normalized();
+
+        session.Workspace.SplitBounds = updatedSplit;
+        session.Workspace.EnableAutoSplit = GetBool(args, "enableAutoSplit", session.Workspace.EnableAutoSplit);
+
+        _projectService.SaveProject(
+            normalizedPath,
+            session.Workspace,
+            session.CharacterId,
+            session.DisplayName,
+            session.BadgeColorHex);
+
+        SplitRigDiagnosticsResult diagnostics = new();
+        string? diagnosticOverlayPath = null;
+        if (session.Workspace.CleanedPreviewBitmap is not null)
+        {
+            diagnostics = _diagnosticsService.Analyze(
+                session.Workspace.CleanedPreviewBitmap,
+                updatedSplit,
+                session.Workspace.RigConfig);
+            diagnosticOverlayPath = SaveDiagnosticOverlay(
+                normalizedPath,
+                "cleanup-split-overlay.png",
+                session.Workspace.CleanedPreviewBitmap,
+                updatedSplit,
+                session.Workspace.RigConfig,
+                diagnostics);
+        }
+
+        string? calibrationGridPath = SaveCalibrationGridIfAvailable(session);
+        bool includeImage = GetBool(args, "includeImage", false);
+
+        return Ok(new
+        {
+            projectPath = normalizedPath,
+            wasWarm,
+            cleanupOptions = session.Workspace.CleanupOptions,
+            splitBounds = session.Workspace.SplitBounds,
+            enableAutoSplit = session.Workspace.EnableAutoSplit,
+            seamGap = diagnostics.SeamGap,
+            haloPixelCount = diagnostics.HaloPixelCount,
+            diagnosticOverlayPath,
+            calibrationGridPath
+        }, includeImage ? diagnosticOverlayPath : null);
+    }
+
+    private HostCommandResponse HandleRig(JsonElement args)
+    {
+        string projectPath = RequireString(args, "projectPath");
+        string normalizedPath = Path.GetFullPath(projectPath);
+        WarmProjectSession session = EnsureWarmSession(normalizedPath, out bool wasWarm);
+
+        CharacterRigConfig cur = session.Workspace.RigConfig;
+        session.Workspace.RigConfig = new CharacterRigConfig
+        {
+            MainCenterX = GetDouble(args, "mainCenterX", cur.MainCenterX),
+            NeckPivotX = GetDouble(args, "neckPivotX", cur.NeckPivotX),
+            NeckPivotY = GetDouble(args, "neckPivotY", cur.NeckPivotY),
+            TailPivotX = GetDouble(args, "tailPivotX", cur.TailPivotX),
+            TailPivotY = GetDouble(args, "tailPivotY", cur.TailPivotY),
+            EarLeftPivotX = GetDouble(args, "earLeftPivotX", cur.EarLeftPivotX),
+            EarLeftPivotY = GetDouble(args, "earLeftPivotY", cur.EarLeftPivotY),
+            EarRightPivotX = GetDouble(args, "earRightPivotX", cur.EarRightPivotX),
+            EarRightPivotY = GetDouble(args, "earRightPivotY", cur.EarRightPivotY),
+            MainLeftEyeX = GetDouble(args, "mainLeftEyeX", cur.MainLeftEyeX),
+            MainLeftEyeY = GetDouble(args, "mainLeftEyeY", cur.MainLeftEyeY),
+            MainRightEyeX = GetDouble(args, "mainRightEyeX", cur.MainRightEyeX),
+            MainRightEyeY = GetDouble(args, "mainRightEyeY", cur.MainRightEyeY),
+            MainEyeRx = GetDouble(args, "mainEyeRx", cur.MainEyeRx),
+            MainEyeRy = GetDouble(args, "mainEyeRy", cur.MainEyeRy),
+            MiniCenterX = GetDouble(args, "miniCenterX", cur.MiniCenterX),
+            MiniLeftEyeX = GetDouble(args, "miniLeftEyeX", cur.MiniLeftEyeX),
+            MiniLeftEyeY = GetDouble(args, "miniLeftEyeY", cur.MiniLeftEyeY),
+            MiniRightEyeX = GetDouble(args, "miniRightEyeX", cur.MiniRightEyeX),
+            MiniRightEyeY = GetDouble(args, "miniRightEyeY", cur.MiniRightEyeY),
+            MiniEyeRx = GetDouble(args, "miniEyeRx", cur.MiniEyeRx),
+            MiniEyeRy = GetDouble(args, "miniEyeRy", cur.MiniEyeRy),
+            EyelidColorHex = GetString(args, "eyelidColorHex") ?? cur.EyelidColorHex,
+            IrisColorHex = GetString(args, "irisColorHex") ?? cur.IrisColorHex,
+            PupilColorHex = GetString(args, "pupilColorHex") ?? cur.PupilColorHex,
+            BlushColorHex = GetString(args, "blushColorHex") ?? cur.BlushColorHex
+        };
+
+        session.Workspace.FillEyeSocketsSclera = GetBool(
+            args,
+            "fillEyeSocketsSclera",
+            session.Workspace.FillEyeSocketsSclera);
+        string? scleraHex = GetString(args, "scleraColorHex");
+        if (!string.IsNullOrWhiteSpace(scleraHex))
+        {
+            session.Workspace.ScleraColorHex = scleraHex;
+        }
+
+        bool requiresBgRemoval = GetBool(args, "requiresBackgroundRemoval", true);
+        TryImportPoseOverride(args, "mainSleepImagePath", CharacterPartKind.MainSleep, session, requiresBgRemoval);
+        TryImportPoseOverride(args, "mainFlyImagePath", CharacterPartKind.MainFly, session, requiresBgRemoval);
+        TryImportPoseOverride(args, "miniBaseImagePath", CharacterPartKind.MiniRigBase, session, requiresBgRemoval);
+        TryImportPoseOverride(args, "miniSleepImagePath", CharacterPartKind.MiniSleep, session, requiresBgRemoval);
+        TryImportPoseOverride(args, "miniFlyImagePath", CharacterPartKind.MiniFly, session, requiresBgRemoval);
+        TryImportPoseOverride(args, "miniHappyImagePath", CharacterPartKind.MiniHappy, session, requiresBgRemoval);
+
+        _projectService.SaveProject(
+            normalizedPath,
+            session.Workspace,
+            session.CharacterId,
+            session.DisplayName,
+            session.BadgeColorHex);
+
+        SplitRigDiagnosticsResult diagnostics = new();
+        string? diagnosticOverlayPath = null;
+        if (session.Workspace.CleanedPreviewBitmap is not null)
+        {
+            diagnostics = _diagnosticsService.Analyze(
+                session.Workspace.CleanedPreviewBitmap,
+                session.Workspace.SplitBounds,
+                session.Workspace.RigConfig);
+            diagnosticOverlayPath = SaveDiagnosticOverlay(
+                normalizedPath,
+                "rig-overlay.png",
+                session.Workspace.CleanedPreviewBitmap,
+                session.Workspace.SplitBounds,
+                session.Workspace.RigConfig,
+                diagnostics);
+        }
+
+        bool includeImage = GetBool(args, "includeImage", false);
+        return Ok(new
+        {
+            projectPath = normalizedPath,
+            wasWarm,
+            rigConfig = session.Workspace.RigConfig,
+            fillEyeSocketsSclera = session.Workspace.FillEyeSocketsSclera,
+            scleraColorHex = session.Workspace.ScleraColorHex,
+            seamGap = diagnostics.SeamGap,
+            haloPixelCount = diagnostics.HaloPixelCount,
+            diagnosticOverlayPath,
+            partOverrideCount = session.Workspace.GetPartOverrides().Count
+        }, includeImage ? diagnosticOverlayPath : null);
+    }
+
+    private static void TryImportPoseOverride(
+        JsonElement args,
+        string argName,
+        CharacterPartKind kind,
+        WarmProjectSession session,
+        bool requiresBackgroundRemoval)
+    {
+        string? path = GetString(args, argName);
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            session.Workspace.SetPartOverride(kind, path, requiresBackgroundRemoval);
+        }
+    }
+
+    private string? SaveCalibrationGridIfAvailable(WarmProjectSession session)
+    {
+        using SkiaSharp.SKBitmap? grid = session.Workspace.RenderCalibrationGrid(includeEstimate: true);
+        if (grid is null)
+        {
+            return null;
+        }
+
+        string sourcesDir = Path.Combine(session.ProjectDirectory, "sources");
+        Directory.CreateDirectory(sourcesDir);
+        string outputPath = Path.Combine(sourcesDir, "calibration-grid.png");
+        WritePng(grid, outputPath);
+        return outputPath;
+    }
+
+    private string SaveDiagnosticOverlay(
+        string projectDirectory,
+        string fileName,
+        SkiaSharp.SKBitmap cleanedCharacter,
+        PartSplitBounds splitBounds,
+        XiaoheiDesktopPet.Contracts.CharacterRigConfig rigConfig,
+        SplitRigDiagnosticsResult diagnostics)
+    {
+        string diagnosticsDir = Path.Combine(projectDirectory, "diagnostics");
+        Directory.CreateDirectory(diagnosticsDir);
+        string outputPath = Path.Combine(diagnosticsDir, fileName);
+
+        using SkiaSharp.SKBitmap overlay = _diagnosticOverlayRenderer.Render(
+            cleanedCharacter,
+            splitBounds,
+            rigConfig,
+            diagnostics);
+        WritePng(overlay, outputPath);
+        return outputPath;
+    }
+
+    private static void WritePng(SkiaSharp.SKBitmap bitmap, string path)
+    {
+        using SkiaSharp.SKImage image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        using SkiaSharp.SKData data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        using FileStream stream = File.Create(path);
+        data.SaveTo(stream);
     }
 
     private HostCommandResponse HandlePreview(JsonElement args)
@@ -402,7 +647,11 @@ public sealed class StudioHostDispatcher : IDisposable
         return true;
     }
 
-    private object BuildProjectSummary(WarmProjectSession session, StudioProjectManifest? manifest, bool wasWarm)
+    private object BuildProjectSummary(
+        WarmProjectSession session,
+        StudioProjectManifest? manifest,
+        bool wasWarm,
+        string? calibrationGridPath = null)
     {
         int runCount = _projectService.ListRuns(session.ProjectDirectory).Count;
         return new
@@ -420,6 +669,10 @@ public sealed class StudioHostDispatcher : IDisposable
             hasBakedWalkSheet = session.Workspace.BakedWalkSheet is not null,
             partOverrideCount = session.Workspace.GetPartOverrides().Count,
             runCount,
+            calibrationGridPath,
+            initialGuesses = session.Workspace.LastCalibrationEstimate,
+            splitBounds = session.Workspace.SplitBounds,
+            rigConfig = session.Workspace.RigConfig,
             updatedUtc = manifest?.UpdatedUtc
         };
     }
@@ -466,6 +719,32 @@ public sealed class StudioHostDispatcher : IDisposable
         return prop.ValueKind == JsonValueKind.String ? prop.GetString() : prop.ToString();
     }
 
+    private static int? GetNullableInt(JsonElement args, string propertyName, int? defaultValue)
+    {
+        if ((args.ValueKind != JsonValueKind.Object)
+            || !args.TryGetProperty(propertyName, out JsonElement prop))
+        {
+            return defaultValue;
+        }
+
+        if (prop.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if ((prop.ValueKind == JsonValueKind.Number) && prop.TryGetInt32(out int intVal))
+        {
+            return intVal;
+        }
+
+        if ((prop.ValueKind == JsonValueKind.String) && int.TryParse(prop.GetString(), out int parsed))
+        {
+            return parsed;
+        }
+
+        return defaultValue;
+    }
+
     private static int GetInt(JsonElement args, string propertyName, int defaultValue)
     {
         if ((args.ValueKind != JsonValueKind.Object)
@@ -485,6 +764,38 @@ public sealed class StudioHostDispatcher : IDisposable
         }
 
         return defaultValue;
+    }
+
+    private static double GetDouble(JsonElement args, string propertyName, double defaultValue)
+    {
+        if ((args.ValueKind != JsonValueKind.Object)
+            || !args.TryGetProperty(propertyName, out JsonElement prop))
+        {
+            return defaultValue;
+        }
+
+        if ((prop.ValueKind == JsonValueKind.Number) && prop.TryGetDouble(out double val))
+        {
+            return val;
+        }
+
+        if ((prop.ValueKind == JsonValueKind.String)
+            && double.TryParse(
+                prop.GetString(),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double parsed))
+        {
+            return parsed;
+        }
+
+        return defaultValue;
+    }
+
+    private static byte GetByte(JsonElement args, string propertyName, byte defaultValue)
+    {
+        int value = GetInt(args, propertyName, defaultValue);
+        return (byte)Math.Clamp(value, 0, 255);
     }
 
     private static bool GetBool(JsonElement args, string propertyName, bool defaultValue)

@@ -141,7 +141,19 @@ public sealed class AtomicPackExporter
                     }
 
                     string fileName = CharacterPartCatalog.GetFileName(part.Key);
-                    WritePng(part.Value, Path.Combine(stagingDirectory, fileName));
+                    if (request.FillEyeSocketsSclera && (part.Key == CharacterPartKind.MainHeadCore))
+                    {
+                        using SKBitmap filledHeadCore = ScleraSocketFiller.CreateWithFilledMainHeadSockets(
+                            part.Value,
+                            request.RigConfig,
+                            request.ScleraColorHex);
+                        WritePng(filledHeadCore, Path.Combine(stagingDirectory, fileName));
+                    }
+                    else
+                    {
+                        WritePng(part.Value, Path.Combine(stagingDirectory, fileName));
+                    }
+
                     exportedFiles.Add(fileName);
                 }
             }
@@ -157,6 +169,24 @@ public sealed class AtomicPackExporter
                     entry.Value.RequiresBackgroundRemoval);
 
                 using SKBitmap processed = _cleanupService.Process(entry.Value.Bitmap, partOptions);
+                if (request.FillEyeSocketsSclera)
+                {
+                    if (entry.Key == CharacterPartKind.MainHeadCore)
+                    {
+                        ScleraSocketFiller.FillMainHeadSocketsInPlace(
+                            processed,
+                            request.RigConfig,
+                            request.ScleraColorHex);
+                    }
+                    else if (entry.Key == CharacterPartKind.MiniRigBase)
+                    {
+                        ScleraSocketFiller.FillMiniSocketsInPlace(
+                            processed,
+                            request.RigConfig,
+                            request.ScleraColorHex);
+                    }
+                }
+
                 WritePng(processed, Path.Combine(stagingDirectory, fileName));
                 exportedFiles.Add(fileName);
             }

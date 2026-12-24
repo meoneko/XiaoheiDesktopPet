@@ -15,6 +15,8 @@ public sealed class StudioWorkspaceService : IDisposable
 {
     private readonly ImageCleanupService _cleanupService;
     private readonly AtomicPackExporter _exporter;
+    private readonly SilhouetteCalibrationEstimator _calibrationEstimator = new();
+    private readonly CalibrationGridRenderer _calibrationGridRenderer = new();
     private readonly Dictionary<CharacterPartKind, (SKBitmap Bitmap, PartOverrideEntry Entry)> _partOverrides = new();
 
     private SKBitmap? _rawSourceBitmap;
@@ -43,8 +45,11 @@ public sealed class StudioWorkspaceService : IDisposable
     public CharacterRigConfig RigConfig { get; set; } = new();
     public PartSplitBounds SplitBounds { get; set; } = new();
     public bool EnableAutoSplit { get; set; } = true;
+    public bool FillEyeSocketsSclera { get; set; } = true;
+    public string ScleraColorHex { get; set; } = CharacterPackExportRequest.DefaultScleraColorHex;
     public WalkProjectSettings WalkSettings { get; set; } = new();
     public WalkBakeResult? BakedWalkSheet => _bakedWalkSheet;
+    public CalibrationEstimateResult? LastCalibrationEstimate { get; private set; }
 
     public void SetBakedWalkSheet(WalkBakeResult result)
     {
@@ -75,6 +80,42 @@ public sealed class StudioWorkspaceService : IDisposable
         RawSourcePath = filePath;
 
         RefreshPreview(CleanupOptions);
+        EstimateAndApplyCalibration(applyToWorkspace: true);
+    }
+
+    public CalibrationEstimateResult? EstimateAndApplyCalibration(bool applyToWorkspace = true)
+    {
+        ThrowIfDisposed();
+        if (_cleanedPreviewBitmap is null)
+        {
+            LastCalibrationEstimate = null;
+            return null;
+        }
+
+        CalibrationEstimateResult estimate = _calibrationEstimator.EstimateFromFrontCharacter(_cleanedPreviewBitmap);
+        LastCalibrationEstimate = estimate;
+
+        if (applyToWorkspace)
+        {
+            SplitBounds = estimate.SplitBounds;
+            RigConfig = estimate.RigConfig;
+            WalkSettings = WalkSettings.WithBoneRig(estimate.WalkRig);
+        }
+
+        return estimate;
+    }
+
+    public SKBitmap? RenderCalibrationGrid(bool includeEstimate = true)
+    {
+        ThrowIfDisposed();
+        SKBitmap? source = _cleanedPreviewBitmap ?? _rawSourceBitmap;
+        if (source is null)
+        {
+            return null;
+        }
+
+        CalibrationEstimateResult? overlay = includeEstimate ? LastCalibrationEstimate : null;
+        return _calibrationGridRenderer.Render(source, overlay);
     }
 
     public void ClearRawSource()
@@ -95,6 +136,7 @@ public sealed class StudioWorkspaceService : IDisposable
         _walkSourceBitmap?.Dispose();
         _walkSourceBitmap = decoded;
         WalkSourcePath = filePath;
+        WalkSettings = WalkSettings.WithBoneRig(_calibrationEstimator.EstimateWalkPins(decoded));
     }
 
     public void SetWalkSourceBitmap(SKBitmap bitmap, string? sourcePath = null)
@@ -109,6 +151,10 @@ public sealed class StudioWorkspaceService : IDisposable
         }
 
         WalkSourcePath = sourcePath;
+        if (_walkSourceBitmap is not null)
+        {
+            WalkSettings = WalkSettings.WithBoneRig(_calibrationEstimator.EstimateWalkPins(_walkSourceBitmap));
+        }
     }
 
     public void ClearWalkSource()
@@ -249,6 +295,8 @@ public sealed class StudioWorkspaceService : IDisposable
             PartOverrides = partSources,
             SplitBounds = EnableAutoSplit ? SplitBounds : null,
             RigConfig = RigConfig,
+            FillEyeSocketsSclera = FillEyeSocketsSclera,
+            ScleraColorHex = ScleraColorHex,
             WalkSheet = _bakedWalkSheet?.Config,
             WalkSheetBitmap = _bakedWalkSheet?.SheetBitmap,
             CleanupOptions = CleanupOptions

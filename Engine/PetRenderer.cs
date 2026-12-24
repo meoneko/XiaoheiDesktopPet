@@ -167,77 +167,7 @@ public sealed class PetRenderer
         }
 
         // 4. Sitting Idle / Stacked / Happy -> 100% cohesive hand-painted Ghibli puppet
-        BitmapSource? headBitmap = pack.MainHead ?? pack.MainHeadCore;
-        if (!pack.HasMainPuppet || (pack.MainBody == null) || (headBitmap == null))
-        {
-            if (pack.MainIdle != null)
-            {
-                DrawSpriteAnchoredBottomCenter(dc, pack.MainIdle, pet.BaseRadius * 2.55, flipX);
-            }
-
-            return;
-        }
-
-        var rig = pack.Rig;
-        double targetH = pet.BaseRadius * 2.55;
-        double aspect = headBitmap.PixelWidth / (double)Math.Max(1, headBitmap.PixelHeight);
-        double w = targetH * aspect;
-        double h = targetH;
-
-        double left = -w * rig.MainCenterX;
-        double top = -h + 2.0;
-        var spriteRect = new Rect(left, top, w, h);
-
-        if (flipX)
-        {
-            dc.PushTransform(new ScaleTransform(-1.0, 1.0));
-        }
-
-        if (pack.MainTail != null)
-        {
-            double tailPivotX = left + (w * rig.TailPivotX);
-            double tailPivotY = top + (h * rig.TailPivotY);
-            double tailAngle = Math.Clamp(pose.TailAngle1, -14.0, 14.0);
-
-            dc.PushTransform(new RotateTransform(tailAngle, tailPivotX, tailPivotY));
-            dc.DrawImage(pack.MainTail, spriteRect);
-            dc.Pop();
-        }
-
-        dc.PushTransform(new ScaleTransform(1.0 - pose.BreathScale, 1.0 + pose.BreathScale, 0, 0));
-        dc.DrawImage(pack.MainBody, spriteRect);
-        dc.Pop();
-
-        double neckX = left + (w * rig.NeckPivotX);
-        double neckY = top + (h * rig.NeckPivotY);
-        dc.PushTransform(new TranslateTransform(0, pose.HeadBobY));
-        dc.PushTransform(new RotateTransform(pose.HeadTiltDeg, neckX, neckY));
-        dc.DrawImage(headBitmap, spriteRect);
-
-        double lookXLocal = flipX ? -pet.LookOffsetX : pet.LookOffsetX;
-        LivePuppetEyeRenderer.DrawEyes(
-            dc,
-            _palette,
-            left + (w * rig.MainLeftEyeX),
-            top + (h * rig.MainLeftEyeY),
-            left + (w * rig.MainRightEyeX),
-            top + (h * rig.MainRightEyeY),
-            w * rig.MainEyeRx,
-            h * rig.MainEyeRy,
-            lookXLocal,
-            pet.LookOffsetY,
-            pet.BlinkDuration,
-            pose.HappyWeight > 0.35,
-            pet.SurprisedTimer > 0.05,
-            isMini: false);
-
-        dc.Pop();
-        dc.Pop();
-
-        if (flipX)
-        {
-            dc.Pop();
-        }
+        MainPuppetLayerRenderer.DrawMainPuppet(dc, pet, pose, pack, _palette, flipX);
     }
 
     private void DrawBakedWalkSheetFrame(DrawingContext dc, PetEntity pet, CharacterSpritePack pack, bool flipX)

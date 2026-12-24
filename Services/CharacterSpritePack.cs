@@ -35,6 +35,7 @@ public sealed class CharacterSpritePack
     public BitmapSource? MiniFly { get; init; }
 
     public bool HasMainPuppet => (MainBody != null) && ((MainHead != null) || (MainHeadCore != null));
+    public bool HasSeparatedEars => (MainHeadCore != null) && (MainEarLeft != null) && (MainEarRight != null);
     public bool HasMain => HasMainPuppet || (MainIdle != null);
     public bool HasMiniPuppet => MiniRigBase != null;
     public bool HasMini => HasMiniPuppet || (MiniIdle != null);

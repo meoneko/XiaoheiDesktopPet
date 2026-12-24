@@ -10,6 +10,7 @@ namespace XiaoheiPetStudio.Models;
 public sealed class CharacterPackExportRequest
 {
     public const string DefaultBadgeColorHex = "#1E1D23";
+    public const string DefaultScleraColorHex = "#FFFFFF";
 
     public string CharacterId { get; init; } = string.Empty;
     public string DisplayName { get; init; } = string.Empty;
@@ -34,6 +35,8 @@ public sealed class CharacterPackExportRequest
     public PartSplitBounds? SplitBounds { get; init; }
 
     public CharacterRigConfig RigConfig { get; init; } = new();
+    public bool FillEyeSocketsSclera { get; init; } = true;
+    public string ScleraColorHex { get; init; } = DefaultScleraColorHex;
     public WalkSheetConfig? WalkSheet { get; init; }
 
     /// <summary>

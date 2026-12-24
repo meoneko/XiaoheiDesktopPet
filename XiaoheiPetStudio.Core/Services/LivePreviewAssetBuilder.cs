@@ -68,6 +68,25 @@ public sealed class LivePreviewAssetBuilder
         SKBitmap? miniSleep = CreateOwnedOverride(workspace, CharacterPartKind.MiniSleep, owned);
         SKBitmap? miniFly = CreateOwnedOverride(workspace, CharacterPartKind.MiniFly, owned);
 
+        if (workspace.FillEyeSocketsSclera)
+        {
+            if (splitParts is not null)
+            {
+                ScleraSocketFiller.FillMainHeadSocketsInPlace(
+                    splitParts.MainHeadCore,
+                    workspace.RigConfig,
+                    workspace.ScleraColorHex);
+            }
+
+            if (miniBase is not null)
+            {
+                ScleraSocketFiller.FillMiniSocketsInPlace(
+                    miniBase,
+                    workspace.RigConfig,
+                    workspace.ScleraColorHex);
+            }
+        }
+
         var assetSet = new LivePreviewAssetSet
         {
             IdleFallback = idleFallback,

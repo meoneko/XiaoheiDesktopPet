@@ -46,4 +46,27 @@ public sealed class WalkProjectSettings
             OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
         };
     }
+
+    public WalkProjectSettings WithBoneRig(WalkBoneRig boneRig)
+    {
+        return new WalkProjectSettings
+        {
+            BakeMode = BakeMode,
+            BoneRig = boneRig ?? new WalkBoneRig(),
+            EyeSockets = EyeSockets,
+            EyeTrackingInWalk = EyeTrackingInWalk,
+            RequiresBackgroundRemoval = RequiresBackgroundRemoval,
+            FrameCount = FrameCount,
+            Fps = Fps,
+            FrameWidth = FrameWidth,
+            FrameHeight = FrameHeight,
+            GridColumns = GridColumns,
+            GridRows = GridRows,
+            SourceImageRelativePath = SourceImageRelativePath,
+            OptimizationStylePreset = OptimizationStylePreset,
+            OptimizationSeed = OptimizationSeed,
+            GaitParameters = new Dictionary<string, double>(GaitParameters),
+            OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
+        };
+    }
 }

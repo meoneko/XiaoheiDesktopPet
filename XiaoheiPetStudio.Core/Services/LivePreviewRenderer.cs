@@ -24,6 +24,9 @@ public sealed class LivePreviewRenderer
     private static readonly SKColor LightTaskbarColor = new(0xE4, 0xE6, 0xEE, 0xEC);
 
     private static readonly SKColor CursorReticleColor = new(0xFF, 0xC8, 0x57, 0xD8);
+    private static readonly SKColor LashColor = new(18, 16, 22);
+    private static readonly SKColor IrisReflectionColor = new(175, 164, 152, 95);
+    private static readonly SKColor SecondaryCatchlightColor = new(255, 255, 255, 225);
 
     public void Render(
         SKCanvas canvas,
@@ -273,7 +276,8 @@ public sealed class LivePreviewRenderer
                 rig.MiniEyeRx,
                 rig.MiniEyeRy,
                 pose,
-                rig);
+                rig,
+                isMini: true);
         }
     }
 
@@ -287,13 +291,26 @@ public sealed class LivePreviewRenderer
         double rxNorm,
         double ryNorm,
         LivePreviewFramePose pose,
-        CharacterRigConfig rig)
+        CharacterRigConfig rig,
+        bool isMini = false)
     {
         float rx = Math.Max(2f, (float)(rxNorm * drawRect.Width));
         float ry = Math.Max(2f, (float)(ryNorm * drawRect.Height));
 
-        DrawSingleLiveEye(canvas, ToPoint(drawRect, leftX, leftY), rx, ry, pose, rig);
-        DrawSingleLiveEye(canvas, ToPoint(drawRect, rightX, rightY), rx, ry, pose, rig);
+        SKPoint leftCenter = ToPoint(drawRect, leftX, leftY);
+        SKPoint rightCenter = ToPoint(drawRect, rightX, rightY);
+
+        DrawSingleLiveEye(canvas, leftCenter, rx, ry, pose, rig, isMini);
+        DrawSingleLiveEye(canvas, rightCenter, rx, ry, pose, rig, isMini);
+
+        if (pose.State == PreviewAnimationState.Happy)
+        {
+            SKColor blush = ParseHexOrDefault(rig.BlushColorHex, new SKColor(0xFF, 0x8F, 0xA3));
+            byte blushAlpha = (byte)Math.Clamp((int)Math.Round(pose.BlushIntensity * 145f), 0, 255);
+            using var blushPaint = new SKPaint { Color = blush.WithAlpha(blushAlpha), IsAntialias = true };
+            canvas.DrawOval(leftCenter.X - (rx * 0.55f), leftCenter.Y + (ry * 1.15f), rx * 0.65f, ry * 0.35f, blushPaint);
+            canvas.DrawOval(rightCenter.X + (rx * 0.55f), rightCenter.Y + (ry * 1.15f), rx * 0.65f, ry * 0.35f, blushPaint);
+        }
     }
 
     private static void DrawSingleLiveEye(
@@ -302,56 +319,98 @@ public sealed class LivePreviewRenderer
         float rx,
         float ry,
         LivePreviewFramePose pose,
-        CharacterRigConfig rig)
+        CharacterRigConfig rig,
+        bool isMini)
     {
         SKColor eyelid = ParseHexOrDefault(rig.EyelidColorHex, new SKColor(0x2A, 0x27, 0x2D));
         SKColor iris = ParseHexOrDefault(rig.IrisColorHex, new SKColor(0x2C, 0x29, 0x2F));
         SKColor pupil = ParseHexOrDefault(rig.PupilColorHex, new SKColor(0x14, 0x12, 0x18));
-        SKColor blush = ParseHexOrDefault(rig.BlushColorHex, new SKColor(0xFF, 0x8F, 0xA3));
+        float lashStroke = isMini ? 1.7f : 2.1f;
 
-        byte blushAlpha = (byte)Math.Clamp((int)Math.Round(pose.BlushIntensity * 145f), 0, 255);
-        using (var blushPaint = new SKPaint { Color = blush.WithAlpha(blushAlpha), IsAntialias = true })
+        using var lashPaint = new SKPaint
         {
-            canvas.DrawOval(center.X, center.Y + (ry * 1.4f), rx * 0.72f, ry * 0.36f, blushPaint);
+            Color = LashColor,
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = lashStroke,
+            StrokeCap = SKStrokeCap.Round,
+            IsAntialias = true
+        };
+
+        using var clipPath = new SKPath();
+        clipPath.AddOval(new SKRect(center.X - rx, center.Y - ry, center.X + rx, center.Y + ry));
+
+        canvas.Save();
+        canvas.ClipPath(clipPath, SKClipOperation.Intersect, antialias: true);
+
+        if (pose.State == PreviewAnimationState.Happy)
+        {
+            using var eyelidPaint = new SKPaint { Color = eyelid, Style = SKPaintStyle.Fill, IsAntialias = true };
+            canvas.DrawOval(center.X, center.Y, rx + 1f, ry + 1f, eyelidPaint);
+
+            using var arc = new SKPath();
+            arc.MoveTo(center.X - (rx * 0.62f), center.Y + (ry * 0.15f));
+            arc.QuadTo(center.X, center.Y - (ry * 0.45f), center.X + (rx * 0.62f), center.Y + (ry * 0.15f));
+            canvas.DrawPath(arc, lashPaint);
         }
-
-        if (pose.BlinkProgress >= 0.85f)
+        else
         {
-            using var closedPaint = new SKPaint
+            float maxDx = rx * (isMini ? 0.34f : 0.24f);
+            float maxDy = ry * (isMini ? 0.30f : 0.20f);
+            float px = center.X + Math.Clamp(pose.EyeOffsetX * rx * (isMini ? 0.85f : 0.65f), -maxDx, maxDx);
+            float py = center.Y + Math.Clamp(pose.EyeOffsetY * ry * (isMini ? 0.85f : 0.65f), -maxDy, maxDy);
+
+            float pRx = rx * (isMini ? 0.56f : 0.80f);
+            float pRy = ry * (isMini ? 0.60f : 0.84f);
+
+            using (var irisPaint = new SKPaint { Color = iris, IsAntialias = true })
             {
-                Color = eyelid,
-                Style = SKPaintStyle.Stroke,
-                StrokeWidth = 2.4f,
-                StrokeCap = SKStrokeCap.Round,
-                IsAntialias = true
-            };
-            canvas.DrawLine(center.X - rx, center.Y, center.X + rx, center.Y, closedPaint);
-            return;
+                canvas.DrawOval(px, py, pRx, pRy, irisPaint);
+            }
+
+            using (var pupilPaint = new SKPaint { Color = pupil, IsAntialias = true })
+            {
+                canvas.DrawOval(px, py, pRx * 0.74f, pRy * 0.74f, pupilPaint);
+            }
+
+            using (var reflectionPaint = new SKPaint { Color = IrisReflectionColor, IsAntialias = true })
+            {
+                canvas.DrawOval(px, py + (pRy * 0.44f), pRx * 0.54f, pRy * 0.24f, reflectionPaint);
+            }
+
+            using (var primaryCatchlight = new SKPaint { Color = SKColors.White, IsAntialias = true })
+            {
+                canvas.DrawCircle(
+                    px - (pRx * 0.30f),
+                    py - (pRy * 0.32f),
+                    Math.Max(1.2f, pRx * 0.32f),
+                    primaryCatchlight);
+            }
+
+            if (!isMini)
+            {
+                using var secondaryCatchlight = new SKPaint { Color = SecondaryCatchlightColor, IsAntialias = true };
+                canvas.DrawCircle(
+                    px + (pRx * 0.28f),
+                    py + (pRy * 0.28f),
+                    Math.Max(1.0f, pRx * 0.15f),
+                    secondaryCatchlight);
+            }
+
+            if (pose.BlinkProgress > 0.03f)
+            {
+                float lidBottom = (center.Y - ry - 1f) + (((ry * 2f) + 2f) * pose.BlinkProgress);
+                using var eyelidPaint = new SKPaint { Color = eyelid, Style = SKPaintStyle.Fill, IsAntialias = true };
+                canvas.DrawRect(
+                    center.X - rx - 2f,
+                    center.Y - ry - 2f,
+                    (rx * 2f) + 4f,
+                    lidBottom - (center.Y - ry - 2f),
+                    eyelidPaint);
+                canvas.DrawLine(center.X - rx, lidBottom, center.X + rx, lidBottom, lashPaint);
+            }
         }
 
-        float openScale = Math.Max(0.12f, 1.0f - pose.BlinkProgress);
-        float openRy = ry * openScale;
-        float pupilShiftX = pose.EyeOffsetX * rx * 0.32f;
-        float pupilShiftY = pose.EyeOffsetY * openRy * 0.28f;
-
-        using (var irisPaint = new SKPaint { Color = iris, IsAntialias = true })
-        {
-            canvas.DrawOval(center.X + pupilShiftX, center.Y + pupilShiftY, rx * 0.62f, openRy * 0.72f, irisPaint);
-        }
-
-        using (var pupilPaint = new SKPaint { Color = pupil, IsAntialias = true })
-        {
-            canvas.DrawOval(center.X + pupilShiftX, center.Y + pupilShiftY, rx * 0.34f, openRy * 0.42f, pupilPaint);
-        }
-
-        using (var catchlightPaint = new SKPaint { Color = SKColors.White.WithAlpha(220), IsAntialias = true })
-        {
-            canvas.DrawCircle(
-                center.X + pupilShiftX - (rx * 0.18f),
-                center.Y + pupilShiftY - (openRy * 0.22f),
-                Math.Max(1.5f, rx * 0.16f),
-                catchlightPaint);
-        }
+        canvas.Restore();
     }
 
     private static void DrawRotatedLayer(

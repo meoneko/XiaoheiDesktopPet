@@ -26,6 +26,8 @@ public sealed class StudioProjectManifest
     public PartSplitBounds SplitBounds { get; init; } = new();
     public bool EnableAutoSplit { get; init; } = true;
     public CharacterRigConfig RigConfig { get; init; } = new();
+    public bool FillEyeSocketsSclera { get; init; } = true;
+    public string ScleraColorHex { get; init; } = CharacterPackExportRequest.DefaultScleraColorHex;
     public List<StudioProjectPartOverrideRecord> PartOverrides { get; init; } = new();
     public WalkProjectSettings WalkSettings { get; init; } = new();
 }

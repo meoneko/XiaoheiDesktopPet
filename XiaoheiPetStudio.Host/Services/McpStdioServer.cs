@@ -204,6 +204,86 @@ public sealed class McpStdioServer
             },
             new
             {
+                name = "cleanup_split",
+                description = "Tune background cleanup, split boundaries, joint overlap/feather ratios, and inspect seamGap/haloPixelCount diagnostics.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        projectPath = new { type = "string" },
+                        backgroundColorTolerance = new { type = "integer" },
+                        antiHaloPasses = new { type = "integer" },
+                        antiHaloColorTolerance = new { type = "integer" },
+                        alphaCutoff = new { type = "integer" },
+                        skipBackgroundRemoval = new { type = "boolean" },
+                        cropToContentBounds = new { type = "boolean" },
+                        earBottomY = new { type = "number" },
+                        headBottomY = new { type = "number" },
+                        leftEarRightX = new { type = "number" },
+                        rightEarLeftX = new { type = "number" },
+                        tailSplitX = new { type = "number" },
+                        jointOverlapRatio = new { type = "number" },
+                        jointFeatherRatio = new { type = "number" },
+                        enableAutoSplit = new { type = "boolean" },
+                        autoEstimate = new { type = "boolean" },
+                        includeImage = new { type = "boolean" }
+                    },
+                    required = new[] { "projectPath" }
+                }
+            },
+            new
+            {
+                name = "rig",
+                description = "Update articulated pivots, main/mini eye sockets, eye palette, sclera fill, and special poses, returning diagnostics.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        projectPath = new { type = "string" },
+                        mainCenterX = new { type = "number" },
+                        neckPivotX = new { type = "number" },
+                        neckPivotY = new { type = "number" },
+                        tailPivotX = new { type = "number" },
+                        tailPivotY = new { type = "number" },
+                        earLeftPivotX = new { type = "number" },
+                        earLeftPivotY = new { type = "number" },
+                        earRightPivotX = new { type = "number" },
+                        earRightPivotY = new { type = "number" },
+                        mainLeftEyeX = new { type = "number" },
+                        mainLeftEyeY = new { type = "number" },
+                        mainRightEyeX = new { type = "number" },
+                        mainRightEyeY = new { type = "number" },
+                        mainEyeRx = new { type = "number" },
+                        mainEyeRy = new { type = "number" },
+                        miniCenterX = new { type = "number" },
+                        miniLeftEyeX = new { type = "number" },
+                        miniLeftEyeY = new { type = "number" },
+                        miniRightEyeX = new { type = "number" },
+                        miniRightEyeY = new { type = "number" },
+                        miniEyeRx = new { type = "number" },
+                        miniEyeRy = new { type = "number" },
+                        eyelidColorHex = new { type = "string" },
+                        irisColorHex = new { type = "string" },
+                        pupilColorHex = new { type = "string" },
+                        blushColorHex = new { type = "string" },
+                        fillEyeSocketsSclera = new { type = "boolean" },
+                        scleraColorHex = new { type = "string" },
+                        mainSleepImagePath = new { type = "string" },
+                        mainFlyImagePath = new { type = "string" },
+                        miniBaseImagePath = new { type = "string" },
+                        miniSleepImagePath = new { type = "string" },
+                        miniFlyImagePath = new { type = "string" },
+                        miniHappyImagePath = new { type = "string" },
+                        requiresBackgroundRemoval = new { type = "boolean" },
+                        includeImage = new { type = "boolean" }
+                    },
+                    required = new[] { "projectPath" }
+                }
+            },
+            new
+            {
                 name = "preview",
                 description = "Render a Run Artifact (Dark + Light Contact Sheet, GIF, metrics JSON) for any state.",
                 inputSchema = new
