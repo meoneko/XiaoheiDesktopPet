@@ -15,7 +15,7 @@ public sealed class TrayIconService : IDisposable
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _contextMenu;
     private readonly PetWorld _world;
-    private readonly GlobalKeyboardHook _keyboardHook;
+    private readonly IKeyboardInput _keyboard;
     private readonly Action _openBubbleMenu;
     private readonly Func<BubbleMenuStyle> _getMenuStyle;
     private readonly Action<BubbleMenuStyle> _setMenuStyle;
@@ -36,7 +36,7 @@ public sealed class TrayIconService : IDisposable
 
     public TrayIconService(
         PetWorld world,
-        GlobalKeyboardHook keyboardHook,
+        IKeyboardInput keyboard,
         Action openBubbleMenu,
         Func<BubbleMenuStyle> getMenuStyle,
         Action<BubbleMenuStyle> setMenuStyle,
@@ -48,7 +48,7 @@ public sealed class TrayIconService : IDisposable
         Action? openPetStudio = null)
     {
         _world = world;
-        _keyboardHook = keyboardHook;
+        _keyboard = keyboard;
         _openBubbleMenu = openBubbleMenu;
         _getMenuStyle = getMenuStyle;
         _setMenuStyle = setMenuStyle;
@@ -145,7 +145,7 @@ public sealed class TrayIconService : IDisposable
             Checked = true,
             CheckOnClick = true
         };
-        kbToggle.CheckedChanged += (_, _) => _keyboardHook.IsEnabled = kbToggle.Checked;
+        kbToggle.CheckedChanged += (_, _) => _keyboard.IsEnabled = kbToggle.Checked;
         menu.Items.Add(kbToggle);
 
         menu.Items.Add(new WinForms.ToolStripSeparator());

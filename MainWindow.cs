@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.IO;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using XiaoheiDesktopPet.Controls;
@@ -15,26 +13,23 @@ namespace XiaoheiDesktopPet;
 /// - Pets sit and walk right on top of the Windows Taskbar (Shell_TrayWnd) while empty pixels stay 100% click-through.
 /// - The pastel bubble menu stays hidden until activated (right-click on any pet or via system tray) and auto-closes on outside click or Esc.
 /// </summary>
-public sealed class MainWindow : Window
+public sealed class MainWindow : Window, IDesktopStage
 {
     private readonly PetWorld _world;
     private readonly PetStageCanvas _stage;
     private readonly BubbleMenuPanel _bubbleMenu;
-    private readonly GlobalKeyboardHook _keyboardHook;
-    private readonly TrayIconService _trayIcon;
-    private readonly PetStudioLauncher _studioLauncher = new();
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
 
-    private double _lastFrameSeconds;
-    private double _lastTopmostSyncSeconds;
     private bool _walkInsideTaskbar = true; // True = true Taskbar Pet sitting directly ON the taskbar!
     private bool _spanAllScreens = true;    // True = span across all connected monitors!
     private bool _wasLeftMouseDownOutside;
     private Point _pointerDownPos;
     private bool _pointerMovedBeyondThreshold;
-    private bool _isExiting;
+    private bool _isClosingForExit;
 
-    public MainWindow()
+    public BubbleMenuStyle MenuStyle => _bubbleMenu.MenuStyle;
+    public bool SpanAllScreens => _spanAllScreens;
+
+    public MainWindow(PetWorld world)
     {
         Title = "Xiaohei Desktop Pet";
         WindowStyle = WindowStyle.None;
@@ -45,7 +40,7 @@ public sealed class MainWindow : Window
         ResizeMode = ResizeMode.NoResize;
         ShowActivated = false;
 
-        _world = new PetWorld();
+        _world = world;
         _stage = new PetStageCanvas(_world);
         _bubbleMenu = new BubbleMenuPanel(
             _world,
@@ -62,25 +57,6 @@ public sealed class MainWindow : Window
         _stage.MouseLeftButtonUp += OnStageMouseLeftButtonUp;
         _stage.MouseRightButtonUp += OnStageMouseRightButtonUp;
 
-        _keyboardHook = new GlobalKeyboardHook();
-        _keyboardHook.KeyPressed += () =>
-        {
-            Dispatcher.BeginInvoke(() => _world.OnGlobalKeyPressed());
-        };
-
-        _trayIcon = new TrayIconService(
-            _world,
-            _keyboardHook,
-            () => _bubbleMenu.ShowNear(new Point(_world.MainCat.X, _world.MainCat.CenterY), ActualWidth, ActualHeight),
-            () => _bubbleMenu.MenuStyle,
-            style => _bubbleMenu.SetMenuStyle(style),
-            () => _spanAllScreens,
-            SetSpanAllScreens,
-            SetWalkInsideTaskbar,
-            TogglePetVisibility,
-            ExitApplication,
-            LaunchPetStudio);
-
         Loaded += OnWindowLoaded;
         Deactivated += (_, _) => Win32Interop.EnsureAboveTaskbar(this);
         Closing += OnWindowClosing;
@@ -93,50 +69,65 @@ public sealed class MainWindow : Window
     {
         Win32Interop.ConfigureDesktopOverlayWindow(this);
         SyncToPrimaryScreen();
-
-        _keyboardHook.Start();
-        SpritePackLoader.Manager.AvailablePacksChanged += OnAvailablePacksChanged;
-        SpritePackLoader.Manager.ActivePackReloaded += OnActivePackReloaded;
-        SpritePackLoader.StartWatching();
-        _lastFrameSeconds = _clock.Elapsed.TotalSeconds;
-        _lastTopmostSyncSeconds = _lastFrameSeconds;
-        CompositionTarget.Rendering += OnCompositionRendering;
     }
 
     private void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!_isExiting)
+        if (!_isClosingForExit)
         {
             e.Cancel = true;
             Hide();
             return;
         }
 
-        CompositionTarget.Rendering -= OnCompositionRendering;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
-        SpritePackLoader.Manager.AvailablePacksChanged -= OnAvailablePacksChanged;
-        SpritePackLoader.Manager.ActivePackReloaded -= OnActivePackReloaded;
-        SpritePackLoader.StopWatching();
-        _keyboardHook.Dispose();
-        _trayIcon.Dispose();
     }
 
-    private void OnAvailablePacksChanged(object? sender, EventArgs e)
+    public void OpenBubbleMenu()
     {
-        Dispatcher.BeginInvoke(SpritePackLoader.RefreshSkins);
+        _bubbleMenu.ShowNear(new Point(_world.MainCat.X, _world.MainCat.CenterY), ActualWidth, ActualHeight);
     }
 
-    private void OnActivePackReloaded(object? sender, CharacterPackReloadedEventArgs e)
+    public void SetMenuStyle(BubbleMenuStyle style) => _bubbleMenu.SetMenuStyle(style);
+
+    bool IDesktopStage.IsVisible => Visibility == Visibility.Visible;
+
+    Point IDesktopStage.CursorPosition => Win32Interop.GetCursorPositionInDips(this);
+
+    void IDesktopStage.Open(Action onReady)
     {
-        Dispatcher.BeginInvoke(_stage.InvalidateVisual);
+        Loaded += (_, _) => onReady();
+        Show();
     }
+
+    void IDesktopStage.Show()
+    {
+        Show();
+        Win32Interop.EnsureAboveTaskbar(this);
+    }
+
+    void IDesktopStage.Hide()
+    {
+        _bubbleMenu.HideMenu();
+        Hide();
+    }
+
+    void IDesktopStage.Close()
+    {
+        _isClosingForExit = true;
+        Close();
+    }
+
+    void IDesktopStage.KeepOnTop() => Win32Interop.EnsureAboveTaskbar(this);
+
+    void IDesktopStage.Redraw() => _stage.InvalidateVisual();
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
         Dispatcher.BeginInvoke(SyncToPrimaryScreen);
     }
 
-    private void SetWalkInsideTaskbar(bool insideTaskbar)
+    public void SetWalkInsideTaskbar(bool insideTaskbar)
     {
         _walkInsideTaskbar = insideTaskbar;
         SyncToPrimaryScreen();
@@ -146,7 +137,7 @@ public sealed class MainWindow : Window
         _world.Sound.PlayPoke();
     }
 
-    private void SetSpanAllScreens(bool spanAllScreens)
+    public void SetSpanAllScreens(bool spanAllScreens)
     {
         _spanAllScreens = spanAllScreens;
         SyncToPrimaryScreen();
@@ -177,28 +168,8 @@ public sealed class MainWindow : Window
         _world.UpdateStageBounds(Width, Height, primaryFloorY, bands);
     }
 
-    private void OnCompositionRendering(object? sender, EventArgs e)
+    void IDesktopStage.HandlePolledInput(Point cursor)
     {
-        if (Visibility != Visibility.Visible)
-            return;
-
-        double now = _clock.Elapsed.TotalSeconds;
-        double dt = now - _lastFrameSeconds;
-        _lastFrameSeconds = now;
-        if (dt <= 0)
-            return;
-
-        // Keep pet at the outermost topmost layer (above all apps & Taskbar),
-        // automatically yielding right underneath any open taskbar/tray popup menu.
-        if (now - _lastTopmostSyncSeconds > 0.15)
-        {
-            _lastTopmostSyncSeconds = now;
-            Win32Interop.EnsureAboveTaskbar(this);
-        }
-
-        Point cursor = Win32Interop.GetCursorPositionInDips(this);
-        _world.CursorPos = cursor;
-
         // Allow cancelling slingshot aiming anytime via Esc
         if (_world.IsSlingshotAiming && Win32Interop.IsEscapePressed())
         {
@@ -227,9 +198,6 @@ public sealed class MainWindow : Window
         {
             _wasLeftMouseDownOutside = false;
         }
-
-        _world.Step(dt);
-        _stage.InvalidateVisual();
     }
 
     private void OnStageMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -318,45 +286,5 @@ public sealed class MainWindow : Window
         }
 
         e.Handled = true;
-    }
-
-    private void TogglePetVisibility()
-    {
-        Dispatcher.BeginInvoke(() =>
-        {
-            if (Visibility == Visibility.Visible)
-            {
-                _bubbleMenu.HideMenu();
-                Hide();
-            }
-            else
-            {
-                Show();
-                Win32Interop.EnsureAboveTaskbar(this);
-            }
-        });
-    }
-
-    private void LaunchPetStudio()
-    {
-        string activePackDir = Path.Combine(
-            SpritePackLoader.Manager.CharactersRootDirectory,
-            _world.CurrentSkin.Id);
-        StudioLaunchResult result = _studioLauncher.Launch(activePackDir);
-        string message = result.Succeeded
-            ? "🎨 Đang mở XiaoheiPetStudio..."
-            : (result.ErrorMessage ?? "Không thể mở XiaoheiPetStudio.");
-        Color color = result.Succeeded ? Color.FromRgb(56, 132, 198) : Color.FromRgb(198, 64, 82);
-        _world.SpawnFloatingText(_world.MainCat.X, _world.MainCat.HeadTopY - 22, message, color);
-    }
-
-    private void ExitApplication()
-    {
-        Dispatcher.BeginInvoke(() =>
-        {
-            _isExiting = true;
-            Close();
-            Application.Current?.Shutdown();
-        });
     }
 }

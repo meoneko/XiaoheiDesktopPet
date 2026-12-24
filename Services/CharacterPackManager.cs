@@ -6,7 +6,7 @@ namespace XiaoheiDesktopPet.Services;
 /// Manages dynamic character pack discovery, single-active-pack RAM eviction,
 /// Taskbar-appropriate DecodePixelHeight capping, and debounced hot-reload watching.
 /// </summary>
-public sealed class CharacterPackManager : IDisposable
+public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
 {
     public const int DefaultDecodePixelHeight = 256;
     public static readonly TimeSpan DefaultDebounceDelay = TimeSpan.FromMilliseconds(250);

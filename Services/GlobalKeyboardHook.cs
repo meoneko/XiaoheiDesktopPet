@@ -8,7 +8,7 @@ namespace XiaoheiDesktopPet.Services;
 /// cute pet bounce animations and optional typing sound effects while the user works.
 /// Never records, logs, or transmits keystrokes.
 /// </summary>
-public sealed class GlobalKeyboardHook : IDisposable
+public sealed class GlobalKeyboardHook : IKeyboardInput
 {
     private const int WH_KEYBOARD_LL = 13;
     private const int WM_KEYDOWN = 0x0100;
