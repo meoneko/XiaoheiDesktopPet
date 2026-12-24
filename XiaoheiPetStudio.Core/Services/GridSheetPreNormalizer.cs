@@ -93,6 +93,9 @@ public sealed class GridSheetPreNormalizer
             float targetAnchorY = WorkingPaddingPx + maxTop;
 
             var normalized = new List<SKBitmap>(cleanedCells.Count);
+            List<GridFrameLandmarks>? normalizedLandmarks = landmarks is not null
+                ? new List<GridFrameLandmarks>(cleanedCells.Count)
+                : null;
             try
             {
                 for (int i = 0; i < isolatedCells.Count; i++)
@@ -110,9 +113,24 @@ public sealed class GridSheetPreNormalizer
                         destTop + (src.Height * factor));
 
                     normalized.Add(RenderToWorkingCanvas(isolatedCells[i], src, dest, workWidth, workHeight));
+
+                    if ((normalizedLandmarks is not null) && (landmarks is not null) && (i < landmarks.Count))
+                    {
+                        normalizedLandmarks.Add(TransformLandmarksToWorkingCanvas(
+                            landmarks[i],
+                            cleanedCells[i].Width,
+                            cleanedCells[i].Height,
+                            src,
+                            dest,
+                            workWidth,
+                            workHeight));
+                    }
                 }
 
-                return new NormalizedGridCellSet(normalized, new SKPoint(targetAnchorX, targetAnchorY));
+                return new NormalizedGridCellSet(
+                    normalized,
+                    new SKPoint(targetAnchorX, targetAnchorY),
+                    normalizedLandmarks);
             }
             catch
             {
@@ -364,6 +382,40 @@ public sealed class GridSheetPreNormalizer
         }
 
         return (sorted[mid - 1] + sorted[mid]) * 0.5;
+    }
+
+    private static GridFrameLandmarks TransformLandmarksToWorkingCanvas(
+        GridFrameLandmarks raw,
+        int cellWidth,
+        int cellHeight,
+        SKRect srcBounds,
+        SKRect destRect,
+        int workWidth,
+        int workHeight)
+    {
+        GridFrameLandmarks clamped = raw.Clamp();
+        float scaleX = destRect.Width / Math.Max(1f, srcBounds.Width);
+        float scaleY = destRect.Height / Math.Max(1f, srcBounds.Height);
+
+        WalkNormalizedPoint MapPoint(WalkNormalizedPoint pt)
+        {
+            double px = pt.X * cellWidth;
+            double py = pt.Y * cellHeight;
+            double wx = destRect.Left + ((px - srcBounds.Left) * scaleX);
+            double wy = destRect.Top + ((py - srcBounds.Top) * scaleY);
+            return new WalkNormalizedPoint(wx / workWidth, wy / workHeight).Clamp();
+        }
+
+        return new GridFrameLandmarks
+        {
+            Head = MapPoint(clamped.Head),
+            Tail = MapPoint(clamped.Tail),
+            FrontLeftLeg = MapPoint(clamped.FrontLeftLeg),
+            FrontRightLeg = MapPoint(clamped.FrontRightLeg),
+            BackLeftLeg = MapPoint(clamped.BackLeftLeg),
+            BackRightLeg = MapPoint(clamped.BackRightLeg),
+            Anchor = MapPoint(clamped.Anchor)
+        };
     }
 
     private static SKBitmap RenderToWorkingCanvas(

@@ -12,14 +12,19 @@ public sealed class NormalizedGridCellSet : IDisposable
 {
     private bool _disposed;
 
-    public NormalizedGridCellSet(IReadOnlyList<SKBitmap> cells, SKPoint anchorInWorkingCanvas)
+    public NormalizedGridCellSet(
+        IReadOnlyList<SKBitmap> cells,
+        SKPoint anchorInWorkingCanvas,
+        IReadOnlyList<GridFrameLandmarks>? normalizedLandmarks = null)
     {
         Cells = cells ?? throw new ArgumentNullException(nameof(cells));
         AnchorInWorkingCanvas = anchorInWorkingCanvas;
+        NormalizedLandmarks = normalizedLandmarks;
     }
 
     public IReadOnlyList<SKBitmap> Cells { get; }
     public SKPoint AnchorInWorkingCanvas { get; }
+    public IReadOnlyList<GridFrameLandmarks>? NormalizedLandmarks { get; }
 
     public void Dispose()
     {

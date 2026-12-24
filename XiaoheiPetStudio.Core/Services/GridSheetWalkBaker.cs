@@ -73,7 +73,7 @@ public sealed class GridSheetWalkBaker
                     Keyframes = normalizedSet.Cells,
                     TargetFrameCount = targetFrameCount,
                     Loop = request.Loop,
-                    Landmarks = request.Landmarks,
+                    Landmarks = normalizedSet.NormalizedLandmarks,
                     AlphaCutoff = request.CleanupOptions.AlphaCutoff,
                     AutoFallbackToSource = request.AutoFallbackToSource,
                     Thresholds = request.QualityThresholds
