@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     private static readonly SKColor LightCheckerSecondary = new(0xD4, 0xD4, 0xDC);
 
     private readonly StudioWorkspaceService _workspace;
+    private readonly StudioProjectService _projectService = new();
+    private string? _currentProjectDirectory;
 
     public MainWindow()
     {
@@ -52,6 +54,7 @@ public partial class MainWindow : Window
     /// </summary>
     public void LoadStartupCharacterPack(string characterPackDirectory)
     {
+        _currentProjectDirectory = null;
         var loader = new CharacterPackLoaderService();
         LoadedCharacterPackInfo info = loader.LoadIntoWorkspace(characterPackDirectory, _workspace);
 
@@ -78,6 +81,33 @@ public partial class MainWindow : Window
         PreviewSurface.InvalidateVisual();
 
         StatusTextBlock.Text = $"Đã mở gói nhân vật '{info.DisplayName}' ({info.LoadedPartCount} ảnh bộ phận).";
+    }
+
+    /// <summary>
+    /// Loads a persisted Studio Project directory into the Studio workspace and syncs all UI controls.
+    /// </summary>
+    public void LoadStartupStudioProject(string projectDirectory)
+    {
+        StudioProjectOpenResult opened = _projectService.OpenProject(projectDirectory, _workspace);
+        _currentProjectDirectory = opened.ProjectDirectory;
+
+        CharacterIdTextBox.Text = opened.Manifest.CharacterId;
+        DisplayNameTextBox.Text = opened.Manifest.DisplayName;
+        ApplyCleanupOptionsToInputs(opened.Manifest.CleanupOptions);
+
+        DropHintText.Visibility = _workspace.CleanedPreviewBitmap is null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        RefreshPartOverridesList();
+        RiggingView.AttachWorkspace(_workspace);
+        MiniView.ReloadFromWorkspace();
+        WalkBakerTab.SyncFromWorkspace();
+        LivePreviewTab.ReloadAssets();
+        PreviewSurface.InvalidateVisual();
+
+        StatusTextBlock.Text =
+            $"Đã mở dự án '{opened.Manifest.DisplayName}' ({opened.LoadedPartOverrideCount} bộ phận ghi đè).";
     }
 
     protected override void OnClosed(EventArgs e)
@@ -198,6 +228,91 @@ public partial class MainWindow : Window
         {
             StatusTextBlock.Text = $"Không thể mở gói '{characterId}': {ex.Message}";
         }
+    }
+
+    private void OnOpenProjectClick(object sender, RoutedEventArgs e)
+    {
+        OpenFolderDialog dialog = CreateOpenFolderDialog(
+            "Chọn thư mục Studio Project",
+            _currentProjectDirectory,
+            StudioProjectService.ResolveDefaultProjectsRoot());
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            LoadStartupStudioProject(dialog.FolderName);
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Không thể mở dự án: {ex.Message}";
+        }
+    }
+
+    private void OnSaveProjectClick(object sender, RoutedEventArgs e)
+    {
+        string? targetDir = _currentProjectDirectory;
+        if (string.IsNullOrWhiteSpace(targetDir))
+        {
+            string defaultRoot = StudioProjectService.ResolveDefaultProjectsRoot();
+            string charId = string.IsNullOrWhiteSpace(CharacterIdTextBox.Text)
+                ? StudioProjectManifest.DefaultCharacterId
+                : CharacterIdTextBox.Text.Trim();
+            string suggestedDir = Path.Combine(defaultRoot, charId);
+
+            OpenFolderDialog dialog = CreateOpenFolderDialog(
+                "Chọn thư mục lưu Studio Project (ngoài thư mục Characters)",
+                suggestedDir,
+                defaultRoot);
+
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            targetDir = dialog.FolderName;
+        }
+
+        try
+        {
+            _workspace.RefreshPreview(ReadCleanupOptionsFromInputs());
+            WalkBakerTab.SyncToWorkspace();
+            StudioProjectManifest manifest = _projectService.SaveProject(
+                targetDir,
+                _workspace,
+                CharacterIdTextBox.Text,
+                DisplayNameTextBox.Text,
+                charactersRootDirectory: OutputFolderTextBox.Text);
+            _currentProjectDirectory = Path.GetFullPath(targetDir);
+
+            StatusTextBlock.Text = $"Đã lưu Studio Project '{manifest.DisplayName}' tại: {_currentProjectDirectory}";
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"Không thể lưu dự án: {ex.Message}";
+        }
+    }
+
+    private static OpenFolderDialog CreateOpenFolderDialog(string title, params string?[] preferredDirectories)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = title
+        };
+
+        foreach (string? candidate in preferredDirectories)
+        {
+            if (!string.IsNullOrWhiteSpace(candidate) && Directory.Exists(candidate))
+            {
+                dialog.InitialDirectory = candidate;
+                break;
+            }
+        }
+
+        return dialog;
     }
 
     private void OnBrowseRawImageClick(object sender, RoutedEventArgs e)
@@ -393,8 +508,22 @@ public partial class MainWindow : Window
         PartOverridesListBox.ItemsSource = lines;
     }
 
+    private void ApplyCleanupOptionsToInputs(ImageCleanupOptions? options)
+    {
+        if (options is null)
+        {
+            return;
+        }
+
+        int maxSize = options.TargetMaxWidth ?? options.TargetMaxHeight ?? DefaultMaxSize;
+        MaxSizeTextBox.Text = maxSize.ToString();
+        ToleranceTextBox.Text = options.BackgroundColorTolerance.ToString();
+        AntiHaloPassesTextBox.Text = options.AntiHaloPasses.ToString();
+    }
+
     private ImageCleanupOptions ReadCleanupOptionsFromInputs()
     {
+        ImageCleanupOptions existing = _workspace.CleanupOptions;
         int maxSize = ParsePositiveInt(MaxSizeTextBox.Text, DefaultMaxSize);
         int tolerance = ParseNonNegativeInt(ToleranceTextBox.Text, ImageCleanupOptions.DefaultBackgroundColorTolerance);
         int antiHaloPasses = ParseNonNegativeInt(AntiHaloPassesTextBox.Text, ImageCleanupOptions.DefaultAntiHaloPasses);
@@ -403,6 +532,11 @@ public partial class MainWindow : Window
         {
             BackgroundColorTolerance = tolerance,
             AntiHaloPasses = antiHaloPasses,
+            AntiHaloColorTolerance = existing.AntiHaloColorTolerance,
+            AlphaCutoff = existing.AlphaCutoff,
+            SkipBackgroundRemoval = existing.SkipBackgroundRemoval,
+            CropToContentBounds = existing.CropToContentBounds,
+            CropPaddingPixels = existing.CropPaddingPixels,
             TargetMaxWidth = maxSize,
             TargetMaxHeight = maxSize
         };

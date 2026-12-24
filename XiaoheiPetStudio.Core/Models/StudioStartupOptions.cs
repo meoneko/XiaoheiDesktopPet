@@ -6,4 +6,5 @@ namespace XiaoheiPetStudio.Models;
 public sealed class StudioStartupOptions
 {
     public string? CharacterDirectory { get; init; }
+    public string? ProjectDirectory { get; init; }
 }

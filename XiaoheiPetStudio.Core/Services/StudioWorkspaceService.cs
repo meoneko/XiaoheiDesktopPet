@@ -19,6 +19,7 @@ public sealed class StudioWorkspaceService : IDisposable
 
     private SKBitmap? _rawSourceBitmap;
     private SKBitmap? _cleanedPreviewBitmap;
+    private SKBitmap? _walkSourceBitmap;
     private WalkBakeResult? _bakedWalkSheet;
     private bool _disposed;
 
@@ -31,6 +32,8 @@ public sealed class StudioWorkspaceService : IDisposable
     public string? RawSourcePath { get; private set; }
     public SKBitmap? RawSourceBitmap => _rawSourceBitmap;
     public SKBitmap? CleanedPreviewBitmap => _cleanedPreviewBitmap;
+    public string? WalkSourcePath { get; private set; }
+    public SKBitmap? WalkSourceBitmap => _walkSourceBitmap;
     public ImageCleanupOptions CleanupOptions { get; private set; } = new()
     {
         TargetMaxWidth = 320,
@@ -40,6 +43,7 @@ public sealed class StudioWorkspaceService : IDisposable
     public CharacterRigConfig RigConfig { get; set; } = new();
     public PartSplitBounds SplitBounds { get; set; } = new();
     public bool EnableAutoSplit { get; set; } = true;
+    public WalkProjectSettings WalkSettings { get; set; } = new();
     public WalkBakeResult? BakedWalkSheet => _bakedWalkSheet;
 
     public void SetBakedWalkSheet(WalkBakeResult result)
@@ -71,6 +75,48 @@ public sealed class StudioWorkspaceService : IDisposable
         RawSourcePath = filePath;
 
         RefreshPreview(CleanupOptions);
+    }
+
+    public void ClearRawSource()
+    {
+        ThrowIfDisposed();
+        _rawSourceBitmap?.Dispose();
+        _rawSourceBitmap = null;
+        _cleanedPreviewBitmap?.Dispose();
+        _cleanedPreviewBitmap = null;
+        RawSourcePath = null;
+    }
+
+    public void LoadWalkSourceImage(string filePath)
+    {
+        ThrowIfDisposed();
+
+        SKBitmap decoded = DecodeBitmapFromFile(filePath);
+        _walkSourceBitmap?.Dispose();
+        _walkSourceBitmap = decoded;
+        WalkSourcePath = filePath;
+    }
+
+    public void SetWalkSourceBitmap(SKBitmap bitmap, string? sourcePath = null)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(bitmap);
+
+        if (!ReferenceEquals(_walkSourceBitmap, bitmap))
+        {
+            _walkSourceBitmap?.Dispose();
+            _walkSourceBitmap = bitmap.Copy();
+        }
+
+        WalkSourcePath = sourcePath;
+    }
+
+    public void ClearWalkSource()
+    {
+        ThrowIfDisposed();
+        _walkSourceBitmap?.Dispose();
+        _walkSourceBitmap = null;
+        WalkSourcePath = null;
     }
 
     public void RefreshPreview(ImageCleanupOptions options)
@@ -116,6 +162,18 @@ public sealed class StudioWorkspaceService : IDisposable
         return true;
     }
 
+    public void ClearPartOverrides()
+    {
+        ThrowIfDisposed();
+
+        foreach (var item in _partOverrides.Values)
+        {
+            item.Bitmap.Dispose();
+        }
+
+        _partOverrides.Clear();
+    }
+
     /// <summary>
     /// Builds a cleaned (de-fringed when requested) preview of an imported part override.
     /// Returns null when no override exists. The caller owns and disposes the returned bitmap.
@@ -142,6 +200,12 @@ public sealed class StudioWorkspaceService : IDisposable
         };
 
         return _cleanupService.Process(existing.Bitmap, options);
+    }
+
+    public SKBitmap? GetPartOverrideBitmap(CharacterPartKind kind)
+    {
+        ThrowIfDisposed();
+        return _partOverrides.TryGetValue(kind, out var existing) ? existing.Bitmap : null;
     }
 
     public IReadOnlyList<PartOverrideEntry> GetPartOverrides()
@@ -205,6 +269,8 @@ public sealed class StudioWorkspaceService : IDisposable
         _rawSourceBitmap = null;
         _cleanedPreviewBitmap?.Dispose();
         _cleanedPreviewBitmap = null;
+        _walkSourceBitmap?.Dispose();
+        _walkSourceBitmap = null;
         _bakedWalkSheet?.Dispose();
         _bakedWalkSheet = null;
 

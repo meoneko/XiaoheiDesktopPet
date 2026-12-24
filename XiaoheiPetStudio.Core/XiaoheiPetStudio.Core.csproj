@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>XiaoheiPetStudio.Core</RootNamespace>
+    <AssemblyName>XiaoheiPetStudio.Core</AssemblyName>
+    <Version>1.0.0</Version>
+    <Description>Headless SkiaSharp authoring, baking, preview, and Studio Project core library for XiaoheiPetStudio.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XiaoheiDesktopPet.Contracts\XiaoheiDesktopPet.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+  </ItemGroup>
+
+</Project>

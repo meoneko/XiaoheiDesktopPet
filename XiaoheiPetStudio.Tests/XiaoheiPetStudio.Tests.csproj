@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\XiaoheiDesktopPet.Contracts\XiaoheiDesktopPet.Contracts.csproj" />
+    <ProjectReference Include="..\XiaoheiPetStudio.Core\XiaoheiPetStudio.Core.csproj" />
     <ProjectReference Include="..\XiaoheiPetStudio\XiaoheiPetStudio.csproj" />
     <ProjectReference Include="..\XiaoheiDesktopPet.csproj" />
   </ItemGroup>

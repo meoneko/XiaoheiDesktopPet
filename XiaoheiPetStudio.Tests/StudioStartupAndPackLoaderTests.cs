@@ -50,9 +50,25 @@ public sealed class StudioStartupAndPackLoaderTests : IDisposable
 
         var positionalResult = StudioStartupArgumentParser.Parse(new[] { @"C:\Pets\ginger" });
         Assert.Equal(@"C:\Pets\ginger", positionalResult.CharacterDirectory);
+        Assert.Null(positionalResult.ProjectDirectory);
+
+        var projectFlagResult = StudioStartupArgumentParser.Parse(new[] { "--project", @"C:\Projects\calico" });
+        Assert.Equal(@"C:\Projects\calico", projectFlagResult.ProjectDirectory);
+        Assert.Null(projectFlagResult.CharacterDirectory);
+
+        var projectEqualsResult = StudioStartupArgumentParser.Parse(new[] { "--project=C:\\Projects\\xiaohei" });
+        Assert.Equal(@"C:\Projects\xiaohei", projectEqualsResult.ProjectDirectory);
+
+        string studioProjectDir = Path.Combine(_tempRoot, "calico-project");
+        Directory.CreateDirectory(studioProjectDir);
+        File.WriteAllText(Path.Combine(studioProjectDir, StudioProjectManifest.ManifestFileName), "{}");
+        var positionalProjectResult = StudioStartupArgumentParser.Parse(new[] { studioProjectDir });
+        Assert.Equal(studioProjectDir, positionalProjectResult.ProjectDirectory);
+        Assert.Null(positionalProjectResult.CharacterDirectory);
 
         var emptyResult = StudioStartupArgumentParser.Parse(Array.Empty<string>());
         Assert.Null(emptyResult.CharacterDirectory);
+        Assert.Null(emptyResult.ProjectDirectory);
     }
 
     [Fact]

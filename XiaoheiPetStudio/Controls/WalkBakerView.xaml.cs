@@ -56,6 +56,76 @@ public partial class WalkBakerView : UserControl
         BakedStripCanvas?.InvalidateVisual();
     }
 
+    public void SyncToWorkspace()
+    {
+        if (_workspace is null)
+        {
+            return;
+        }
+
+        WalkProjectSettings existing = _workspace.WalkSettings;
+        _workspace.WalkSettings = new WalkProjectSettings
+        {
+            BakeMode = CurrentMode,
+            BoneRig = _boneRig,
+            EyeSockets = _eyeSockets,
+            EyeTrackingInWalk = EyeTrackingCheckBox.IsChecked == true,
+            RequiresBackgroundRemoval = RemoveBackgroundCheckBox.IsChecked == true,
+            FrameCount = ParsePositiveInt(FrameCountTextBox.Text, WalkMeshBakeRequest.DefaultFrameCount),
+            Fps = ParsePositiveInt(FpsTextBox.Text, WalkMeshBakeRequest.DefaultFps),
+            FrameWidth = ParsePositiveInt(FrameWidthTextBox.Text, WalkMeshBakeRequest.DefaultFrameWidth),
+            FrameHeight = ParsePositiveInt(FrameHeightTextBox.Text, WalkMeshBakeRequest.DefaultFrameHeight),
+            GridColumns = ParsePositiveInt(GridColumnsTextBox.Text, WalkSheetImportRequest.DefaultColumns),
+            GridRows = ParsePositiveInt(GridRowsTextBox.Text, WalkSheetImportRequest.DefaultRows),
+            SourceImageRelativePath = existing.SourceImageRelativePath,
+            OptimizationStylePreset = existing.OptimizationStylePreset,
+            OptimizationSeed = existing.OptimizationSeed,
+            GaitParameters = new System.Collections.Generic.Dictionary<string, double>(existing.GaitParameters),
+            OptimizationObjectiveWeights = new System.Collections.Generic.Dictionary<string, double>(
+                existing.OptimizationObjectiveWeights)
+        };
+    }
+
+    public void SyncFromWorkspace()
+    {
+        if (_workspace is null)
+        {
+            return;
+        }
+
+        WalkProjectSettings settings = _workspace.WalkSettings;
+        _boneRig = settings.BoneRig ?? new WalkBoneRig();
+        _eyeSockets = settings.EyeSockets ?? new WalkEyeSocketSpec();
+
+        if (settings.BakeMode == WalkBakeMode.SheetImport)
+        {
+            SheetImportModeRadio.IsChecked = true;
+        }
+        else
+        {
+            MeshBoneModeRadio.IsChecked = true;
+        }
+
+        EyeTrackingCheckBox.IsChecked = settings.EyeTrackingInWalk;
+        RemoveBackgroundCheckBox.IsChecked = settings.RequiresBackgroundRemoval;
+        FrameCountTextBox.Text = settings.FrameCount.ToString();
+        FpsTextBox.Text = settings.Fps.ToString();
+        FrameWidthTextBox.Text = settings.FrameWidth.ToString();
+        FrameHeightTextBox.Text = settings.FrameHeight.ToString();
+        GridColumnsTextBox.Text = settings.GridColumns.ToString();
+        GridRowsTextBox.Text = settings.GridRows.ToString();
+
+        _sourceBitmap?.Dispose();
+        _sourceBitmap = _workspace.WalkSourceBitmap?.Copy();
+        SourceDropHintText.Visibility = _sourceBitmap is null ? Visibility.Visible : Visibility.Collapsed;
+        StripPreviewHintText.Visibility = _workspace.BakedWalkSheet is null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        SourceCanvas?.InvalidateVisual();
+        BakedStripCanvas?.InvalidateVisual();
+    }
+
     public void DisposeResources()
     {
         _sourceBitmap?.Dispose();
@@ -128,6 +198,7 @@ public partial class WalkBakerView : UserControl
 
             _sourceBitmap?.Dispose();
             _sourceBitmap = decoded;
+            _workspace?.SetWalkSourceBitmap(decoded, filePath);
             SourceDropHintText.Visibility = Visibility.Collapsed;
             SourceCanvas.InvalidateVisual();
 

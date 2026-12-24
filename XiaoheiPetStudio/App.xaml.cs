@@ -16,7 +16,11 @@ public partial class App : Application
 
         StudioStartupOptions options = StudioStartupArgumentParser.Parse(e.Args);
         var mainWindow = new MainWindow();
-        if (!string.IsNullOrWhiteSpace(options.CharacterDirectory))
+        if (!string.IsNullOrWhiteSpace(options.ProjectDirectory))
+        {
+            mainWindow.LoadStartupStudioProject(options.ProjectDirectory);
+        }
+        else if (!string.IsNullOrWhiteSpace(options.CharacterDirectory))
         {
             mainWindow.LoadStartupCharacterPack(options.CharacterDirectory);
         }
