@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>XiaoheiPetStudio.Tests</RootNamespace>
+    <AssemblyName>XiaoheiPetStudio.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XiaoheiDesktopPet.Contracts\XiaoheiDesktopPet.Contracts.csproj" />
+    <ProjectReference Include="..\XiaoheiPetStudio.Core\XiaoheiPetStudio.Core.csproj" />
+    <ProjectReference Include="..\XiaoheiPetStudio\XiaoheiPetStudio.csproj" />
+    <ProjectReference Include="..\XiaoheiPetStudio.Host\XiaoheiPetStudio.Host.csproj" />
+    <ProjectReference Include="..\XiaoheiDesktopPet.csproj" />
+  </ItemGroup>
+
+</Project>

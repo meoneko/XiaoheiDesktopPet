@@ -24,10 +24,12 @@ public sealed class TrayIconService : IDisposable
     private readonly Action<bool> _setWalkInsideTaskbar;
     private readonly Action _toggleVisibility;
     private readonly Action _exitApp;
+    private readonly Action? _openPetStudio;
     private WinForms.ToolStripMenuItem? _nekoCardMenuItem;
     private WinForms.ToolStripMenuItem? _radialWheelMenuItem;
     private WinForms.ToolStripMenuItem? _allScreensMenuItem;
     private WinForms.ToolStripMenuItem? _primaryScreenMenuItem;
+    private WinForms.ToolStripMenuItem? _skinsMenuItem;
     private bool _disposed;
 
     public bool IsMenuOpen => _contextMenu.Visible;
@@ -42,7 +44,8 @@ public sealed class TrayIconService : IDisposable
         Action<bool> setSpanAllScreens,
         Action<bool> setWalkInsideTaskbar,
         Action toggleVisibility,
-        Action exitApp)
+        Action exitApp,
+        Action? openPetStudio = null)
     {
         _world = world;
         _keyboardHook = keyboardHook;
@@ -54,6 +57,7 @@ public sealed class TrayIconService : IDisposable
         _setWalkInsideTaskbar = setWalkInsideTaskbar;
         _toggleVisibility = toggleVisibility;
         _exitApp = exitApp;
+        _openPetStudio = openPetStudio;
 
         _contextMenu = BuildContextMenu();
         _contextMenu.Opening += (_, _) => SyncMenuChecks();
@@ -113,15 +117,10 @@ public sealed class TrayIconService : IDisposable
         tricksItem.DropDownItems.Add("💤 Ngủ trưa", null, (_, _) => RunUi(() => _world.TriggerNapTime()));
         menu.Items.Add(tricksItem);
 
-        // Skins
-        var skinsItem = new WinForms.ToolStripMenuItem("🎨 Đổi Skin / Màu lông");
-        for (int i = 0; i < PetSkin.BuiltInSkins.Count; i++)
-        {
-            int idx = i;
-            var skin = PetSkin.BuiltInSkins[i];
-            skinsItem.DropDownItems.Add(skin.Name, null, (_, _) => RunUi(() => _world.SelectSkin(idx)));
-        }
-        menu.Items.Add(skinsItem);
+        // Skins (populated dynamically so newly dropped character packs appear without restarting)
+        _skinsMenuItem = new WinForms.ToolStripMenuItem("🎨 Đổi Skin / Màu lông");
+        RebuildSkinsSubMenu();
+        menu.Items.Add(_skinsMenuItem);
 
         // Pet Count (3 - 12)
         var countItem = new WinForms.ToolStripMenuItem("🐾 Số lượng bé nhỏ (3–12)");
@@ -150,6 +149,11 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(kbToggle);
 
         menu.Items.Add(new WinForms.ToolStripSeparator());
+        if (_openPetStudio != null)
+        {
+            menu.Items.Add("🎨 Mở XiaoheiPetStudio", null, (_, _) => RunUi(_openPetStudio));
+        }
+
         menu.Items.Add("📣 Gọi tất cả về", null, (_, _) => RunUi(() => _world.RecallAll()));
         menu.Items.Add("👁️ Ẩn / Hiện thú cưng", null, (_, _) => _toggleVisibility());
         menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -170,7 +174,34 @@ public sealed class TrayIconService : IDisposable
         if (_allScreensMenuItem != null)
             _allScreensMenuItem.Checked = spanAll;
         if (_primaryScreenMenuItem != null)
+        {
             _primaryScreenMenuItem.Checked = !spanAll;
+        }
+
+        RebuildSkinsSubMenu();
+    }
+
+    private void RebuildSkinsSubMenu()
+    {
+        if (_skinsMenuItem == null)
+        {
+            return;
+        }
+
+        SpritePackLoader.RefreshSkins();
+        _skinsMenuItem.DropDownItems.Clear();
+
+        IReadOnlyList<PetSkin> skins = SpritePackLoader.Skins;
+        for (int i = 0; i < skins.Count; i++)
+        {
+            int idx = i;
+            PetSkin skin = skins[i];
+            var item = new WinForms.ToolStripMenuItem(skin.Name, null, (_, _) => RunUi(() => _world.SelectSkin(idx)))
+            {
+                Checked = idx == _world.CurrentSkinIndex
+            };
+            _skinsMenuItem.DropDownItems.Add(item);
+        }
     }
 
     private static void RunUi(Action action)

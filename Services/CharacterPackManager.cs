@@ -1,0 +1,323 @@
+using System.IO;
+
+namespace XiaoheiDesktopPet.Services;
+
+/// <summary>
+/// Manages dynamic character pack discovery, single-active-pack RAM eviction,
+/// Taskbar-appropriate DecodePixelHeight capping, and debounced hot-reload watching.
+/// </summary>
+public sealed class CharacterPackManager : IDisposable
+{
+    public const int DefaultDecodePixelHeight = 256;
+    public static readonly TimeSpan DefaultDebounceDelay = TimeSpan.FromMilliseconds(250);
+
+    private readonly object _gate = new();
+    private readonly CharacterPackDiskReader _diskReader;
+    private readonly IDebounceScheduler _debounceScheduler;
+    private readonly bool _ownsDebounceScheduler;
+    private readonly TimeSpan _debounceDelay;
+
+    private CharacterSpritePack? _activePack;
+    private string? _activePackId;
+    private FileSystemWatcher? _watcher;
+    private bool _disposed;
+
+    public string CharactersRootDirectory { get; }
+    public int MaxDecodePixelHeight { get; }
+
+    public int ResidentPackCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _activePack != null ? 1 : 0;
+            }
+        }
+    }
+
+    public string? ActivePackId
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _activePackId;
+            }
+        }
+    }
+
+    public event EventHandler<CharacterPackReloadedEventArgs>? ActivePackReloaded;
+    public event EventHandler? AvailablePacksChanged;
+
+    public CharacterPackManager(
+        string charactersRootDirectory,
+        int maxDecodePixelHeight = DefaultDecodePixelHeight,
+        TimeSpan? debounceDelay = null,
+        IDebounceScheduler? debounceScheduler = null)
+    {
+        if (string.IsNullOrWhiteSpace(charactersRootDirectory))
+        {
+            throw new ArgumentException("Characters root directory must be provided.", nameof(charactersRootDirectory));
+        }
+
+        if (maxDecodePixelHeight <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxDecodePixelHeight), "DecodePixelHeight must be positive.");
+        }
+
+        CharactersRootDirectory = charactersRootDirectory;
+        MaxDecodePixelHeight = maxDecodePixelHeight;
+        _diskReader = new CharacterPackDiskReader(maxDecodePixelHeight);
+        _debounceDelay = debounceDelay ?? DefaultDebounceDelay;
+
+        if (debounceScheduler != null)
+        {
+            _debounceScheduler = debounceScheduler;
+            _ownsDebounceScheduler = false;
+        }
+        else
+        {
+            _debounceScheduler = new TimerDebounceScheduler();
+            _ownsDebounceScheduler = true;
+        }
+    }
+
+    /// <summary>
+    /// Scans the characters root directory for valid character packs without decoding their bitmaps.
+    /// </summary>
+    public IReadOnlyList<DiscoveredCharacterPack> DiscoverPacks()
+    {
+        var discovered = new List<DiscoveredCharacterPack>();
+        if (!Directory.Exists(CharactersRootDirectory))
+        {
+            return discovered;
+        }
+
+        string[] directories;
+        try
+        {
+            directories = Directory.GetDirectories(CharactersRootDirectory);
+        }
+        catch
+        {
+            return discovered;
+        }
+
+        Array.Sort(directories, StringComparer.OrdinalIgnoreCase);
+
+        foreach (string dir in directories)
+        {
+            DiscoveredCharacterPack? entry = _diskReader.TryInspectPackDirectory(dir);
+            if (entry != null)
+            {
+                discovered.Add(entry);
+            }
+        }
+
+        return discovered;
+    }
+
+    /// <summary>
+    /// Returns the active pack for <paramref name="skinId"/>, evicting any previously cached pack
+    /// so at most one character pack is resident in memory at any time.
+    /// </summary>
+    public CharacterSpritePack? GetPack(string skinId)
+    {
+        if (string.IsNullOrWhiteSpace(skinId))
+        {
+            EvictAll();
+            return null;
+        }
+
+        lock (_gate)
+        {
+            if ((_activePack != null) && string.Equals(_activePackId, skinId, StringComparison.OrdinalIgnoreCase))
+            {
+                return _activePack;
+            }
+
+            // Single-active-pack memory policy: always evict previous pack before decoding the next.
+            _activePack = null;
+            _activePackId = null;
+
+            CharacterSpritePack? loaded = _diskReader.TryLoadPack(CharactersRootDirectory, skinId);
+            if (loaded != null)
+            {
+                _activePack = loaded;
+                _activePackId = skinId;
+            }
+
+            return loaded;
+        }
+    }
+
+    /// <summary>
+    /// Evicts any currently resident pack from the cache.
+    /// </summary>
+    public void EvictAll()
+    {
+        lock (_gate)
+        {
+            _activePack = null;
+            _activePackId = null;
+        }
+    }
+
+    /// <summary>
+    /// Starts watching the characters directory for rig.json, anim.json, sprite, and folder changes.
+    /// </summary>
+    public void StartWatching()
+    {
+        lock (_gate)
+        {
+            if (_disposed || (_watcher != null))
+            {
+                return;
+            }
+
+            if (!Directory.Exists(CharactersRootDirectory))
+            {
+                return;
+            }
+
+            var watcher = new FileSystemWatcher(CharactersRootDirectory)
+            {
+                IncludeSubdirectories = true,
+                NotifyFilter = NotifyFilters.LastWrite
+                    | NotifyFilters.FileName
+                    | NotifyFilters.DirectoryName
+                    | NotifyFilters.CreationTime
+                    | NotifyFilters.Size
+            };
+
+            watcher.Changed += OnWatcherEvent;
+            watcher.Created += OnWatcherEvent;
+            watcher.Deleted += OnWatcherEvent;
+            watcher.Renamed += OnWatcherRenamed;
+            watcher.EnableRaisingEvents = true;
+
+            _watcher = watcher;
+        }
+    }
+
+    /// <summary>
+    /// Stops watching the characters directory.
+    /// </summary>
+    public void StopWatching()
+    {
+        lock (_gate)
+        {
+            if (_watcher == null)
+            {
+                return;
+            }
+
+            _watcher.EnableRaisingEvents = false;
+            _watcher.Changed -= OnWatcherEvent;
+            _watcher.Created -= OnWatcherEvent;
+            _watcher.Deleted -= OnWatcherEvent;
+            _watcher.Renamed -= OnWatcherRenamed;
+            _watcher.Dispose();
+            _watcher = null;
+        }
+    }
+
+    private void OnWatcherEvent(object sender, FileSystemEventArgs e)
+    {
+        if (IsRelevantPath(e.FullPath))
+        {
+            ScheduleDebouncedReload();
+        }
+    }
+
+    private void OnWatcherRenamed(object sender, RenamedEventArgs e)
+    {
+        if (IsRelevantPath(e.FullPath) || IsRelevantPath(e.OldFullPath))
+        {
+            ScheduleDebouncedReload();
+        }
+    }
+
+    private static bool IsRelevantPath(string fullPath)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath))
+        {
+            return false;
+        }
+
+        string fileName = Path.GetFileName(fullPath);
+        if (string.Equals(fileName, "rig.json", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fileName, "anim.json", StringComparison.OrdinalIgnoreCase)
+            || fileName.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // Directory additions/removals directly under CharactersRootDirectory have no extension.
+        return string.IsNullOrEmpty(Path.GetExtension(fileName));
+    }
+
+    private void ScheduleDebouncedReload()
+    {
+        _debounceScheduler.Schedule(_debounceDelay, ExecuteDebouncedReload);
+    }
+
+    private void ExecuteDebouncedReload()
+    {
+        string? activeId;
+        CharacterSpritePack? reloadedPack = null;
+
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            activeId = _activePackId;
+            if (!string.IsNullOrWhiteSpace(activeId))
+            {
+                _activePack = null;
+                reloadedPack = _diskReader.TryLoadPack(CharactersRootDirectory, activeId);
+                if (reloadedPack != null)
+                {
+                    _activePack = reloadedPack;
+                }
+                else
+                {
+                    _activePackId = null;
+                }
+            }
+        }
+
+        AvailablePacksChanged?.Invoke(this, EventArgs.Empty);
+
+        if (!string.IsNullOrWhiteSpace(activeId))
+        {
+            ActivePackReloaded?.Invoke(this, new CharacterPackReloadedEventArgs(activeId, reloadedPack));
+        }
+    }
+
+    public void Dispose()
+    {
+        StopWatching();
+
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _activePack = null;
+            _activePackId = null;
+        }
+
+        if (_ownsDebounceScheduler)
+        {
+            _debounceScheduler.Dispose();
+        }
+    }
+}

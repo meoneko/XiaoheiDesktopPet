@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using XiaoheiDesktopPet.Controls;
@@ -21,6 +22,7 @@ public sealed class MainWindow : Window
     private readonly BubbleMenuPanel _bubbleMenu;
     private readonly GlobalKeyboardHook _keyboardHook;
     private readonly TrayIconService _trayIcon;
+    private readonly PetStudioLauncher _studioLauncher = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     private double _lastFrameSeconds;
@@ -76,7 +78,8 @@ public sealed class MainWindow : Window
             SetSpanAllScreens,
             SetWalkInsideTaskbar,
             TogglePetVisibility,
-            ExitApplication);
+            ExitApplication,
+            LaunchPetStudio);
 
         Loaded += OnWindowLoaded;
         Deactivated += (_, _) => Win32Interop.EnsureAboveTaskbar(this);
@@ -92,6 +95,9 @@ public sealed class MainWindow : Window
         SyncToPrimaryScreen();
 
         _keyboardHook.Start();
+        SpritePackLoader.Manager.AvailablePacksChanged += OnAvailablePacksChanged;
+        SpritePackLoader.Manager.ActivePackReloaded += OnActivePackReloaded;
+        SpritePackLoader.StartWatching();
         _lastFrameSeconds = _clock.Elapsed.TotalSeconds;
         _lastTopmostSyncSeconds = _lastFrameSeconds;
         CompositionTarget.Rendering += OnCompositionRendering;
@@ -108,8 +114,21 @@ public sealed class MainWindow : Window
 
         CompositionTarget.Rendering -= OnCompositionRendering;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SpritePackLoader.Manager.AvailablePacksChanged -= OnAvailablePacksChanged;
+        SpritePackLoader.Manager.ActivePackReloaded -= OnActivePackReloaded;
+        SpritePackLoader.StopWatching();
         _keyboardHook.Dispose();
         _trayIcon.Dispose();
+    }
+
+    private void OnAvailablePacksChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(SpritePackLoader.RefreshSkins);
+    }
+
+    private void OnActivePackReloaded(object? sender, CharacterPackReloadedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(_stage.InvalidateVisual);
     }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
@@ -316,6 +335,19 @@ public sealed class MainWindow : Window
                 Win32Interop.EnsureAboveTaskbar(this);
             }
         });
+    }
+
+    private void LaunchPetStudio()
+    {
+        string activePackDir = Path.Combine(
+            SpritePackLoader.Manager.CharactersRootDirectory,
+            _world.CurrentSkin.Id);
+        StudioLaunchResult result = _studioLauncher.Launch(activePackDir);
+        string message = result.Succeeded
+            ? "🎨 Đang mở XiaoheiPetStudio..."
+            : (result.ErrorMessage ?? "Không thể mở XiaoheiPetStudio.");
+        Color color = result.Succeeded ? Color.FromRgb(56, 132, 198) : Color.FromRgb(198, 64, 82);
+        _world.SpawnFloatingText(_world.MainCat.X, _world.MainCat.HeadTopY - 22, message, color);
     }
 
     private void ExitApplication()

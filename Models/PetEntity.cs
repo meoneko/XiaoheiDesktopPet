@@ -46,8 +46,18 @@ public sealed class PetEntity
     // Autonomous AI & animation phase
     public double StateTimer { get; set; }
     public double WalkPhase { get; set; }
+    public double WalkDistance { get; set; }
+    public double WalkCycleProgress { get; set; }
+    public double TargetWalkVx { get; set; }
+    public double WalkStartVx { get; set; }
+    public double WalkTransitionElapsed { get; set; }
+    public double WalkTransitionDuration { get; set; }
+    public WalkTransitionKind WalkTransitionKind { get; set; }
     public double TailPhase { get; set; }
     public double PeekProgress { get; set; } // 0 = standing normal, 1 = ducked down peeking from taskbar
+
+    // Full 9-bone 60fps skeletal animation rig pose
+    public PetRigPose RigPose { get; } = new();
 
     // Tower stacking & formation indices
     public int StackIndex { get; set; } = -1; // 0 = directly on top of main cat's head
