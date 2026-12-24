@@ -319,4 +319,26 @@ public sealed class CharacterPackManagerTests : IDisposable
         Assert.Equal(builtInXiaohei.BodyColor, resolvedXiaohei.BodyColor);
         Assert.True(registry.Skins.Count >= PetSkin.BuiltInSkins.Count);
     }
+
+    [Fact]
+    public void SpritePackLoader_prefers_workspace_assets_over_bin_output_copy_for_live_hot_reload()
+    {
+        string workspaceRoot = Path.Combine(_tempRoot, "dev_repo");
+        string workspaceChars = Path.Combine(workspaceRoot, "Assets", "Characters");
+        string binDir = Path.Combine(workspaceRoot, "bin", "Debug", "net8.0-windows");
+        string binChars = Path.Combine(binDir, "Assets", "Characters");
+        Directory.CreateDirectory(workspaceChars);
+        Directory.CreateDirectory(binChars);
+        File.WriteAllText(Path.Combine(workspaceRoot, "XiaoheiDesktopPet.csproj"), "<Project />");
+
+        string resolvedDev = SpritePackLoader.ResolveDefaultCharactersRoot(binDir, binDir);
+        Assert.Equal(Path.GetFullPath(workspaceChars), Path.GetFullPath(resolvedDev));
+
+        string standaloneDir = Path.Combine(_tempRoot, "published_app");
+        string standaloneChars = Path.Combine(standaloneDir, "Assets", "Characters");
+        Directory.CreateDirectory(standaloneChars);
+
+        string resolvedStandalone = SpritePackLoader.ResolveDefaultCharactersRoot(standaloneDir, _tempRoot);
+        Assert.Equal(Path.GetFullPath(standaloneChars), Path.GetFullPath(resolvedStandalone));
+    }
 }
