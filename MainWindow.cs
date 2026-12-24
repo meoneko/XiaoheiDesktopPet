@@ -132,7 +132,7 @@ public sealed class MainWindow : Window, IDesktopStage
         _walkInsideTaskbar = insideTaskbar;
         SyncToPrimaryScreen();
 
-        string label = insideTaskbar ? "📌 Ngồi trên thanh Taskbar!" : "⬆️ Đứng mép trên Taskbar!";
+        string label = insideTaskbar ? "Ngồi trên thanh Taskbar!" : "Đứng mép trên Taskbar!";
         _world.SpawnFloatingText(_world.MainCat.X, _world.MainCat.HeadTopY - 22, label, Color.FromRgb(42, 112, 168));
         _world.Sound.PlayPoke();
     }
@@ -142,7 +142,7 @@ public sealed class MainWindow : Window, IDesktopStage
         _spanAllScreens = spanAllScreens;
         SyncToPrimaryScreen();
 
-        string label = spanAllScreens ? "🖥️ Chạy trên tất cả màn hình!" : "🖥️ Chỉ chạy màn hình chính!";
+        string label = spanAllScreens ? "Chạy trên tất cả màn hình!" : "Chỉ chạy màn hình chính!";
         _world.SpawnFloatingText(_world.MainCat.X, _world.MainCat.HeadTopY - 22, label, Color.FromRgb(56, 132, 198));
         _world.Sound.PlayPoke();
     }

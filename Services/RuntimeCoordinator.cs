@@ -121,7 +121,7 @@ public sealed class RuntimeCoordinator
             World.CurrentSkin.Id);
         StudioLaunchResult result = _studioLauncher.Launch(activePackDir);
         string message = result.Succeeded
-            ? "🎨 Đang mở XiaoheiPetStudio..."
+            ? "Đang mở XiaoheiPetStudio..."
             : (result.ErrorMessage ?? "Không thể mở XiaoheiPetStudio.");
         Color color = result.Succeeded ? Color.FromRgb(56, 132, 198) : Color.FromRgb(198, 64, 82);
         World.SpawnFloatingText(World.MainCat.X, World.MainCat.HeadTopY - 22, message, color);
