@@ -16,6 +16,7 @@ namespace XiaoheiPetStudio.Host.Services;
 public sealed class NamedPipeDaemonClient
 {
     private const int InitialConnectTimeoutMs = 250;
+    private const int SyncProbeTimeoutMs = 150;
     private const int RetryConnectTimeoutMs = 200;
     private const int StartupTimeoutMs = 6000;
     private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
@@ -80,22 +81,39 @@ public sealed class NamedPipeDaemonClient
         int idleSeconds,
         CancellationToken cancellationToken)
     {
+        // Keep OS Mutex strictly synchronous on one thread — never hold a Mutex across await.
+        NamedPipeClientStream? existing = EnsureDaemonStartedSynchronously(pipeName, idleSeconds);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        return await WaitForDaemonAsync(pipeName, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static NamedPipeClientStream? EnsureDaemonStartedSynchronously(string pipeName, int idleSeconds)
+    {
         using var startupMutex = new Mutex(false, $"Local\\xiaohei-host-daemon-{pipeName}");
         bool acquired = false;
         try
         {
-            acquired = startupMutex.WaitOne(StartupTimeoutMs);
-            NamedPipeClientStream? existing = await TryConnectAsync(
-                pipeName,
-                InitialConnectTimeoutMs,
-                cancellationToken).ConfigureAwait(false);
+            try
+            {
+                acquired = startupMutex.WaitOne(StartupTimeoutMs);
+            }
+            catch (AbandonedMutexException)
+            {
+                acquired = true;
+            }
+
+            NamedPipeClientStream? existing = TryConnectSync(pipeName, SyncProbeTimeoutMs);
             if (existing is not null)
             {
                 return existing;
             }
 
             StartBackgroundDaemon(pipeName, idleSeconds);
-            return await WaitForDaemonAsync(pipeName, cancellationToken).ConfigureAwait(false);
+            return null;
         }
         finally
         {
@@ -106,7 +124,9 @@ public sealed class NamedPipeDaemonClient
         }
     }
 
-    private static async Task<NamedPipeClientStream> WaitForDaemonAsync(string pipeName, CancellationToken cancellationToken)
+    private static async Task<NamedPipeClientStream> WaitForDaemonAsync(
+        string pipeName,
+        CancellationToken cancellationToken)
     {
         Stopwatch sw = Stopwatch.StartNew();
         while (sw.ElapsedMilliseconds < StartupTimeoutMs)
@@ -124,6 +144,26 @@ public sealed class NamedPipeDaemonClient
         }
 
         throw new TimeoutException($"Timed out waiting for Studio Host daemon on pipe '{pipeName}'.");
+    }
+
+    private static NamedPipeClientStream? TryConnectSync(string pipeName, int timeoutMs)
+    {
+        var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        try
+        {
+            client.Connect(timeoutMs);
+            return client;
+        }
+        catch (TimeoutException)
+        {
+            client.Dispose();
+            return null;
+        }
+        catch (IOException)
+        {
+            client.Dispose();
+            return null;
+        }
     }
 
     private static async Task<NamedPipeClientStream?> TryConnectAsync(
@@ -157,26 +197,30 @@ public sealed class NamedPipeDaemonClient
             throw new InvalidOperationException("Unable to determine XiaoheiPetStudio.Host executable path.");
         }
 
+        string safeIdle = Math.Max(1, idleSeconds).ToString();
+        string quotedPipe = QuoteWindowsArgument(pipeName);
+        string exeName = Path.GetFileNameWithoutExtension(processPath);
+        string baseFlags = $"--daemon --pipe {quotedPipe} --idle-seconds {safeIdle}";
+        string daemonArgs = string.Equals(exeName, "dotnet", StringComparison.OrdinalIgnoreCase)
+            ? $"{QuoteWindowsArgument(typeof(NamedPipeDaemonClient).Assembly.Location)} {baseFlags}"
+            : baseFlags;
+
+        // UseShellExecute = true (with Arguments, not ArgumentList) uses ShellExecuteExW so the
+        // background daemon never inherits the parent CLI's redirected stdout/stderr pipe handles.
         var startInfo = new ProcessStartInfo
         {
             FileName = processPath,
+            Arguments = daemonArgs,
             UseShellExecute = true,
             WindowStyle = ProcessWindowStyle.Hidden
         };
 
-        string exeName = Path.GetFileNameWithoutExtension(processPath);
-        if (string.Equals(exeName, "dotnet", StringComparison.OrdinalIgnoreCase))
-        {
-            string entryAssembly = typeof(NamedPipeDaemonClient).Assembly.Location;
-            startInfo.ArgumentList.Add(entryAssembly);
-        }
+        using Process? started = Process.Start(startInfo);
+    }
 
-        startInfo.ArgumentList.Add("--daemon");
-        startInfo.ArgumentList.Add("--pipe");
-        startInfo.ArgumentList.Add(pipeName);
-        startInfo.ArgumentList.Add("--idle-seconds");
-        startInfo.ArgumentList.Add(Math.Max(1, idleSeconds).ToString());
-
-        Process.Start(startInfo);
+    private static string QuoteWindowsArgument(string value)
+    {
+        string escaped = value.Replace("\"", "\\\"", StringComparison.Ordinal);
+        return $"\"{escaped}\"";
     }
 }

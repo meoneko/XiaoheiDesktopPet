@@ -15,7 +15,9 @@ public sealed class LivePreviewAssetSet
     public SKBitmap? WalkSheetBitmap { get; init; }
     public WalkSheetConfig? WalkSheetConfig { get; init; }
     public SKBitmap? MiniBase { get; init; }
+    public SKBitmap? MiniHappy { get; init; }
     public SKBitmap? MiniSleep { get; init; }
     public SKBitmap? MiniFly { get; init; }
     public PreviewAnimationState MiniSubPose { get; init; } = PreviewAnimationState.Idle;
+    public bool DrawEyesOnIdleFallback { get; init; } = true;
 }

@@ -1,11 +1,13 @@
 using System.Collections.Generic;
+using XiaoheiDesktopPet.Contracts;
 
 namespace XiaoheiPetStudio.Models;
 
 /// <summary>
-/// Persisted walk-baking, gait, eye-socket, and optimization settings stored inside a Studio Project.
+/// Persisted walk-baking, gait, eye-socket, baked-sheet, and optimization settings stored inside a Studio Project.
+/// Implemented as an immutable record so <c>with</c>-expressions preserve all fields across updates.
 /// </summary>
-public sealed class WalkProjectSettings
+public sealed record WalkProjectSettings
 {
     public WalkBakeMode BakeMode { get; init; } = WalkBakeMode.MeshBone;
     public WalkBoneRig BoneRig { get; init; } = new();
@@ -19,6 +21,8 @@ public sealed class WalkProjectSettings
     public int GridColumns { get; init; } = WalkSheetImportRequest.DefaultColumns;
     public int GridRows { get; init; } = WalkSheetImportRequest.DefaultRows;
     public string? SourceImageRelativePath { get; init; }
+    public string? BakedWalkSheetRelativePath { get; init; }
+    public WalkSheetConfig? BakedWalkSheetConfig { get; init; }
     public string? OptimizationStylePreset { get; init; }
     public int? OptimizationSeed { get; init; }
     public GaitProfile GaitProfile { get; init; } = GaitProfile.CreateDefault();
@@ -27,23 +31,9 @@ public sealed class WalkProjectSettings
 
     public WalkProjectSettings WithSourceImageRelativePath(string? relativePath)
     {
-        return new WalkProjectSettings
+        return this with
         {
-            BakeMode = BakeMode,
-            BoneRig = BoneRig,
-            EyeSockets = EyeSockets,
-            EyeTrackingInWalk = EyeTrackingInWalk,
-            RequiresBackgroundRemoval = RequiresBackgroundRemoval,
-            FrameCount = FrameCount,
-            Fps = Fps,
-            FrameWidth = FrameWidth,
-            FrameHeight = FrameHeight,
-            GridColumns = GridColumns,
-            GridRows = GridRows,
             SourceImageRelativePath = relativePath,
-            OptimizationStylePreset = OptimizationStylePreset,
-            OptimizationSeed = OptimizationSeed,
-            GaitProfile = GaitProfile,
             GaitParameters = new Dictionary<string, double>(GaitParameters),
             OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
         };
@@ -51,23 +41,9 @@ public sealed class WalkProjectSettings
 
     public WalkProjectSettings WithBoneRig(WalkBoneRig boneRig)
     {
-        return new WalkProjectSettings
+        return this with
         {
-            BakeMode = BakeMode,
             BoneRig = boneRig ?? new WalkBoneRig(),
-            EyeSockets = EyeSockets,
-            EyeTrackingInWalk = EyeTrackingInWalk,
-            RequiresBackgroundRemoval = RequiresBackgroundRemoval,
-            FrameCount = FrameCount,
-            Fps = Fps,
-            FrameWidth = FrameWidth,
-            FrameHeight = FrameHeight,
-            GridColumns = GridColumns,
-            GridRows = GridRows,
-            SourceImageRelativePath = SourceImageRelativePath,
-            OptimizationStylePreset = OptimizationStylePreset,
-            OptimizationSeed = OptimizationSeed,
-            GaitProfile = GaitProfile,
             GaitParameters = new Dictionary<string, double>(GaitParameters),
             OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
         };
@@ -76,22 +52,8 @@ public sealed class WalkProjectSettings
     public WalkProjectSettings WithGaitProfile(GaitProfile gaitProfile)
     {
         GaitProfile normalized = (gaitProfile ?? GaitProfile.CreateDefault()).Normalized();
-        return new WalkProjectSettings
+        return this with
         {
-            BakeMode = BakeMode,
-            BoneRig = BoneRig,
-            EyeSockets = EyeSockets,
-            EyeTrackingInWalk = EyeTrackingInWalk,
-            RequiresBackgroundRemoval = RequiresBackgroundRemoval,
-            FrameCount = FrameCount,
-            Fps = Fps,
-            FrameWidth = FrameWidth,
-            FrameHeight = FrameHeight,
-            GridColumns = GridColumns,
-            GridRows = GridRows,
-            SourceImageRelativePath = SourceImageRelativePath,
-            OptimizationStylePreset = OptimizationStylePreset,
-            OptimizationSeed = OptimizationSeed,
             GaitProfile = normalized,
             GaitParameters = normalized.ToParameterDictionary(),
             OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)

@@ -101,8 +101,12 @@ public static class Program
         Console.WriteLine("  mcp                              Run MCP JSON-RPC 2.0 server over stdio");
         Console.WriteLine("  --daemon [--pipe N] [--idle-seconds S]");
         Console.WriteLine("  project <action> [options]       Manage Studio Projects");
-        Console.WriteLine("                                   (create|open|status|import-raw|import-walk|import-part|save|close|list-runs)");
-        Console.WriteLine("  preview [options]                Render Run Artifact (Contact Sheet PNG, GIF, metrics JSON)");
+        Console.WriteLine(
+            "                                   (create|open|status|import-raw|import-walk|import-part|save|close|list-runs)");
+        Console.WriteLine("  cleanup_split [options]          Tune cleanup, split guides, overlap/feather & diagnostics");
+        Console.WriteLine("  rig [options]                    Tune pivots, eyes, sclera fill, palette & special poses");
+        Console.WriteLine("  walk_bake [options]              Bake smooth C2 mesh Walk Cycle with Tier-1/Tier-2 metrics");
+        Console.WriteLine("  preview [options]                Render Run Artifact (Contact Sheet, Overlay, GIF, metrics)");
         Console.WriteLine("  export [options]                 Atomically export Character Pack");
         Console.WriteLine("Options:");
         Console.WriteLine("  --no-daemon                      Execute CLI command in-process without starting daemon");

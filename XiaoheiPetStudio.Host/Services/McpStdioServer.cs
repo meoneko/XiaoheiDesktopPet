@@ -187,7 +187,8 @@ public sealed class McpStdioServer
                         action = new
                         {
                             type = "string",
-                            description = "create | open | status | import-raw | import-walk | import-part | save | close | list-runs"
+                            description = "create | open | status | import-raw | import-walk | "
+                                + "import-part | save | close | list-runs"
                         },
                         projectPath = new { type = "string", description = "Path to the Studio Project directory." },
                         characterId = new { type = "string" },
@@ -205,7 +206,8 @@ public sealed class McpStdioServer
             new
             {
                 name = "cleanup_split",
-                description = "Tune background cleanup, split boundaries, joint overlap/feather ratios, and inspect seamGap/haloPixelCount diagnostics.",
+                description = "Tune background cleanup, split boundaries, joint overlap/feather ratios, "
+                    + "and inspect seamGap/haloPixelCount diagnostics.",
                 inputSchema = new
                 {
                     type = "object",
@@ -235,7 +237,8 @@ public sealed class McpStdioServer
             new
             {
                 name = "rig",
-                description = "Update articulated pivots, main/mini eye sockets, eye palette, sclera fill, and special poses, returning diagnostics.",
+                description = "Update articulated pivots, main/mini eye sockets, eye palette, "
+                    + "sclera fill, and special poses, returning diagnostics.",
                 inputSchema = new
                 {
                     type = "object",
@@ -328,7 +331,14 @@ public sealed class McpStdioServer
                         backLeftLegY = new { type = "number" },
                         backRightLegX = new { type = "number" },
                         backRightLegY = new { type = "number" },
+                        requiresBackgroundRemoval = new { type = "boolean" },
                         eyeTrackingInWalk = new { type = "boolean" },
+                        walkLeftEyeX = new { type = "number" },
+                        walkLeftEyeY = new { type = "number" },
+                        walkRightEyeX = new { type = "number" },
+                        walkRightEyeY = new { type = "number" },
+                        walkEyeRx = new { type = "number" },
+                        walkEyeRy = new { type = "number" },
                         includeImage = new { type = "boolean" }
                     },
                     required = new[] { "projectPath" }

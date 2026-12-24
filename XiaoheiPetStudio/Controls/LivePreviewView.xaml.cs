@@ -23,17 +23,12 @@ public partial class LivePreviewView : UserControl
 
     private readonly LivePreviewEngine _engine = new();
     private readonly LivePreviewRenderer _renderer = new();
-    private readonly PartSplitterService _partSplitter = new();
+    private readonly LivePreviewAssetBuilder _assetBuilder = new();
     private readonly DispatcherTimer _timer;
     private readonly Stopwatch _frameClock = new();
 
     private StudioWorkspaceService? _workspace;
-    private SplitPartSet? _cachedSplitParts;
-    private SKBitmap? _cachedSleepPose;
-    private SKBitmap? _cachedFlyPose;
-    private SKBitmap? _cachedMiniBase;
-    private SKBitmap? _cachedMiniSleep;
-    private SKBitmap? _cachedMiniFly;
+    private LivePreviewAssetBundle? _cachedAssetBundle;
     private PreviewAnimationState _miniSubPose = PreviewAnimationState.Idle;
 
     public LivePreviewView()
@@ -80,16 +75,7 @@ public partial class LivePreviewView : UserControl
             return;
         }
 
-        if ((_workspace.CleanedPreviewBitmap is not null) && _workspace.EnableAutoSplit)
-        {
-            _cachedSplitParts = _partSplitter.Split(_workspace.CleanedPreviewBitmap, _workspace.SplitBounds);
-        }
-
-        _cachedSleepPose = _workspace.CreatePartPreview(CharacterPartKind.MainSleep);
-        _cachedFlyPose = _workspace.CreatePartPreview(CharacterPartKind.MainFly);
-        _cachedMiniBase = _workspace.CreatePartPreview(CharacterPartKind.MiniRigBase);
-        _cachedMiniSleep = _workspace.CreatePartPreview(CharacterPartKind.MiniSleep);
-        _cachedMiniFly = _workspace.CreatePartPreview(CharacterPartKind.MiniFly);
+        _cachedAssetBundle = _assetBuilder.Build(_workspace);
 
         UpdateEmptyHint();
         LiveCanvas?.InvalidateVisual();
@@ -131,17 +117,19 @@ public partial class LivePreviewView : UserControl
     private void OnPaintLiveCanvas(object? sender, SKPaintSurfaceEventArgs e)
     {
         CharacterRigConfig rig = _workspace?.RigConfig ?? new CharacterRigConfig();
+        LivePreviewAssetSet baseAssets = _cachedAssetBundle?.Assets ?? new LivePreviewAssetSet();
         var assets = new LivePreviewAssetSet
         {
-            IdleFallback = _workspace?.CleanedPreviewBitmap,
-            SplitParts = _cachedSplitParts,
-            SleepPose = _cachedSleepPose,
-            FlyPose = _cachedFlyPose,
-            WalkSheetBitmap = _workspace?.BakedWalkSheet?.SheetBitmap,
-            WalkSheetConfig = _workspace?.BakedWalkSheet?.Config,
-            MiniBase = _cachedMiniBase,
-            MiniSleep = _cachedMiniSleep,
-            MiniFly = _cachedMiniFly,
+            IdleFallback = baseAssets.IdleFallback,
+            SplitParts = baseAssets.SplitParts,
+            SleepPose = baseAssets.SleepPose,
+            FlyPose = baseAssets.FlyPose,
+            WalkSheetBitmap = _workspace?.BakedWalkSheet?.SheetBitmap ?? baseAssets.WalkSheetBitmap,
+            WalkSheetConfig = _workspace?.BakedWalkSheet?.Config ?? baseAssets.WalkSheetConfig,
+            MiniBase = baseAssets.MiniBase,
+            MiniHappy = baseAssets.MiniHappy,
+            MiniSleep = baseAssets.MiniSleep,
+            MiniFly = baseAssets.MiniFly,
             MiniSubPose = _miniSubPose
         };
 
@@ -233,9 +221,12 @@ public partial class LivePreviewView : UserControl
 
     private void UpdateEmptyHint()
     {
+        LivePreviewAssetSet? assets = _cachedAssetBundle?.Assets;
         bool hasAnyAsset = (_workspace?.CleanedPreviewBitmap is not null)
             || (_workspace?.BakedWalkSheet is not null)
-            || (_cachedMiniBase is not null);
+            || (assets?.IdleFallback is not null)
+            || (assets?.SplitParts is not null)
+            || (assets?.MiniBase is not null);
         EmptyPreviewHint.Visibility = hasAnyAsset ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -259,17 +250,7 @@ public partial class LivePreviewView : UserControl
 
     private void DisposeCachedBitmaps()
     {
-        _cachedSplitParts?.Dispose();
-        _cachedSplitParts = null;
-        _cachedSleepPose?.Dispose();
-        _cachedSleepPose = null;
-        _cachedFlyPose?.Dispose();
-        _cachedFlyPose = null;
-        _cachedMiniBase?.Dispose();
-        _cachedMiniBase = null;
-        _cachedMiniSleep?.Dispose();
-        _cachedMiniSleep = null;
-        _cachedMiniFly?.Dispose();
-        _cachedMiniFly = null;
+        _cachedAssetBundle?.Dispose();
+        _cachedAssetBundle = null;
     }
 }

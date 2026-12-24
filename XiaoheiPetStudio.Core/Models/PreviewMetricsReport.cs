@@ -20,6 +20,7 @@ public sealed class PreviewMetricsReport
     public int NonEmptyFrameCount { get; init; }
     public double MeanFrameDelta { get; init; }
     public string ContactSheetPath { get; init; } = string.Empty;
+    public string? DiagnosticOverlayPath { get; init; }
     public string AnimatedPreviewPath { get; init; } = string.Empty;
     public string MetricsPath { get; init; } = string.Empty;
 }

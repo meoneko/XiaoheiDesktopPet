@@ -105,6 +105,8 @@ public sealed class SplitRigDiagnosticsService
 
         int earY = (int)Math.Round(bounds.EarBottomY * (height - 1));
         int headY = (int)Math.Round(bounds.HeadBottomY * (height - 1));
+        int leftEarX = (int)Math.Round(bounds.LeftEarRightX * (width - 1));
+        int rightEarX = (int)Math.Round(bounds.RightEarLeftX * (width - 1));
         int tailX = (int)Math.Round(bounds.TailSplitX * (width - 1));
         int bandRadiusY = Math.Max(4, (int)Math.Round(height * JointBandRatio));
         int bandRadiusX = Math.Max(4, (int)Math.Round(width * JointBandRatio));
@@ -115,12 +117,15 @@ public sealed class SplitRigDiagnosticsService
         for (int y = 2; y < height - 2; y++)
         {
             bool nearHorizontalJoint = (Math.Abs(y - headY) <= bandRadiusY) || (Math.Abs(y - earY) <= bandRadiusY);
+            bool inEarVerticalBand = y <= (earY + bandRadiusY);
             int rowOffset = y * width;
 
             for (int x = 2; x < width - 2; x++)
             {
-                bool nearTailJoint = (y >= headY - bandRadiusY) && (Math.Abs(x - tailX) <= bandRadiusX);
-                if (!nearHorizontalJoint && !nearTailJoint)
+                bool nearTailJoint = (y >= (headY - bandRadiusY)) && (Math.Abs(x - tailX) <= bandRadiusX);
+                bool nearEarVerticalJoint = inEarVerticalBand
+                    && ((Math.Abs(x - leftEarX) <= bandRadiusX) || (Math.Abs(x - rightEarX) <= bandRadiusX));
+                if (!nearHorizontalJoint && !nearTailJoint && !nearEarVerticalJoint)
                 {
                     continue;
                 }

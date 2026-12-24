@@ -188,50 +188,34 @@ public sealed class RiggingCanvasController
     {
         PartSplitBounds updated = handle switch
         {
-            RigHandleKind.SplitHeadBottomY => new PartSplitBounds
-            {
-                EarBottomY = SplitBounds.EarBottomY,
-                HeadBottomY = ny,
-                LeftEarRightX = SplitBounds.LeftEarRightX,
-                RightEarLeftX = SplitBounds.RightEarLeftX,
-                TailSplitX = SplitBounds.TailSplitX
-            },
-            RigHandleKind.SplitEarBottomY => new PartSplitBounds
-            {
-                EarBottomY = ny,
-                HeadBottomY = SplitBounds.HeadBottomY,
-                LeftEarRightX = SplitBounds.LeftEarRightX,
-                RightEarLeftX = SplitBounds.RightEarLeftX,
-                TailSplitX = SplitBounds.TailSplitX
-            },
-            RigHandleKind.SplitLeftEarRightX => new PartSplitBounds
-            {
-                EarBottomY = SplitBounds.EarBottomY,
-                HeadBottomY = SplitBounds.HeadBottomY,
-                LeftEarRightX = nx,
-                RightEarLeftX = SplitBounds.RightEarLeftX,
-                TailSplitX = SplitBounds.TailSplitX
-            },
-            RigHandleKind.SplitRightEarLeftX => new PartSplitBounds
-            {
-                EarBottomY = SplitBounds.EarBottomY,
-                HeadBottomY = SplitBounds.HeadBottomY,
-                LeftEarRightX = SplitBounds.LeftEarRightX,
-                RightEarLeftX = nx,
-                TailSplitX = SplitBounds.TailSplitX
-            },
-            RigHandleKind.SplitTailX => new PartSplitBounds
-            {
-                EarBottomY = SplitBounds.EarBottomY,
-                HeadBottomY = SplitBounds.HeadBottomY,
-                LeftEarRightX = SplitBounds.LeftEarRightX,
-                RightEarLeftX = SplitBounds.RightEarLeftX,
-                TailSplitX = nx
-            },
+            RigHandleKind.SplitHeadBottomY => CloneSplitWith(headBottomY: ny),
+            RigHandleKind.SplitEarBottomY => CloneSplitWith(earBottomY: ny),
+            RigHandleKind.SplitLeftEarRightX => CloneSplitWith(leftEarRightX: nx),
+            RigHandleKind.SplitRightEarLeftX => CloneSplitWith(rightEarLeftX: nx),
+            RigHandleKind.SplitTailX => CloneSplitWith(tailSplitX: nx),
             _ => SplitBounds
         };
 
         SplitBounds = updated.Normalized();
+    }
+
+    private PartSplitBounds CloneSplitWith(
+        double? earBottomY = null,
+        double? headBottomY = null,
+        double? leftEarRightX = null,
+        double? rightEarLeftX = null,
+        double? tailSplitX = null)
+    {
+        return new PartSplitBounds
+        {
+            EarBottomY = earBottomY ?? SplitBounds.EarBottomY,
+            HeadBottomY = headBottomY ?? SplitBounds.HeadBottomY,
+            LeftEarRightX = leftEarRightX ?? SplitBounds.LeftEarRightX,
+            RightEarLeftX = rightEarLeftX ?? SplitBounds.RightEarLeftX,
+            TailSplitX = tailSplitX ?? SplitBounds.TailSplitX,
+            JointOverlapRatio = SplitBounds.JointOverlapRatio,
+            JointFeatherRatio = SplitBounds.JointFeatherRatio
+        };
     }
 
     private void UpdateRigHandle(RigHandleKind handle, double nx, double ny)

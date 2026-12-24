@@ -10,7 +10,7 @@ namespace XiaoheiPetStudio.Host.Services;
 
 /// <summary>
 /// Handles the <c>walk_bake</c> (mesh mode) command for <see cref="StudioHostDispatcher"/>,
-/// persisting <see cref="GaitProfile"/> settings, baking the aligned walk strip, computing
+/// validating before persisting <see cref="GaitProfile"/> and baked walk sheets, computing
 /// Tier-1 and Tier-2 smoothness metrics, and rendering the walk <c>Diagnostic Overlay</c>.
 /// </summary>
 public sealed class WalkBakeCommandHandler
@@ -68,37 +68,7 @@ public sealed class WalkBakeCommandHandler
         bool requiresBackgroundRemoval = HostJsonArgs.GetBool(
             args,
             "requiresBackgroundRemoval",
-            session.Workspace.WalkSourceBitmap is not null
-                ? current.RequiresBackgroundRemoval
-                : false);
-
-        session.Workspace.WalkSettings = new WalkProjectSettings
-        {
-            BakeMode = WalkBakeMode.MeshBone,
-            BoneRig = updatedRig,
-            EyeSockets = updatedEyes,
-            EyeTrackingInWalk = eyeTrackingInWalk,
-            RequiresBackgroundRemoval = requiresBackgroundRemoval,
-            FrameCount = frameCount,
-            Fps = fps,
-            FrameWidth = frameWidth,
-            FrameHeight = frameHeight,
-            GridColumns = current.GridColumns,
-            GridRows = current.GridRows,
-            SourceImageRelativePath = current.SourceImageRelativePath,
-            OptimizationStylePreset = current.OptimizationStylePreset,
-            OptimizationSeed = current.OptimizationSeed,
-            GaitProfile = updatedGait,
-            GaitParameters = updatedGait.ToParameterDictionary(),
-            OptimizationObjectiveWeights = current.OptimizationObjectiveWeights
-        };
-
-        _projectService.SaveProject(
-            normalizedProjectPath,
-            session.Workspace,
-            session.CharacterId,
-            session.DisplayName,
-            session.BadgeColorHex);
+            session.Workspace.WalkSourceBitmap is not null && current.RequiresBackgroundRemoval);
 
         var request = new WalkMeshBakeRequest
         {
@@ -115,8 +85,31 @@ public sealed class WalkBakeCommandHandler
             CleanupOptions = session.Workspace.CleanupOptions
         };
 
+        // Validate and bake BEFORE mutating or saving project state so invalid args never corrupt studio-project.json.
         WalkBakeResult bakeResult = _walkBaker.BakeFromMesh(request);
         session.Workspace.SetBakedWalkSheet(bakeResult);
+        session.Workspace.WalkSettings = current with
+        {
+            BakeMode = WalkBakeMode.MeshBone,
+            BoneRig = updatedRig,
+            EyeSockets = updatedEyes,
+            EyeTrackingInWalk = eyeTrackingInWalk,
+            RequiresBackgroundRemoval = requiresBackgroundRemoval,
+            FrameCount = frameCount,
+            Fps = fps,
+            FrameWidth = frameWidth,
+            FrameHeight = frameHeight,
+            GaitProfile = updatedGait,
+            GaitParameters = updatedGait.ToParameterDictionary()
+        };
+
+        // Persist BOTH WalkSettings AND BakedWalkSheet so --no-daemon preview/export see the baked sheet.
+        _projectService.SaveProject(
+            normalizedProjectPath,
+            session.Workspace,
+            session.CharacterId,
+            session.DisplayName,
+            session.BadgeColorHex);
 
         WalkTier1Metrics tier1 = _metricsService.ComputeTier1Analytic(updatedRig, updatedGait);
         WalkTier2Metrics tier2 = _metricsService.ComputeTier2Pixel(
@@ -156,15 +149,9 @@ public sealed class WalkBakeCommandHandler
         WalkBoneRig boneRig,
         GaitProfile gaitProfile)
     {
-        string diagnosticsDir = Path.Combine(projectDirectory, DiagnosticsFolderName);
-        Directory.CreateDirectory(diagnosticsDir);
-        string outputPath = Path.Combine(diagnosticsDir, WalkDiagnosticFileName);
-
+        string outputPath = Path.Combine(projectDirectory, DiagnosticsFolderName, WalkDiagnosticFileName);
         using SKBitmap overlay = _overlayRenderer.RenderWalkOverlay(walkSource, boneRig, gaitProfile);
-        using SKImage image = SKImage.FromBitmap(overlay);
-        using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
-        using FileStream stream = File.Create(outputPath);
-        data.SaveTo(stream);
+        HostJsonArgs.WritePngAtomically(overlay, outputPath);
         return outputPath;
     }
 

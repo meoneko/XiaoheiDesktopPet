@@ -36,78 +36,86 @@ public sealed class DiagnosticOverlayRenderer
         int h = Math.Max(1, cleanedCharacter.Height);
 
         var output = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var canvas = new SKCanvas(output);
-        canvas.Clear(BackdropColor);
-        canvas.DrawBitmap(cleanedCharacter, 0f, 0f);
-
-        PartSplitBounds bounds = splitBounds.Normalized();
-        float earY = (float)(bounds.EarBottomY * h);
-        float headY = (float)(bounds.HeadBottomY * h);
-        float leftEarX = (float)(bounds.LeftEarRightX * w);
-        float rightEarX = (float)(bounds.RightEarLeftX * w);
-        float tailX = (float)(bounds.TailSplitX * w);
-        float overlapY = (float)(bounds.JointOverlapRatio * h);
-        float overlapX = (float)(bounds.JointOverlapRatio * w);
-
-        using (var bandPaint = new SKPaint { Color = OverlapBandColor, Style = SKPaintStyle.Fill })
+        try
         {
-            canvas.DrawRect(0f, headY - overlapY, w, overlapY * 2f, bandPaint);
-            canvas.DrawRect(0f, earY - overlapY, w, overlapY * 2f, bandPaint);
-            canvas.DrawRect(tailX - overlapX, headY, overlapX * 2f, h - headY, bandPaint);
-        }
+            using var canvas = new SKCanvas(output);
+            canvas.Clear(BackdropColor);
+            canvas.DrawBitmap(cleanedCharacter, 0f, 0f);
 
-        using (var dash = SKPathEffect.CreateDash(new[] { 5f, 3f }, 0f))
-        using (var linePaint = new SKPaint
-        {
-            Color = SplitLineColor,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = 1.5f,
-            PathEffect = dash,
-            IsAntialias = true
-        })
-        {
-            canvas.DrawLine(0f, earY, w, earY, linePaint);
-            canvas.DrawLine(0f, headY, w, headY, linePaint);
-            canvas.DrawLine(leftEarX, 0f, leftEarX, earY, linePaint);
-            canvas.DrawLine(rightEarX, 0f, rightEarX, earY, linePaint);
-            canvas.DrawLine(tailX, headY, tailX, h, linePaint);
-        }
+            PartSplitBounds bounds = splitBounds.Normalized();
+            float earY = (float)(bounds.EarBottomY * h);
+            float headY = (float)(bounds.HeadBottomY * h);
+            float leftEarX = (float)(bounds.LeftEarRightX * w);
+            float rightEarX = (float)(bounds.RightEarLeftX * w);
+            float tailX = (float)(bounds.TailSplitX * w);
+            float overlapY = (float)(bounds.JointOverlapRatio * h);
+            float overlapX = (float)(bounds.JointOverlapRatio * w);
 
-        DrawPivot(canvas, (float)(rigConfig.NeckPivotX * w), (float)(rigConfig.NeckPivotY * h));
-        DrawPivot(canvas, (float)(rigConfig.TailPivotX * w), (float)(rigConfig.TailPivotY * h));
-        DrawPivot(canvas, (float)(rigConfig.EarLeftPivotX * w), (float)(rigConfig.EarLeftPivotY * h));
-        DrawPivot(canvas, (float)(rigConfig.EarRightPivotX * w), (float)(rigConfig.EarRightPivotY * h));
-
-        using (var eyePaint = new SKPaint
-        {
-            Color = EyeSocketColor,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = 1.6f,
-            IsAntialias = true
-        })
-        {
-            float rx = (float)(rigConfig.MainEyeRx * w);
-            float ry = (float)(rigConfig.MainEyeRy * h);
-            canvas.DrawOval((float)(rigConfig.MainLeftEyeX * w), (float)(rigConfig.MainLeftEyeY * h), rx, ry, eyePaint);
-            canvas.DrawOval((float)(rigConfig.MainRightEyeX * w), (float)(rigConfig.MainRightEyeY * h), rx, ry, eyePaint);
-        }
-
-        if ((diagnostics is not null) && (diagnostics.SeamGapPoints.Count > 0))
-        {
-            using var gapPaint = new SKPaint
+            using (var bandPaint = new SKPaint { Color = OverlapBandColor, Style = SKPaintStyle.Fill })
             {
-                Color = SeamGapColor,
-                Style = SKPaintStyle.Fill,
-                IsAntialias = false
-            };
-
-            foreach (SKPoint pt in diagnostics.SeamGapPoints)
-            {
-                canvas.DrawRect(pt.X - 1f, pt.Y - 1f, 2f, 2f, gapPaint);
+                canvas.DrawRect(0f, headY - overlapY, w, overlapY * 2f, bandPaint);
+                canvas.DrawRect(0f, earY - overlapY, w, overlapY * 2f, bandPaint);
+                canvas.DrawRect(tailX - overlapX, headY, overlapX * 2f, h - headY, bandPaint);
             }
-        }
 
-        return output;
+            using (var dash = SKPathEffect.CreateDash(new[] { 5f, 3f }, 0f))
+            using (var linePaint = new SKPaint
+            {
+                Color = SplitLineColor,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = 1.5f,
+                PathEffect = dash,
+                IsAntialias = true
+            })
+            {
+                canvas.DrawLine(0f, earY, w, earY, linePaint);
+                canvas.DrawLine(0f, headY, w, headY, linePaint);
+                canvas.DrawLine(leftEarX, 0f, leftEarX, earY, linePaint);
+                canvas.DrawLine(rightEarX, 0f, rightEarX, earY, linePaint);
+                canvas.DrawLine(tailX, headY, tailX, h, linePaint);
+            }
+
+            DrawPivot(canvas, (float)(rigConfig.NeckPivotX * w), (float)(rigConfig.NeckPivotY * h));
+            DrawPivot(canvas, (float)(rigConfig.TailPivotX * w), (float)(rigConfig.TailPivotY * h));
+            DrawPivot(canvas, (float)(rigConfig.EarLeftPivotX * w), (float)(rigConfig.EarLeftPivotY * h));
+            DrawPivot(canvas, (float)(rigConfig.EarRightPivotX * w), (float)(rigConfig.EarRightPivotY * h));
+
+            using (var eyePaint = new SKPaint
+            {
+                Color = EyeSocketColor,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = 1.6f,
+                IsAntialias = true
+            })
+            {
+                float rx = (float)(rigConfig.MainEyeRx * w);
+                float ry = (float)(rigConfig.MainEyeRy * h);
+                canvas.DrawOval((float)(rigConfig.MainLeftEyeX * w), (float)(rigConfig.MainLeftEyeY * h), rx, ry, eyePaint);
+                canvas.DrawOval((float)(rigConfig.MainRightEyeX * w), (float)(rigConfig.MainRightEyeY * h), rx, ry, eyePaint);
+            }
+
+            if ((diagnostics is not null) && (diagnostics.SeamGapPoints.Count > 0))
+            {
+                using var gapPaint = new SKPaint
+                {
+                    Color = SeamGapColor,
+                    Style = SKPaintStyle.Fill,
+                    IsAntialias = false
+                };
+
+                foreach (SKPoint pt in diagnostics.SeamGapPoints)
+                {
+                    canvas.DrawRect(pt.X - 1f, pt.Y - 1f, 2f, 2f, gapPaint);
+                }
+            }
+
+            return output;
+        }
+        catch
+        {
+            output.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -133,32 +141,45 @@ public sealed class DiagnosticOverlayRenderer
         int h = Math.Max(1, walkSource.Height);
 
         var output = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var canvas = new SKCanvas(output);
-        canvas.Clear(BackdropColor);
-        canvas.DrawBitmap(walkSource, 0f, 0f);
+        try
+        {
+            using var canvas = new SKCanvas(output);
+            canvas.Clear(BackdropColor);
+            canvas.DrawBitmap(walkSource, 0f, 0f);
 
-        DrawPawTrajectory(
-            canvas, w, h, boneRig.FrontLeftLeg, boneRig, profile, profile.FrontLeftPhaseOffset, meshDeformer, samples);
-        DrawPawTrajectory(
-            canvas, w, h, boneRig.FrontRightLeg, boneRig, profile, profile.FrontRightPhaseOffset, meshDeformer, samples);
-        DrawPawTrajectory(
-            canvas, w, h, boneRig.BackLeftLeg, boneRig, profile, profile.BackLeftPhaseOffset, meshDeformer, samples);
-        DrawPawTrajectory(
-            canvas, w, h, boneRig.BackRightLeg, boneRig, profile, profile.BackRightPhaseOffset, meshDeformer, samples);
+            DrawPawTrajectory(
+                canvas, w, h, boneRig.FrontLeftLeg, boneRig, profile, profile.FrontLeftPhaseOffset, meshDeformer, samples);
+            DrawPawTrajectory(
+                canvas, w, h, boneRig.FrontRightLeg, boneRig, profile, profile.FrontRightPhaseOffset, meshDeformer, samples);
+            DrawPawTrajectory(
+                canvas, w, h, boneRig.BackLeftLeg, boneRig, profile, profile.BackLeftPhaseOffset, meshDeformer, samples);
+            DrawPawTrajectory(
+                canvas, w, h, boneRig.BackRightLeg, boneRig, profile, profile.BackRightPhaseOffset, meshDeformer, samples);
 
-        DrawLabeledPin(canvas, (float)(boneRig.Head.X * w), (float)(boneRig.Head.Y * h), PinFillColor, "Head");
-        DrawLabeledPin(canvas, (float)(boneRig.Tail.X * w), (float)(boneRig.Tail.Y * h), PinFillColor, "Tail");
-        DrawLabeledPin(canvas, (float)(boneRig.FrontLeftLeg.X * w), (float)(boneRig.FrontLeftLeg.Y * h), PivotColor, "FL");
-        DrawLabeledPin(canvas, (float)(boneRig.FrontRightLeg.X * w), (float)(boneRig.FrontRightLeg.Y * h), EyeSocketColor, "FR");
-        DrawLabeledPin(canvas, (float)(boneRig.BackLeftLeg.X * w), (float)(boneRig.BackLeftLeg.Y * h), EyeSocketColor, "BL");
-        DrawLabeledPin(canvas, (float)(boneRig.BackRightLeg.X * w), (float)(boneRig.BackRightLeg.Y * h), PivotColor, "BR");
+            DrawLabeledPin(canvas, (float)(boneRig.Head.X * w), (float)(boneRig.Head.Y * h), PinFillColor, "Head");
+            DrawLabeledPin(canvas, (float)(boneRig.Tail.X * w), (float)(boneRig.Tail.Y * h), PinFillColor, "Tail");
+            DrawLabeledPin(canvas, (float)(boneRig.FrontLeftLeg.X * w), (float)(boneRig.FrontLeftLeg.Y * h), PivotColor, "FL");
+            DrawLabeledPin(
+                canvas,
+                (float)(boneRig.FrontRightLeg.X * w),
+                (float)(boneRig.FrontRightLeg.Y * h),
+                EyeSocketColor,
+                "FR");
+            DrawLabeledPin(canvas, (float)(boneRig.BackLeftLeg.X * w), (float)(boneRig.BackLeftLeg.Y * h), EyeSocketColor, "BL");
+            DrawLabeledPin(canvas, (float)(boneRig.BackRightLeg.X * w), (float)(boneRig.BackRightLeg.Y * h), PivotColor, "BR");
 
-        DrawAnchorCrosshair(
-            canvas,
-            (float)(profile.AnchorPoint.X * w),
-            (float)(profile.AnchorPoint.Y * h));
+            DrawAnchorCrosshair(
+                canvas,
+                (float)(profile.AnchorPoint.X * w),
+                (float)(profile.AnchorPoint.Y * h));
 
-        return output;
+            return output;
+        }
+        catch
+        {
+            output.Dispose();
+            throw;
+        }
     }
 
     private static void DrawPawTrajectory(
@@ -196,12 +217,7 @@ public sealed class DiagnosticOverlayRenderer
             (double nx, double ny) = deformer.TransformNormalizedPoint(pawPin, boneRig, profile, phase);
             points[i] = new SKPoint((float)(nx * width), (float)(ny * height));
 
-            double localPhase = (phase - phaseOffset) % 1.0;
-            if (localPhase < 0.0)
-            {
-                localPhase += 1.0;
-            }
-
+            double localPhase = GaitProfile.WrapPhase(phase - phaseOffset);
             isStance[i] = localPhase <= profile.DutyFactor;
         }
 

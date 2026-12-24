@@ -165,7 +165,7 @@ public sealed class SilhouetteCalibrationEstimator
             out int maxY,
             out _,
             out _,
-            out double centroidX))
+            out _))
         {
             return new WalkBoneRig();
         }
@@ -177,7 +177,6 @@ public sealed class SilhouetteCalibrationEstimator
 
         double spanW = Math.Max(0.1, normMaxX - normMinX);
         double spanH = Math.Max(0.1, normMaxY - normMinY);
-        double centerX = Math.Clamp(centroidX / Math.Max(1, width - 1), 0.25, 0.75);
 
         double pawY = Math.Clamp(normMaxY - (spanH * 0.08), 0.55, 0.96);
 
@@ -238,12 +237,35 @@ public sealed class SilhouetteCalibrationEstimator
                     continue;
                 }
 
-                if (x < minX) { minX = x; }
-                if (x > maxX) { maxX = x; }
-                if (y < minY) { minY = y; }
-                if (y > maxY) { maxY = y; }
-                if (x < rowMinX[y]) { rowMinX[y] = x; }
-                if (x > rowMaxX[y]) { rowMaxX[y] = x; }
+                if (x < minX)
+                {
+                    minX = x;
+                }
+
+                if (x > maxX)
+                {
+                    maxX = x;
+                }
+
+                if (y < minY)
+                {
+                    minY = y;
+                }
+
+                if (y > maxY)
+                {
+                    maxY = y;
+                }
+
+                if (x < rowMinX[y])
+                {
+                    rowMinX[y] = x;
+                }
+
+                if (x > rowMaxX[y])
+                {
+                    rowMaxX[y] = x;
+                }
 
                 sumX += x;
                 count++;

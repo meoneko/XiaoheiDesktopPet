@@ -73,7 +73,13 @@ public static class CliCommandParser
         ["--fl-phase"] = "frontLeftPhaseOffset",
         ["--br-phase"] = "backRightPhaseOffset",
         ["--fr-phase"] = "frontRightPhaseOffset",
-        ["--bl-phase"] = "backLeftPhaseOffset"
+        ["--bl-phase"] = "backLeftPhaseOffset",
+        ["--walk-left-eye-x"] = "walkLeftEyeX",
+        ["--walk-left-eye-y"] = "walkLeftEyeY",
+        ["--walk-right-eye-x"] = "walkRightEyeX",
+        ["--walk-right-eye-y"] = "walkRightEyeY",
+        ["--walk-eye-rx"] = "walkEyeRx",
+        ["--walk-eye-ry"] = "walkEyeRy"
     };
 
     private static readonly Dictionary<string, string> IntFlagMap = new(StringComparer.OrdinalIgnoreCase)
@@ -82,6 +88,9 @@ public static class CliCommandParser
         ["--anti-halo-passes"] = "antiHaloPasses",
         ["--anti-halo-tolerance"] = "antiHaloColorTolerance",
         ["--alpha-cutoff"] = "alphaCutoff",
+        ["--crop-padding"] = "cropPaddingPixels",
+        ["--max-width"] = "targetMaxWidth",
+        ["--max-height"] = "targetMaxHeight",
         ["--grid-cols"] = "gridColumns",
         ["--grid-rows"] = "gridRows"
     };
@@ -224,6 +233,17 @@ public static class CliCommandParser
                     break;
                 case "--skip-bg-removal":
                     properties["requiresBackgroundRemoval"] = false;
+                    properties["skipBackgroundRemoval"] = true;
+                    break;
+                case "--remove-bg":
+                    properties["requiresBackgroundRemoval"] = true;
+                    properties["skipBackgroundRemoval"] = false;
+                    break;
+                case "--crop":
+                    properties["cropToContentBounds"] = true;
+                    break;
+                case "--no-crop":
+                    properties["cropToContentBounds"] = false;
                     break;
                 case "--reload":
                     properties["reload"] = true;
@@ -285,6 +305,9 @@ public static class CliCommandParser
                 case "--auto-estimate":
                     properties["autoEstimate"] = true;
                     break;
+                case "--enable-auto-split":
+                    properties["enableAutoSplit"] = true;
+                    break;
                 case "--disable-auto-split":
                     properties["enableAutoSplit"] = false;
                     break;
@@ -297,13 +320,20 @@ public static class CliCommandParser
                 case "--eye-tracking-in-walk":
                     properties["eyeTrackingInWalk"] = true;
                     break;
+                case "--no-eye-tracking-in-walk":
+                    properties["eyeTrackingInWalk"] = false;
+                    break;
                 case "--args-json":
                     if (!TryReadValue(args, ref i, out string? jsonVal))
                     {
                         return Error("Missing value for --args-json.");
                     }
 
-                    MergeJsonArgs(jsonVal, properties);
+                    if (!TryMergeJsonArgs(jsonVal, properties, out string? jsonError))
+                    {
+                        return Error($"Invalid JSON for --args-json: {jsonError}");
+                    }
+
                     break;
                 case "--output":
                 case "--output-root":
@@ -381,7 +411,7 @@ public static class CliCommandParser
 
         if (positional.Count == 0)
         {
-            return Error("Missing command (project | preview | export | mcp).");
+            return Error("Missing command (project | cleanup_split | rig | walk_bake | preview | export | mcp).");
         }
 
         string command = positional[0].ToLowerInvariant();
@@ -418,17 +448,32 @@ public static class CliCommandParser
         return true;
     }
 
-    private static void MergeJsonArgs(string json, Dictionary<string, object?> properties)
+    private static bool TryMergeJsonArgs(
+        string json,
+        Dictionary<string, object?> properties,
+        out string? error)
     {
-        using JsonDocument doc = JsonDocument.Parse(json);
-        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+        try
         {
-            return;
-        }
+            using JsonDocument doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                error = "Expected a JSON object.";
+                return false;
+            }
 
-        foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+            foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+            {
+                properties[prop.Name] = prop.Value.Clone();
+            }
+
+            error = null;
+            return true;
+        }
+        catch (JsonException ex)
         {
-            properties[prop.Name] = prop.Value.Clone();
+            error = ex.Message;
+            return false;
         }
     }
 

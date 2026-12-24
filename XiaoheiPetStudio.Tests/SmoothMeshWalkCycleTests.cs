@@ -139,7 +139,7 @@ public sealed class SmoothMeshWalkCycleTests
         });
 
         Assert.NotNull(result.Config.StrideWidthRatio);
-        Assert.InRange(result.Config.StrideWidthRatio!.Value, 0.05, 0.50);
+        Assert.InRange(result.Config.StrideWidthRatio.Value, 0.05, 0.50);
         Assert.Equal(0.0, result.Config.WalkTiltDegrees);
 
         WalkTier2Metrics tier2First = metricsService.ComputeTier2Pixel(
@@ -204,7 +204,8 @@ public sealed class SmoothMeshWalkCycleTests
                 "--character-id", "calico-walk"
             });
             Assert.Null(createParse.Error);
-            HostCommandResponse createResp = dispatcher.Execute(createParse.Request!);
+            Assert.NotNull(createParse.Request);
+            HostCommandResponse createResp = dispatcher.Execute(createParse.Request);
             Assert.True(createResp.Success, createResp.Error);
 
             CliParseResult importParse = CliCommandParser.Parse(new[]
@@ -216,8 +217,13 @@ public sealed class SmoothMeshWalkCycleTests
                 "--image", walkSourcePath
             });
             Assert.Null(importParse.Error);
-            HostCommandResponse importResp = dispatcher.Execute(importParse.Request!);
+            Assert.NotNull(importParse.Request);
+            HostCommandResponse importResp = dispatcher.Execute(importParse.Request);
             Assert.True(importResp.Success, importResp.Error);
+            Assert.True(importResp.Payload.HasValue);
+            string? walkGridPath = importResp.Payload.Value.GetProperty("calibrationGridPath").GetString();
+            Assert.False(string.IsNullOrWhiteSpace(walkGridPath));
+            Assert.True(File.Exists(walkGridPath));
 
             // 3. Execute walk_bake via CLI parser.
             CliParseResult bakeParse = CliCommandParser.Parse(new[]
@@ -237,7 +243,8 @@ public sealed class SmoothMeshWalkCycleTests
                 "--grid-rows", "16"
             });
             Assert.Null(bakeParse.Error);
-            HostCommandResponse cliBakeResp = dispatcher.Execute(bakeParse.Request!);
+            Assert.NotNull(bakeParse.Request);
+            HostCommandResponse cliBakeResp = dispatcher.Execute(bakeParse.Request);
             Assert.True(cliBakeResp.Success, cliBakeResp.Error);
             Assert.True(cliBakeResp.Payload.HasValue);
 
@@ -280,6 +287,168 @@ public sealed class SmoothMeshWalkCycleTests
             Assert.Equal(2, content.GetArrayLength());
             Assert.Equal("image", content[1].GetProperty("type").GetString());
             Assert.Equal("image/png", content[1].GetProperty("mimeType").GetString());
+        }
+        finally
+        {
+            CleanupTempDir(tempDir);
+        }
+    }
+
+    [Fact]
+    public void Stride_width_ratio_scales_inversely_with_duty_factor_and_reflects_deformed_paw_travel()
+    {
+        using SKBitmap sideView = CreateSideViewWithLongTail(240, 200);
+        var baker = new WalkCycleBakerService(new ImageCleanupService());
+
+        using WalkBakeResult lowDuty = baker.BakeFromMesh(new WalkMeshBakeRequest
+        {
+            SourceImage = sideView,
+            BoneRig = new WalkBoneRig(),
+            GaitProfile = new GaitProfile { DutyFactor = 0.50, LegStrideAmplitudeX = 0.09 },
+            FrameCount = 10,
+            Fps = 12,
+            FrameWidth = 140,
+            FrameHeight = 120
+        });
+
+        using WalkBakeResult highDuty = baker.BakeFromMesh(new WalkMeshBakeRequest
+        {
+            SourceImage = sideView,
+            BoneRig = new WalkBoneRig(),
+            GaitProfile = new GaitProfile { DutyFactor = 0.74, LegStrideAmplitudeX = 0.09 },
+            FrameCount = 10,
+            Fps = 12,
+            FrameWidth = 140,
+            FrameHeight = 120
+        });
+
+        Assert.NotNull(lowDuty.Config.StrideWidthRatio);
+        Assert.NotNull(highDuty.Config.StrideWidthRatio);
+        Assert.True(
+            lowDuty.Config.StrideWidthRatio.Value > (highDuty.Config.StrideWidthRatio.Value * 1.15),
+            $"Expected lower dutyFactor ({lowDuty.Config.StrideWidthRatio}) to yield larger per-cycle strideWidthRatio "
+            + $"than higher dutyFactor ({highDuty.Config.StrideWidthRatio}).");
+    }
+
+    [Fact]
+    public void Body_anchor_jitter_detects_real_horizontal_sway_on_opaque_torso()
+    {
+        const int frameCount = 6;
+        const int frameW = 120;
+        const int frameH = 100;
+        var metricsService = new WalkQualityMetricsService();
+        int[] offsets = { 0, 5, -4, 6, -5, 3 };
+
+        using var swayedStrip = new SKBitmap(frameW * frameCount, frameH, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        using (var canvas = new SKCanvas(swayedStrip))
+        {
+            canvas.Clear(SKColors.Transparent);
+            using var paint = new SKPaint { Color = DarkFur, Style = SKPaintStyle.Fill, IsAntialias = true };
+            for (int f = 0; f < frameCount; f++)
+            {
+                float cx = (f * frameW) + (frameW * 0.5f) + offsets[f];
+                canvas.DrawOval(cx, frameH * 0.54f, 30f, 18f, paint);
+            }
+        }
+
+        WalkTier2Metrics metrics = metricsService.ComputeTier2Pixel(
+            swayedStrip,
+            frameCount,
+            frameW,
+            frameH,
+            new WalkNormalizedPoint(0.50, 0.54));
+
+        Assert.True(
+            metrics.BodyAnchorJitter > 2.5,
+            $"Expected template-matching bodyAnchorJitter to catch +/-5px torso sway, got {metrics.BodyAnchorJitter}.");
+    }
+
+    [Fact]
+    public void Walk_bake_persists_baked_sheet_for_stateless_preview_and_rejects_invalid_args_without_corrupting_project()
+    {
+        string tempDir = CreateTempDir();
+        try
+        {
+            string projectDir = Path.Combine(tempDir, "persist-walk");
+            string walkSourcePath = Path.Combine(tempDir, "walk.png");
+            string charsRoot = Path.Combine(tempDir, "chars");
+            using (SKBitmap sideView = CreateSideViewWithLongTail(200, 160))
+            using (SKImage img = SKImage.FromBitmap(sideView))
+            using (SKData data = img.Encode(SKEncodedImageFormat.Png, 100))
+            {
+                File.WriteAllBytes(walkSourcePath, data.ToArray());
+            }
+
+            using (var d1 = new StudioHostDispatcher())
+            {
+                Assert.True(d1.Execute(new HostCommandRequest
+                {
+                    Command = "project",
+                    Arguments = JsonSerializer.SerializeToElement(
+                        new { action = "create", projectPath = projectDir, characterId = "persistcat" },
+                        StudioHostDispatcher.JsonOptions)
+                }).Success);
+
+                Assert.True(d1.Execute(new HostCommandRequest
+                {
+                    Command = "project",
+                    Arguments = JsonSerializer.SerializeToElement(
+                        new { action = "import-walk", projectPath = projectDir, imagePath = walkSourcePath },
+                        StudioHostDispatcher.JsonOptions)
+                }).Success);
+
+                Assert.True(d1.Execute(new HostCommandRequest
+                {
+                    Command = "walk_bake",
+                    Arguments = JsonSerializer.SerializeToElement(
+                        new { projectPath = projectDir, frames = 10, fps = 12, width = 120, height = 100 },
+                        StudioHostDispatcher.JsonOptions)
+                }).Success);
+
+                // Invalid frames (2 < min 8) must fail WITHOUT overwriting persisted valid FrameCount=10.
+                HostCommandResponse invalidResp = d1.Execute(new HostCommandRequest
+                {
+                    Command = "walk_bake",
+                    Arguments = JsonSerializer.SerializeToElement(
+                        new { projectPath = projectDir, frames = 2 },
+                        StudioHostDispatcher.JsonOptions)
+                });
+                Assert.False(invalidResp.Success);
+            }
+
+            // Simulate a brand-new --no-daemon process reopening the project from disk.
+            using (var d2 = new StudioHostDispatcher())
+            {
+                HostCommandResponse previewResp = d2.Execute(new HostCommandRequest
+                {
+                    Command = "preview",
+                    Arguments = JsonSerializer.SerializeToElement(
+                        new { projectPath = projectDir, state = "Walk", frames = 4, width = 120, height = 100 },
+                        StudioHostDispatcher.JsonOptions)
+                });
+                Assert.True(previewResp.Success, previewResp.Error);
+                Assert.True(previewResp.Payload.HasValue);
+                Assert.True(previewResp.Payload.Value.GetProperty("metrics").GetProperty("hasWalkSheet").GetBoolean());
+                string? diagPath = previewResp.Payload.Value.GetProperty("diagnosticOverlayPath").GetString();
+                Assert.False(string.IsNullOrWhiteSpace(diagPath));
+                Assert.True(File.Exists(diagPath));
+
+                HostCommandResponse exportResp = d2.Execute(new HostCommandRequest
+                {
+                    Command = "export",
+                    Arguments = JsonSerializer.SerializeToElement(
+                        new { projectPath = projectDir, outputRoot = charsRoot },
+                        StudioHostDispatcher.JsonOptions)
+                });
+                Assert.True(exportResp.Success, exportResp.Error);
+                Assert.True(File.Exists(Path.Combine(charsRoot, "persistcat", "walk_sheet.png")));
+            }
+
+            // Confirm persisted FrameCount remained 10 despite the rejected invalid walk_bake call.
+            var cleanup = new ImageCleanupService();
+            using var ws = new StudioWorkspaceService(cleanup, new AtomicPackExporter(cleanup));
+            StudioProjectOpenResult reopened = new StudioProjectService().OpenProject(projectDir, ws);
+            Assert.Equal(10, reopened.Manifest.WalkSettings.FrameCount);
         }
         finally
         {

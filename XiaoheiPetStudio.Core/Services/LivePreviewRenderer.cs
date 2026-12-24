@@ -155,17 +155,20 @@ public sealed class LivePreviewRenderer
         }
 
         canvas.DrawBitmap(reference, drawRect, bitmapPaint);
-        DrawLiveEyePair(
-            canvas,
-            drawRect,
-            rig.MainLeftEyeX,
-            rig.MainLeftEyeY,
-            rig.MainRightEyeX,
-            rig.MainRightEyeY,
-            rig.MainEyeRx,
-            rig.MainEyeRy,
-            pose,
-            rig);
+        if (assets.DrawEyesOnIdleFallback)
+        {
+            DrawLiveEyePair(
+                canvas,
+                drawRect,
+                rig.MainLeftEyeX,
+                rig.MainLeftEyeY,
+                rig.MainRightEyeX,
+                rig.MainRightEyeY,
+                rig.MainEyeRx,
+                rig.MainEyeRy,
+                pose,
+                rig);
+        }
     }
 
     private static void DrawWalkPreview(
@@ -250,6 +253,7 @@ public sealed class LivePreviewRenderer
     {
         SKBitmap? sprite = assets.MiniSubPose switch
         {
+            PreviewAnimationState.Happy => assets.MiniHappy ?? assets.MiniBase,
             PreviewAnimationState.Sleep => assets.MiniSleep ?? assets.MiniBase,
             PreviewAnimationState.Fly => assets.MiniFly ?? assets.MiniBase,
             _ => assets.MiniBase
@@ -264,7 +268,9 @@ public sealed class LivePreviewRenderer
         using var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
         canvas.DrawBitmap(sprite, drawRect, paint);
 
-        if (assets.MiniSubPose == PreviewAnimationState.Idle)
+        bool hasStaticMiniHappy = (assets.MiniSubPose == PreviewAnimationState.Happy) && (assets.MiniHappy is not null);
+        if ((assets.MiniSubPose == PreviewAnimationState.Idle)
+            || ((assets.MiniSubPose == PreviewAnimationState.Happy) && !hasStaticMiniHappy))
         {
             DrawLiveEyePair(
                 canvas,

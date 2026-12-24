@@ -17,6 +17,7 @@ namespace XiaoheiPetStudio.Services;
 public sealed class PreviewArtifactService
 {
     public const string ContactSheetFileName = "contact-sheet.png";
+    public const string DiagnosticOverlayFileName = "diagnostic-overlay.png";
     public const string AnimatedPreviewFileName = "preview.gif";
     public const string MetricsFileName = "metrics.json";
 
@@ -40,6 +41,7 @@ public sealed class PreviewArtifactService
 
     private readonly LivePreviewAssetBuilder _assetBuilder;
     private readonly LivePreviewRenderer _renderer;
+    private readonly DiagnosticOverlayRenderer _diagnosticRenderer;
     private readonly AnimatedGifEncoder _gifEncoder;
     private readonly StudioProjectService _projectService;
     private readonly Func<DateTimeOffset> _utcNowProvider;
@@ -49,13 +51,15 @@ public sealed class PreviewArtifactService
         LivePreviewRenderer? renderer = null,
         AnimatedGifEncoder? gifEncoder = null,
         StudioProjectService? projectService = null,
-        Func<DateTimeOffset>? utcNowProvider = null)
+        Func<DateTimeOffset>? utcNowProvider = null,
+        DiagnosticOverlayRenderer? diagnosticRenderer = null)
     {
+        _utcNowProvider = utcNowProvider ?? (() => DateTimeOffset.UtcNow);
         _assetBuilder = assetBuilder ?? new LivePreviewAssetBuilder();
         _renderer = renderer ?? new LivePreviewRenderer();
+        _diagnosticRenderer = diagnosticRenderer ?? new DiagnosticOverlayRenderer();
         _gifEncoder = gifEncoder ?? new AnimatedGifEncoder();
-        _projectService = projectService ?? new StudioProjectService();
-        _utcNowProvider = utcNowProvider ?? (() => DateTimeOffset.UtcNow);
+        _projectService = projectService ?? new StudioProjectService(_utcNowProvider);
     }
 
     public RunArtifactResult GenerateRunArtifact(
@@ -78,6 +82,7 @@ public sealed class PreviewArtifactService
         Directory.CreateDirectory(runDir);
 
         string contactSheetPath = Path.Combine(runDir, ContactSheetFileName);
+        string diagnosticOverlayPath = Path.Combine(runDir, DiagnosticOverlayFileName);
         string gifPath = Path.Combine(runDir, AnimatedPreviewFileName);
         string metricsPath = Path.Combine(runDir, MetricsFileName);
 
@@ -99,6 +104,10 @@ public sealed class PreviewArtifactService
                 lightFrames);
 
             RenderContactSheet(contactSheetPath, darkFrames, lightFrames, request.State, fps);
+            string? writtenDiagnosticPath = TryWriteDiagnosticOverlay(
+                workspace,
+                request.State,
+                diagnosticOverlayPath);
             _gifEncoder.EncodeToFile(gifPath, darkFrames, fps, loopForever: true);
 
             PreviewMetricsReport metrics = ComputeMetrics(
@@ -110,6 +119,7 @@ public sealed class PreviewArtifactService
                 bundle.Assets,
                 darkFrames,
                 contactSheetPath,
+                writtenDiagnosticPath,
                 gifPath,
                 metricsPath);
 
@@ -124,6 +134,7 @@ public sealed class PreviewArtifactService
                 IsPinned = request.IsPinned,
                 IsExported = false,
                 ContactSheetRelativePath = ContactSheetFileName,
+                DiagnosticOverlayRelativePath = writtenDiagnosticPath is not null ? DiagnosticOverlayFileName : null,
                 AnimatedPreviewRelativePath = AnimatedPreviewFileName,
                 MetricsRelativePath = MetricsFileName
             };
@@ -142,6 +153,7 @@ public sealed class PreviewArtifactService
                 RunId = runId,
                 RunDirectory = runDir,
                 ContactSheetPath = contactSheetPath,
+                DiagnosticOverlayPath = writtenDiagnosticPath,
                 AnimatedPreviewPath = gifPath,
                 MetricsPath = metricsPath,
                 Manifest = manifest,
@@ -294,6 +306,34 @@ public sealed class PreviewArtifactService
         }
     }
 
+    private string? TryWriteDiagnosticOverlay(
+        StudioWorkspaceService workspace,
+        PreviewAnimationState state,
+        string outputPath)
+    {
+        if ((state == PreviewAnimationState.Walk) && (workspace.WalkSourceBitmap is not null))
+        {
+            using SKBitmap overlay = _diagnosticRenderer.RenderWalkOverlay(
+                workspace.WalkSourceBitmap,
+                workspace.WalkSettings.BoneRig,
+                workspace.WalkSettings.GaitProfile);
+            AtomicFileWriter.WriteBitmapAsPng(overlay, outputPath);
+            return outputPath;
+        }
+
+        if (workspace.CleanedPreviewBitmap is not null)
+        {
+            using SKBitmap overlay = _diagnosticRenderer.Render(
+                workspace.CleanedPreviewBitmap,
+                workspace.SplitBounds,
+                workspace.RigConfig);
+            AtomicFileWriter.WriteBitmapAsPng(overlay, outputPath);
+            return outputPath;
+        }
+
+        return null;
+    }
+
     private static PreviewMetricsReport ComputeMetrics(
         string runId,
         PreviewAnimationState state,
@@ -303,6 +343,7 @@ public sealed class PreviewArtifactService
         LivePreviewAssetSet assets,
         IReadOnlyList<SKBitmap> darkFrames,
         string contactSheetPath,
+        string? diagnosticOverlayPath,
         string gifPath,
         string metricsPath)
     {
@@ -342,6 +383,7 @@ public sealed class PreviewArtifactService
             NonEmptyFrameCount = nonEmptyCount,
             MeanFrameDelta = meanDelta,
             ContactSheetPath = contactSheetPath,
+            DiagnosticOverlayPath = diagnosticOverlayPath,
             AnimatedPreviewPath = gifPath,
             MetricsPath = metricsPath
         };
@@ -426,10 +468,7 @@ public sealed class PreviewArtifactService
 
     private static void WriteJsonAtomically<T>(string targetPath, T value)
     {
-        string tempPath = targetPath + ".tmp." + Guid.NewGuid().ToString("N");
-        string json = JsonSerializer.Serialize(value, JsonOptions);
-        File.WriteAllText(tempPath, json, Utf8WithoutBom);
-        File.Move(tempPath, targetPath, overwrite: true);
+        AtomicFileWriter.WriteJson(targetPath, value, JsonOptions);
     }
 
     private static void DisposeFrames(List<SKBitmap> frames)

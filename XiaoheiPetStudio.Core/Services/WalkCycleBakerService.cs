@@ -93,6 +93,7 @@ public sealed class WalkCycleBakerService
                     request.FrameHeight);
 
                 double strideWidthRatio = ComputeStrideWidthRatio(
+                    request.BoneRig,
                     gaitProfile,
                     cleanedSource.Width,
                     uniformScale,
@@ -361,14 +362,19 @@ public sealed class WalkCycleBakerService
         return frameEyes;
     }
 
-    private static double ComputeStrideWidthRatio(
+    private double ComputeStrideWidthRatio(
+        WalkBoneRig boneRig,
         GaitProfile gaitProfile,
         int sourceWidth,
         float uniformScale,
         int frameWidth)
     {
-        double stanceTravelPx = 2.0 * gaitProfile.LegStrideAmplitudeX * sourceWidth * uniformScale;
-        double ratio = stanceTravelPx / Math.Max(1, frameWidth);
+        // One full cycle covers (actualStanceTravel / dutyFactor) so planted paws remain
+        // stationary on the taskbar ground throughout stance duration (dutyFactor * T).
+        double actualStanceTravelNormX = _meshDeformer.ComputeMeanRelativeStanceTravelNormX(boneRig, gaitProfile);
+        double cycleTravelNormX = actualStanceTravelNormX / gaitProfile.DutyFactor;
+        double cycleTravelPx = cycleTravelNormX * sourceWidth * uniformScale;
+        double ratio = cycleTravelPx / Math.Max(1, frameWidth);
         return Math.Round(Math.Max(0.0, ratio), 4);
     }
 

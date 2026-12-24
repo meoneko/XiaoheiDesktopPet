@@ -50,6 +50,7 @@ public sealed class StudioWorkspaceService : IDisposable
     public WalkProjectSettings WalkSettings { get; set; } = new();
     public WalkBakeResult? BakedWalkSheet => _bakedWalkSheet;
     public CalibrationEstimateResult? LastCalibrationEstimate { get; private set; }
+    public WalkBoneRig? LastWalkRigEstimate { get; private set; }
 
     public void SetBakedWalkSheet(WalkBakeResult result)
     {
@@ -118,6 +119,25 @@ public sealed class StudioWorkspaceService : IDisposable
         return _calibrationGridRenderer.Render(source, overlay);
     }
 
+    public SKBitmap? RenderWalkCalibrationGrid(bool includeEstimate = true)
+    {
+        ThrowIfDisposed();
+        if (_walkSourceBitmap is null)
+        {
+            return null;
+        }
+
+        CalibrationEstimateResult? overlay = includeEstimate
+            ? new CalibrationEstimateResult
+            {
+                SplitBounds = SplitBounds,
+                RigConfig = RigConfig,
+                WalkRig = LastWalkRigEstimate ?? WalkSettings.BoneRig
+            }
+            : null;
+        return _calibrationGridRenderer.Render(_walkSourceBitmap, overlay);
+    }
+
     public void ClearRawSource()
     {
         ThrowIfDisposed();
@@ -136,7 +156,9 @@ public sealed class StudioWorkspaceService : IDisposable
         _walkSourceBitmap?.Dispose();
         _walkSourceBitmap = decoded;
         WalkSourcePath = filePath;
-        WalkSettings = WalkSettings.WithBoneRig(_calibrationEstimator.EstimateWalkPins(decoded));
+        WalkBoneRig estimated = _calibrationEstimator.EstimateWalkPins(decoded);
+        LastWalkRigEstimate = estimated;
+        WalkSettings = WalkSettings.WithBoneRig(estimated);
     }
 
     public void SetWalkSourceBitmap(SKBitmap bitmap, string? sourcePath = null)
@@ -153,7 +175,9 @@ public sealed class StudioWorkspaceService : IDisposable
         WalkSourcePath = sourcePath;
         if (_walkSourceBitmap is not null)
         {
-            WalkSettings = WalkSettings.WithBoneRig(_calibrationEstimator.EstimateWalkPins(_walkSourceBitmap));
+            WalkBoneRig estimated = _calibrationEstimator.EstimateWalkPins(_walkSourceBitmap);
+            LastWalkRigEstimate = estimated;
+            WalkSettings = WalkSettings.WithBoneRig(estimated);
         }
     }
 

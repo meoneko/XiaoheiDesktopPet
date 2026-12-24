@@ -182,6 +182,80 @@ public sealed class WalkMeshDeformer
     }
 
     /// <summary>
+    /// Evaluates deformed normalized (0..1) positions for multiple source points at the same
+    /// gait phase while building skeletal displacements only once.
+    /// </summary>
+    public void TransformNormalizedPoints(
+        ReadOnlySpan<WalkNormalizedPoint> sourcePoints,
+        WalkBoneRig boneRig,
+        GaitProfile normalizedProfile,
+        double phase,
+        Span<(double X, double Y)> destination)
+    {
+        ArgumentNullException.ThrowIfNull(boneRig);
+        ArgumentNullException.ThrowIfNull(normalizedProfile);
+
+        if (destination.Length < sourcePoints.Length)
+        {
+            throw new ArgumentException("Destination span is shorter than sourcePoints.", nameof(destination));
+        }
+
+        BoneDisplacement[] bones = BuildBoneDisplacements(boneRig, normalizedProfile, phase);
+        for (int i = 0; i < sourcePoints.Length; i++)
+        {
+            WalkNormalizedPoint pt = sourcePoints[i];
+            (double dx, double dy) = EvaluateDisplacement(pt.X, pt.Y, bones);
+            destination[i] = (pt.X + dx, pt.Y + dy);
+        }
+    }
+
+    /// <summary>
+    /// Measures the actual mean horizontal stance travel (in normalized source-width units)
+    /// of the 4 deformed paws relative to the deformed Anchor Point, accounting for Gaussian
+    /// inter-bone attenuation and torso anchor motion.
+    /// </summary>
+    public double ComputeMeanRelativeStanceTravelNormX(
+        WalkBoneRig boneRig,
+        GaitProfile gaitProfile)
+    {
+        ArgumentNullException.ThrowIfNull(boneRig);
+        ArgumentNullException.ThrowIfNull(gaitProfile);
+
+        GaitProfile profile = gaitProfile.Normalized();
+        (WalkNormalizedPoint Pin, double Offset)[] limbs =
+        {
+            (boneRig.FrontLeftLeg, profile.FrontLeftPhaseOffset),
+            (boneRig.BackRightLeg, profile.BackRightPhaseOffset),
+            (boneRig.FrontRightLeg, profile.FrontRightPhaseOffset),
+            (boneRig.BackLeftLeg, profile.BackLeftPhaseOffset)
+        };
+
+        Span<WalkNormalizedPoint> pair = stackalloc WalkNormalizedPoint[2];
+        Span<(double X, double Y)> startPts = stackalloc (double X, double Y)[2];
+        Span<(double X, double Y)> endPts = stackalloc (double X, double Y)[2];
+
+        double travelSum = 0.0;
+        for (int i = 0; i < limbs.Length; i++)
+        {
+            pair[0] = limbs[i].Pin;
+            pair[1] = profile.AnchorPoint;
+
+            double touchdownPhase = GaitProfile.WrapPhase(limbs[i].Offset);
+            double liftoffPhase = GaitProfile.WrapPhase(limbs[i].Offset + profile.DutyFactor);
+
+            TransformNormalizedPoints(pair, boneRig, profile, touchdownPhase, startPts);
+            TransformNormalizedPoints(pair, boneRig, profile, liftoffPhase, endPts);
+
+            double relStartX = startPts[0].X - startPts[1].X;
+            double relEndX = endPts[0].X - endPts[1].X;
+            double stanceTravel = Math.Max(0.0, relStartX - relEndX);
+            travelSum += stanceTravel;
+        }
+
+        return travelSum / limbs.Length;
+    }
+
+    /// <summary>
     /// Evaluates the C2-continuous stance/swing limb curve for a wrapped phase in [0, 1).
     /// During stance [0, DutyFactor], horizontal velocity is constant (-2*Ax/D) and vertical lift is 0.
     /// During swing [DutyFactor, 1), a quintic Hermite horizontal curve and C2 sextic lift arc
@@ -281,6 +355,8 @@ public sealed class WalkMeshDeformer
         };
     }
 
+    private const double CompactSupportMultiplier = 2.0;
+
     private static (double Dx, double Dy) EvaluateDisplacement(double u, double v, BoneDisplacement[] bones)
     {
         double weightedDx = 0.0;
@@ -292,9 +368,19 @@ public sealed class WalkMeshDeformer
             BoneDisplacement bone = bones[i];
             double du = u - bone.Pin.X;
             double dv = v - bone.Pin.Y;
+            double supportRadius = bone.Sigma * CompactSupportMultiplier;
             double distSq = (du * du) + (dv * dv);
-            double twoSigmaSq = 2.0 * bone.Sigma * bone.Sigma;
-            double weight = Math.Exp(-distSq / twoSigmaSq);
+            if (distSq >= (supportRadius * supportRadius))
+            {
+                continue;
+            }
+
+            // Compact-support Wendland C2 RBF: (1 - r)^4 * (4r + 1).
+            // Preserves C2 mesh smoothness while preventing adjacent leg/tail cross-talk.
+            double r = Math.Sqrt(distSq) / supportRadius;
+            double oneMinusR = 1.0 - r;
+            double oneMinusR2 = oneMinusR * oneMinusR;
+            double weight = oneMinusR2 * oneMinusR2 * ((4.0 * r) + 1.0);
 
             weightedDx += weight * bone.Dx;
             weightedDy += weight * bone.Dy;

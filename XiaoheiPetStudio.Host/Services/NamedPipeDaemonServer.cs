@@ -22,7 +22,7 @@ public sealed class NamedPipeDaemonServer
     private readonly StudioHostDispatcher _dispatcher;
     private readonly Func<DateTimeOffset> _utcNowProvider;
     private readonly TimeSpan _idlePollInterval;
-    private DateTimeOffset _lastActivityUtc;
+    private long _lastActivityUtcTicks;
 
     public NamedPipeDaemonServer(
         string pipeName,
@@ -42,7 +42,7 @@ public sealed class NamedPipeDaemonServer
         _utcNowProvider = utcNowProvider ?? (() => DateTimeOffset.UtcNow);
         double clampedPollMs = Math.Clamp(_idleTimeout.TotalMilliseconds / 4.0, 25.0, 1000.0);
         _idlePollInterval = idlePollInterval ?? TimeSpan.FromMilliseconds(clampedPollMs);
-        _lastActivityUtc = _utcNowProvider();
+        _lastActivityUtcTicks = _utcNowProvider().UtcTicks;
     }
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
@@ -57,7 +57,7 @@ public sealed class NamedPipeDaemonServer
                 using var server = new NamedPipeServerStream(
                     _pipeName,
                     PipeDirection.InOut,
-                    1,
+                    NamedPipeServerStream.MaxAllowedServerInstances,
                     PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous);
 
@@ -106,7 +106,7 @@ public sealed class NamedPipeDaemonServer
             return false;
         }
 
-        _lastActivityUtc = _utcNowProvider();
+        Interlocked.Exchange(ref _lastActivityUtcTicks, _utcNowProvider().UtcTicks);
 
         HostCommandRequest? request;
         try
@@ -151,7 +151,9 @@ public sealed class NamedPipeDaemonServer
         while (!shutdownCts.IsCancellationRequested)
         {
             await Task.Delay(_idlePollInterval, shutdownCts.Token).ConfigureAwait(false);
-            if ((_utcNowProvider() - _lastActivityUtc) >= _idleTimeout)
+            long lastTicks = Interlocked.Read(ref _lastActivityUtcTicks);
+            TimeSpan elapsed = TimeSpan.FromTicks(_utcNowProvider().UtcTicks - lastTicks);
+            if (elapsed >= _idleTimeout)
             {
                 shutdownCts.Cancel();
                 break;

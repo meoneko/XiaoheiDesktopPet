@@ -49,9 +49,7 @@ public sealed class WalkFrameAligner
             maxContentHeight = Math.Max(maxContentHeight, contentBounds.Height);
         }
 
-        int horizontalMargin = Math.Min(DefaultHorizontalMarginPx, Math.Max(0, (frameWidth - 2) / 4));
-        int topMargin = Math.Min(DefaultTopMarginPx, Math.Max(0, (frameHeight - 2) / 4));
-        int bottomMargin = Math.Min(DefaultBottomBaselineMarginPx, Math.Max(0, (frameHeight - 2) / 4));
+        (int horizontalMargin, int topMargin, int bottomMargin) = ComputeFrameMargins(frameWidth, frameHeight);
 
         float usableWidth = Math.Max(1f, frameWidth - (horizontalMargin * 2));
         float usableHeight = Math.Max(1f, frameHeight - topMargin - bottomMargin);
@@ -78,11 +76,7 @@ public sealed class WalkFrameAligner
         }
         catch
         {
-            foreach (WalkAlignedFrame frame in aligned)
-            {
-                frame.Dispose();
-            }
-
+            DisposeAlignedFrames(aligned);
             throw;
         }
     }
@@ -136,9 +130,7 @@ public sealed class WalkFrameAligner
             maxBottomExtent = Math.Max(maxBottomExtent, contentBounds.Bottom - anchor.Y);
         }
 
-        int horizontalMargin = Math.Min(DefaultHorizontalMarginPx, Math.Max(0, (frameWidth - 2) / 4));
-        int topMargin = Math.Min(DefaultTopMarginPx, Math.Max(0, (frameHeight - 2) / 4));
-        int bottomMargin = Math.Min(DefaultBottomBaselineMarginPx, Math.Max(0, (frameHeight - 2) / 4));
+        (int horizontalMargin, int topMargin, int bottomMargin) = ComputeFrameMargins(frameWidth, frameHeight);
 
         float usableWidth = Math.Max(1f, frameWidth - (horizontalMargin * 2));
         float usableHeight = Math.Max(1f, frameHeight - topMargin - bottomMargin);
@@ -180,11 +172,7 @@ public sealed class WalkFrameAligner
         }
         catch
         {
-            foreach (WalkAlignedFrame frame in aligned)
-            {
-                frame.Dispose();
-            }
-
+            DisposeAlignedFrames(aligned);
             throw;
         }
     }
@@ -282,6 +270,22 @@ public sealed class WalkFrameAligner
         }
 
         return new SKRect(minX, minY, maxX + 1, maxY + 1);
+    }
+
+    private static (int Horizontal, int Top, int Bottom) ComputeFrameMargins(int frameWidth, int frameHeight)
+    {
+        int horizontalMargin = Math.Min(DefaultHorizontalMarginPx, Math.Max(0, (frameWidth - 2) / 4));
+        int topMargin = Math.Min(DefaultTopMarginPx, Math.Max(0, (frameHeight - 2) / 4));
+        int bottomMargin = Math.Min(DefaultBottomBaselineMarginPx, Math.Max(0, (frameHeight - 2) / 4));
+        return (horizontalMargin, topMargin, bottomMargin);
+    }
+
+    private static void DisposeAlignedFrames(List<WalkAlignedFrame> aligned)
+    {
+        foreach (WalkAlignedFrame frame in aligned)
+        {
+            frame.Dispose();
+        }
     }
 
     private static SKBitmap RenderAlignedCell(

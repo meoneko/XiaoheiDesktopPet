@@ -38,30 +38,38 @@ public sealed class CalibrationGridRenderer
         int outH = imgH + (RulerMargin * 2);
 
         var output = new SKBitmap(outW, outH, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var canvas = new SKCanvas(output);
-        canvas.Clear(BackdropColor);
-
-        var imageRect = new SKRect(RulerMargin, RulerMargin, RulerMargin + imgW, RulerMargin + imgH);
-        canvas.DrawBitmap(sourceBitmap, imageRect);
-
-        DrawNormalizedGrid(canvas, imageRect);
-        DrawRulerTicks(canvas, imageRect);
-
-        if (estimate is not null)
+        try
         {
-            DrawEstimateMarkers(canvas, imageRect, estimate);
+            using var canvas = new SKCanvas(output);
+            canvas.Clear(BackdropColor);
+
+            var imageRect = new SKRect(RulerMargin, RulerMargin, RulerMargin + imgW, RulerMargin + imgH);
+            canvas.DrawBitmap(sourceBitmap, imageRect);
+
+            DrawNormalizedGrid(canvas, imageRect);
+            DrawRulerTicks(canvas, imageRect);
+
+            if (estimate is not null)
+            {
+                DrawEstimateMarkers(canvas, imageRect, estimate);
+            }
+
+            using var borderPaint = new SKPaint
+            {
+                Color = ImageAreaBorderColor,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = 1.2f,
+                IsAntialias = false
+            };
+            canvas.DrawRect(imageRect, borderPaint);
+
+            return output;
         }
-
-        using var borderPaint = new SKPaint
+        catch
         {
-            Color = ImageAreaBorderColor,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = 1.2f,
-            IsAntialias = false
-        };
-        canvas.DrawRect(imageRect, borderPaint);
-
-        return output;
+            output.Dispose();
+            throw;
+        }
     }
 
     private static void DrawNormalizedGrid(SKCanvas canvas, SKRect imageRect)

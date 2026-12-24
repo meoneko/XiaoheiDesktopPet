@@ -4,26 +4,28 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SkiaSharp;
+using XiaoheiDesktopPet.Contracts;
 using XiaoheiPetStudio.Models;
 
 namespace XiaoheiPetStudio.Services;
 
 /// <summary>
 /// Persists and loads self-contained Studio Project directories (manifest, raw source artwork,
-/// part overrides, and rolling <c>runs</c> artifacts) separately from runtime Character Packs.
+/// part overrides, baked walk sheet, and rolling <c>runs</c> artifacts) separately from runtime
+/// Character Packs.
 /// </summary>
 public sealed class StudioProjectService
 {
-    public const int DefaultMaxUnpinnedRuns = 20;
+    public const int DefaultMaxUnpinnedRuns = StudioRunHistoryStore.DefaultMaxUnpinnedRuns;
     public const string DefaultProjectsFolderName = "StudioProjects";
     public const string SourcesFolderName = "sources";
     public const string PartOverridesFolderName = "parts";
-    public const string RunsFolderName = "runs";
+    public const string RunsFolderName = StudioRunHistoryStore.RunsFolderName;
     public const string RawSourceFileName = "raw-source.png";
     public const string WalkSourceFileName = "walk-source.png";
+    public const string BakedWalkSheetFileName = "walk-sheet-baked.png";
 
     private const int MaxDirectorySearchDepth = 6;
-    private const int PngQuality = 100;
     private const string AssetsFolderName = "Assets";
     private const string CharactersFolderName = "Characters";
     private const string CharactersPathSegment = "/Assets/Characters";
@@ -37,10 +39,12 @@ public sealed class StudioProjectService
     };
 
     private readonly Func<DateTimeOffset> _utcNowProvider;
+    private readonly StudioRunHistoryStore _runHistory;
 
     public StudioProjectService(Func<DateTimeOffset>? utcNowProvider = null)
     {
         _utcNowProvider = utcNowProvider ?? (() => DateTimeOffset.UtcNow);
+        _runHistory = new StudioRunHistoryStore(_utcNowProvider);
     }
 
     public static string ResolveDefaultProjectsRoot()
@@ -95,7 +99,8 @@ public sealed class StudioProjectService
             if (IsSameOrSubdirectory(normalizedProject, normalizedCharactersRoot))
             {
                 throw new InvalidOperationException(
-                    $"Studio Project directory '{projectDirectory}' must reside outside the runtime characters root '{charactersRootDirectory}'.");
+                    $"Studio Project directory '{projectDirectory}' must reside outside "
+                    + $"the runtime characters root '{charactersRootDirectory}'.");
             }
         }
 
@@ -141,14 +146,23 @@ public sealed class StudioProjectService
             fullProjectDir,
             workspace.WalkSourceBitmap,
             WalkSourceFileName);
+        string? bakedWalkRelativePath = SaveOptionalBitmapAsPng(
+            fullProjectDir,
+            workspace.BakedWalkSheet?.SheetBitmap,
+            BakedWalkSheetFileName);
+
         List<StudioProjectPartOverrideRecord> partRecords = SavePartOverrides(
             fullProjectDir,
             partsDir,
             workspace,
             existingManifest);
 
-        WalkProjectSettings persistedWalkSettings = workspace.WalkSettings
-            .WithSourceImageRelativePath(walkRelativePath);
+        WalkProjectSettings persistedWalkSettings = workspace.WalkSettings with
+        {
+            SourceImageRelativePath = walkRelativePath,
+            BakedWalkSheetRelativePath = bakedWalkRelativePath,
+            BakedWalkSheetConfig = workspace.BakedWalkSheet?.Config
+        };
 
         string? rawOriginalFileName = ResolveOriginalRawFileName(
             fullProjectDir,
@@ -182,7 +196,7 @@ public sealed class StudioProjectService
         };
 
         string manifestPath = Path.Combine(fullProjectDir, StudioProjectManifest.ManifestFileName);
-        WriteJsonAtomically(manifestPath, manifest);
+        AtomicFileWriter.WriteJson(manifestPath, manifest, JsonOptions);
         return manifest;
     }
 
@@ -211,6 +225,10 @@ public sealed class StudioProjectService
         workspace.ClearWalkSource();
         workspace.ClearBakedWalkSheet();
 
+        // Apply persisted cleanup options BEFORE loading raw image so initial cleanup & calibration use them.
+        ImageCleanupOptions persistedCleanup = manifest.CleanupOptions ?? new ImageCleanupOptions();
+        workspace.RefreshPreview(persistedCleanup);
+
         bool hasRawSource = false;
         if (!string.IsNullOrWhiteSpace(manifest.RawSourceRelativePath))
         {
@@ -222,43 +240,24 @@ public sealed class StudioProjectService
             }
         }
 
-        workspace.RefreshPreview(manifest.CleanupOptions ?? new ImageCleanupOptions());
-
         // Restore persisted authoring settings after LoadRawImage (which computes initial heuristics).
         workspace.SplitBounds = manifest.SplitBounds ?? new PartSplitBounds();
         workspace.EnableAutoSplit = manifest.EnableAutoSplit;
-        workspace.RigConfig = manifest.RigConfig ?? new XiaoheiDesktopPet.Contracts.CharacterRigConfig();
+        workspace.RigConfig = manifest.RigConfig ?? new CharacterRigConfig();
         workspace.FillEyeSocketsSclera = manifest.FillEyeSocketsSclera;
         workspace.ScleraColorHex = string.IsNullOrWhiteSpace(manifest.ScleraColorHex)
             ? CharacterPackExportRequest.DefaultScleraColorHex
             : manifest.ScleraColorHex;
-        workspace.WalkSettings = manifest.WalkSettings ?? new WalkProjectSettings();
 
-        int loadedParts = 0;
-        if (manifest.PartOverrides is not null)
-        {
-            foreach (StudioProjectPartOverrideRecord record in manifest.PartOverrides)
-            {
-                if (string.IsNullOrWhiteSpace(record.RelativePath))
-                {
-                    continue;
-                }
+        WalkProjectSettings persistedWalk = ReconcileWalkSettings(manifest.WalkSettings);
+        workspace.WalkSettings = persistedWalk;
 
-                string partPath = ResolveProjectRelativePath(fullProjectDir, record.RelativePath);
-                if (File.Exists(partPath))
-                {
-                    workspace.SetPartOverride(record.Kind, partPath, record.RequiresBackgroundRemoval);
-                    loadedParts++;
-                }
-            }
-        }
+        int loadedParts = LoadPartOverrides(fullProjectDir, manifest.PartOverrides, workspace);
 
         bool hasWalkSource = false;
-        if (!string.IsNullOrWhiteSpace(workspace.WalkSettings.SourceImageRelativePath))
+        if (!string.IsNullOrWhiteSpace(persistedWalk.SourceImageRelativePath))
         {
-            string walkPath = ResolveProjectRelativePath(
-                fullProjectDir,
-                workspace.WalkSettings.SourceImageRelativePath);
+            string walkPath = ResolveProjectRelativePath(fullProjectDir, persistedWalk.SourceImageRelativePath);
             if (File.Exists(walkPath))
             {
                 workspace.LoadWalkSourceImage(walkPath);
@@ -266,7 +265,8 @@ public sealed class StudioProjectService
             }
         }
 
-        workspace.WalkSettings = manifest.WalkSettings ?? new WalkProjectSettings();
+        workspace.WalkSettings = persistedWalk;
+        TryLoadBakedWalkSheet(fullProjectDir, persistedWalk, workspace);
 
         return new StudioProjectOpenResult
         {
@@ -283,120 +283,94 @@ public sealed class StudioProjectService
         RunArtifactManifest run,
         int maxUnpinnedRuns = DefaultMaxUnpinnedRuns)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
-        if (string.IsNullOrWhiteSpace(run.RunId))
-        {
-            throw new ArgumentException("RunId cannot be empty.", nameof(run));
-        }
-
-        string fullProjectDir = Path.GetFullPath(projectDirectory);
-        string runsDir = Path.Combine(fullProjectDir, RunsFolderName);
-        string runDir = Path.Combine(runsDir, run.RunId);
-        Directory.CreateDirectory(runDir);
-
-        var persistedRun = new RunArtifactManifest
-        {
-            RunId = run.RunId,
-            CreatedUtc = run.CreatedUtc == default ? _utcNowProvider() : run.CreatedUtc,
-            Kind = string.IsNullOrWhiteSpace(run.Kind) ? RunArtifactManifest.DefaultKind : run.Kind,
-            Label = run.Label,
-            IsPinned = run.IsPinned,
-            IsExported = run.IsExported,
-            ContactSheetRelativePath = run.ContactSheetRelativePath,
-            DiagnosticOverlayRelativePath = run.DiagnosticOverlayRelativePath,
-            AnimatedPreviewRelativePath = run.AnimatedPreviewRelativePath,
-            MetricsRelativePath = run.MetricsRelativePath
-        };
-
-        string runManifestPath = Path.Combine(runDir, RunArtifactManifest.FileName);
-        WriteJsonAtomically(runManifestPath, persistedRun);
-        PruneRuns(fullProjectDir, maxUnpinnedRuns);
-        return runDir;
+        return _runHistory.RecordRun(projectDirectory, run, maxUnpinnedRuns);
     }
 
     public IReadOnlyList<RunArtifactManifest> ListRuns(string projectDirectory)
     {
-        string fullProjectDir = Path.GetFullPath(projectDirectory);
-        string runsDir = Path.Combine(fullProjectDir, RunsFolderName);
-        if (!Directory.Exists(runsDir))
-        {
-            return Array.Empty<RunArtifactManifest>();
-        }
+        return _runHistory.ListRuns(projectDirectory);
+    }
 
-        var runs = new List<RunArtifactManifest>();
-        foreach (string runDir in Directory.GetDirectories(runsDir))
-        {
-            string runManifestPath = Path.Combine(runDir, RunArtifactManifest.FileName);
-            if (!File.Exists(runManifestPath))
-            {
-                continue;
-            }
-
-            try
-            {
-                string json = File.ReadAllText(runManifestPath);
-                RunArtifactManifest? item = JsonSerializer.Deserialize<RunArtifactManifest>(json, JsonOptions);
-                if (item is not null)
-                {
-                    runs.Add(item);
-                }
-            }
-            catch (JsonException)
-            {
-                // Ignore corrupted run metadata entries rather than blocking project access.
-            }
-        }
-
-        runs.Sort((a, b) =>
-        {
-            int byTime = b.CreatedUtc.CompareTo(a.CreatedUtc);
-            return byTime != 0 ? byTime : string.CompareOrdinal(b.RunId, a.RunId);
-        });
-
-        return runs;
+    public RunArtifactManifest? MarkLatestRunExported(string projectDirectory)
+    {
+        return _runHistory.MarkLatestRunExported(projectDirectory);
     }
 
     public int PruneRuns(string projectDirectory, int maxUnpinnedRuns = DefaultMaxUnpinnedRuns)
     {
-        if (maxUnpinnedRuns < 0)
+        return _runHistory.PruneRuns(projectDirectory, maxUnpinnedRuns);
+    }
+
+    private static WalkProjectSettings ReconcileWalkSettings(WalkProjectSettings? raw)
+    {
+        if (raw is null)
         {
-            throw new ArgumentOutOfRangeException(nameof(maxUnpinnedRuns));
+            return new WalkProjectSettings();
         }
 
-        string fullProjectDir = Path.GetFullPath(projectDirectory);
-        string runsDir = Path.Combine(fullProjectDir, RunsFolderName);
-        if (!Directory.Exists(runsDir))
+        GaitProfile normalized = (raw.GaitProfile ?? GaitProfile.CreateDefault()).Normalized();
+        return raw with
+        {
+            GaitProfile = normalized,
+            GaitParameters = normalized.ToParameterDictionary()
+        };
+    }
+
+    private static int LoadPartOverrides(
+        string fullProjectDir,
+        IReadOnlyList<StudioProjectPartOverrideRecord>? partRecords,
+        StudioWorkspaceService workspace)
+    {
+        if (partRecords is null)
         {
             return 0;
         }
 
-        IReadOnlyList<RunArtifactManifest> allRuns = ListRuns(fullProjectDir);
-        int unpinnedSeen = 0;
-        int deletedCount = 0;
-
-        foreach (RunArtifactManifest run in allRuns)
+        int loadedParts = 0;
+        foreach (StudioProjectPartOverrideRecord record in partRecords)
         {
-            if (run.IsPinned || run.IsExported)
+            if (string.IsNullOrWhiteSpace(record.RelativePath))
             {
                 continue;
             }
 
-            unpinnedSeen++;
-            if (unpinnedSeen <= maxUnpinnedRuns)
+            string partPath = ResolveProjectRelativePath(fullProjectDir, record.RelativePath);
+            if (File.Exists(partPath))
             {
-                continue;
-            }
-
-            string runDir = Path.Combine(runsDir, run.RunId);
-            if (Directory.Exists(runDir))
-            {
-                Directory.Delete(runDir, recursive: true);
-                deletedCount++;
+                workspace.SetPartOverride(record.Kind, partPath, record.RequiresBackgroundRemoval);
+                loadedParts++;
             }
         }
 
-        return deletedCount;
+        return loadedParts;
+    }
+
+    private static void TryLoadBakedWalkSheet(
+        string fullProjectDir,
+        WalkProjectSettings walkSettings,
+        StudioWorkspaceService workspace)
+    {
+        if (string.IsNullOrWhiteSpace(walkSettings.BakedWalkSheetRelativePath)
+            || (walkSettings.BakedWalkSheetConfig is null))
+        {
+            return;
+        }
+
+        string bakedPath = ResolveProjectRelativePath(fullProjectDir, walkSettings.BakedWalkSheetRelativePath);
+        if (!File.Exists(bakedPath))
+        {
+            return;
+        }
+
+        using FileStream stream = File.OpenRead(bakedPath);
+        SKBitmap? decoded = SKBitmap.Decode(stream);
+        if ((decoded is null) || (decoded.Width <= 0) || (decoded.Height <= 0))
+        {
+            decoded?.Dispose();
+            return;
+        }
+
+        workspace.SetBakedWalkSheet(new WalkBakeResult(decoded, walkSettings.BakedWalkSheetConfig));
     }
 
     private static string? SaveOptionalBitmapAsPng(string fullProjectDir, SKBitmap? bitmap, string fileName)
@@ -408,7 +382,7 @@ public sealed class StudioProjectService
 
         string relativePath = Path.Combine(SourcesFolderName, fileName);
         string targetPath = Path.Combine(fullProjectDir, relativePath);
-        SaveBitmapAsPngAtomically(bitmap, targetPath);
+        AtomicFileWriter.WriteBitmapAsPng(bitmap, targetPath);
         return ToPortableRelativePath(relativePath);
     }
 
@@ -430,7 +404,7 @@ public sealed class StudioProjectService
             SKBitmap? bitmap = workspace.GetPartOverrideBitmap(entry.Kind);
             if (bitmap is not null)
             {
-                SaveBitmapAsPngAtomically(bitmap, targetPath);
+                AtomicFileWriter.WriteBitmapAsPng(bitmap, targetPath);
             }
             else if (File.Exists(entry.SourceFilePath))
             {
@@ -521,50 +495,7 @@ public sealed class StudioProjectService
             throw new InvalidDataException($"Unable to decode part override image: {fullSource}");
         }
 
-        SaveBitmapAsPngAtomically(decoded, fullTarget);
-    }
-
-    private static void SaveBitmapAsPngAtomically(SKBitmap bitmap, string targetPath)
-    {
-        WriteFileAtomically(targetPath, tempPath =>
-        {
-            using SKImage image = SKImage.FromBitmap(bitmap);
-            using SKData data = image.Encode(SKEncodedImageFormat.Png, PngQuality);
-            using FileStream stream = File.Create(tempPath);
-            data.SaveTo(stream);
-        });
-    }
-
-    private static void WriteJsonAtomically<T>(string targetPath, T value)
-    {
-        WriteFileAtomically(targetPath, tempPath =>
-        {
-            string json = JsonSerializer.Serialize(value, JsonOptions);
-            File.WriteAllText(tempPath, json);
-        });
-    }
-
-    private static void WriteFileAtomically(string targetPath, Action<string> writeTempFile)
-    {
-        string? directory = Path.GetDirectoryName(targetPath);
-        if (!string.IsNullOrWhiteSpace(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        string tempPath = targetPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            writeTempFile(tempPath);
-            File.Move(tempPath, targetPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(tempPath))
-            {
-                File.Delete(tempPath);
-            }
-        }
+        AtomicFileWriter.WriteBitmapAsPng(decoded, fullTarget);
     }
 
     private static StudioProjectManifest? TryReadManifest(string fullProjectDir)

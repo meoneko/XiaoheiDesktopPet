@@ -141,13 +141,16 @@ public sealed class AtomicPackExporter
                     }
 
                     string fileName = CharacterPartCatalog.GetFileName(part.Key);
-                    if (request.FillEyeSocketsSclera && (part.Key == CharacterPartKind.MainHeadCore))
+                    bool shouldFillMainHead = request.FillEyeSocketsSclera
+                        && ((part.Key == CharacterPartKind.MainHeadCore)
+                            || (part.Key == CharacterPartKind.MainHead));
+                    if (shouldFillMainHead)
                     {
-                        using SKBitmap filledHeadCore = ScleraSocketFiller.CreateWithFilledMainHeadSockets(
+                        using SKBitmap filledHead = ScleraSocketFiller.CreateWithFilledMainHeadSockets(
                             part.Value,
                             request.RigConfig,
                             request.ScleraColorHex);
-                        WritePng(filledHeadCore, Path.Combine(stagingDirectory, fileName));
+                        WritePng(filledHead, Path.Combine(stagingDirectory, fileName));
                     }
                     else
                     {
@@ -171,7 +174,8 @@ public sealed class AtomicPackExporter
                 using SKBitmap processed = _cleanupService.Process(entry.Value.Bitmap, partOptions);
                 if (request.FillEyeSocketsSclera)
                 {
-                    if (entry.Key == CharacterPartKind.MainHeadCore)
+                    if ((entry.Key == CharacterPartKind.MainHeadCore)
+                        || (entry.Key == CharacterPartKind.MainHead))
                     {
                         ScleraSocketFiller.FillMainHeadSocketsInPlace(
                             processed,

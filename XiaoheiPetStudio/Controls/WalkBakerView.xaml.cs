@@ -64,7 +64,7 @@ public partial class WalkBakerView : UserControl
         }
 
         WalkProjectSettings existing = _workspace.WalkSettings;
-        _workspace.WalkSettings = new WalkProjectSettings
+        _workspace.WalkSettings = existing with
         {
             BakeMode = CurrentMode,
             BoneRig = _boneRig,
@@ -77,9 +77,6 @@ public partial class WalkBakerView : UserControl
             FrameHeight = ParsePositiveInt(FrameHeightTextBox.Text, WalkMeshBakeRequest.DefaultFrameHeight),
             GridColumns = ParsePositiveInt(GridColumnsTextBox.Text, WalkSheetImportRequest.DefaultColumns),
             GridRows = ParsePositiveInt(GridRowsTextBox.Text, WalkSheetImportRequest.DefaultRows),
-            SourceImageRelativePath = existing.SourceImageRelativePath,
-            OptimizationStylePreset = existing.OptimizationStylePreset,
-            OptimizationSeed = existing.OptimizationSeed,
             GaitParameters = new System.Collections.Generic.Dictionary<string, double>(existing.GaitParameters),
             OptimizationObjectiveWeights = new System.Collections.Generic.Dictionary<string, double>(
                 existing.OptimizationObjectiveWeights)
@@ -198,7 +195,12 @@ public partial class WalkBakerView : UserControl
 
             _sourceBitmap?.Dispose();
             _sourceBitmap = decoded;
-            _workspace?.SetWalkSourceBitmap(decoded, filePath);
+            if (_workspace is not null)
+            {
+                _workspace.SetWalkSourceBitmap(decoded, filePath);
+                _boneRig = _workspace.WalkSettings.BoneRig;
+            }
+
             SourceDropHintText.Visibility = Visibility.Collapsed;
             SourceCanvas.InvalidateVisual();
 
@@ -307,6 +309,7 @@ public partial class WalkBakerView : UserControl
         {
             SourceImage = sourceBitmap,
             BoneRig = _boneRig,
+            GaitProfile = workspace.WalkSettings.GaitProfile,
             FrameCount = frameCount,
             Fps = fps,
             FrameWidth = frameWidth,

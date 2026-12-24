@@ -6,21 +6,23 @@ namespace XiaoheiPetStudio.Services;
 
 /// <summary>
 /// Computes deterministic Tier-1 analytic trajectory metrics (<c>footSlide</c>, <c>jerk</c>,
-/// <c>LDLJ</c>, <c>contactKink</c>) and Tier-2 pixel smoothness metrics (<c>bodyAnchorJitter</c>,
-/// <c>baselineJitter</c>, <c>loopSeam</c>, <c>flickerScore</c>, <c>maskIoU</c>).
+/// <c>LDLJ</c>, <c>contactKink</c>) and delegates Tier-2 pixel smoothness metrics to
+/// <see cref="WalkPixelMetricsAnalyzer"/>.
 /// </summary>
 public sealed class WalkQualityMetricsService
 {
     private const double FiniteDiffEpsilon = 2e-5;
-    private const double TorsoPatchHalfHeightRatio = 0.06;
-    private const double TorsoPatchHalfWidthRatio = 0.10;
-    private const double MaxAlphaSecondDiff = 510.0;
-    private const int FlickerMapGridSize = 8;
-    private readonly WalkMeshDeformer _deformer;
+    private const double StanceEdgeMargin = 0.015;
 
-    public WalkQualityMetricsService(WalkMeshDeformer? deformer = null)
+    private readonly WalkMeshDeformer _deformer;
+    private readonly WalkPixelMetricsAnalyzer _pixelAnalyzer;
+
+    public WalkQualityMetricsService(
+        WalkMeshDeformer? deformer = null,
+        WalkPixelMetricsAnalyzer? pixelAnalyzer = null)
     {
         _deformer = deformer ?? new WalkMeshDeformer();
+        _pixelAnalyzer = pixelAnalyzer ?? new WalkPixelMetricsAnalyzer();
     }
 
     public WalkTier1Metrics ComputeTier1Analytic(
@@ -35,47 +37,43 @@ public sealed class WalkQualityMetricsService
         int samples = Math.Clamp(samplesPerCycle, 24, 720);
         double dt = 1.0 / samples;
 
-        (WalkNormalizedPoint Pin, double Offset)[] limbs =
+        // Batch-sample all 7 tracked points (4 paws + head + tail + anchor) in one bone pass per phase.
+        ReadOnlySpan<WalkNormalizedPoint> tracked = stackalloc WalkNormalizedPoint[]
         {
-            (boneRig.FrontLeftLeg, profile.FrontLeftPhaseOffset),
-            (boneRig.BackRightLeg, profile.BackRightPhaseOffset),
-            (boneRig.FrontRightLeg, profile.FrontRightPhaseOffset),
-            (boneRig.BackLeftLeg, profile.BackLeftPhaseOffset)
+            boneRig.FrontLeftLeg,
+            boneRig.BackRightLeg,
+            boneRig.FrontRightLeg,
+            boneRig.BackLeftLeg,
+            boneRig.Head,
+            boneRig.Tail,
+            profile.AnchorPoint
         };
 
-        double expectedStanceVelocity = (-2.0 * profile.LegStrideAmplitudeX) / profile.DutyFactor;
-        double footSlideSqSum = 0.0;
-        int stanceSampleCount = 0;
-
-        for (int limbIdx = 0; limbIdx < limbs.Length; limbIdx++)
+        double[] offsets =
         {
-            WalkNormalizedPoint pin = limbs[limbIdx].Pin;
-            double offset = limbs[limbIdx].Offset;
+            profile.FrontLeftPhaseOffset,
+            profile.BackRightPhaseOffset,
+            profile.FrontRightPhaseOffset,
+            profile.BackLeftPhaseOffset
+        };
 
-            for (int i = 0; i < samples; i++)
+        var xs = new double[7, samples];
+        var ys = new double[7, samples];
+        Span<(double X, double Y)> buffer = stackalloc (double X, double Y)[7];
+
+        for (int i = 0; i < samples; i++)
+        {
+            _deformer.TransformNormalizedPoints(tracked, boneRig, profile, (double)i / samples, buffer);
+            for (int p = 0; p < 7; p++)
             {
-                double phase = (double)i / samples;
-                double localPhase = GaitProfile.WrapPhase(phase - offset);
-                if ((localPhase <= FiniteDiffEpsilon) || (localPhase >= (profile.DutyFactor - FiniteDiffEpsilon)))
-                {
-                    continue;
-                }
-
-                (double xPrev, _) = _deformer.TransformNormalizedPoint(pin, boneRig, profile, phase - (dt * 0.5));
-                (double xNext, _) = _deformer.TransformNormalizedPoint(pin, boneRig, profile, phase + (dt * 0.5));
-                double vx = (xNext - xPrev) / dt;
-                double err = vx - expectedStanceVelocity;
-                footSlideSqSum += err * err;
-                stanceSampleCount++;
+                xs[p, i] = buffer[p].X;
+                ys[p, i] = buffer[p].Y;
             }
         }
 
-        double footSlide = stanceSampleCount > 0
-            ? Math.Sqrt(footSlideSqSum / stanceSampleCount)
-            : 0.0;
-
+        double footSlide = ComputeRelativeFootSlide(xs, ys, offsets, profile.DutyFactor, samples, dt);
         double maxContactKink = ComputeMaxContactKink(profile);
-        (double totalJerk, double ldlj) = ComputeTrajectoryJerkAndLdlj(boneRig, profile, samples);
+        (double totalJerk, double ldlj) = ComputeTrajectoryJerkAndLdlj(xs, ys, samples, dt);
 
         return new WalkTier1Metrics
         {
@@ -95,34 +93,37 @@ public sealed class WalkQualityMetricsService
         GaitProfile profile = gaitProfile.Normalized();
         int samples = Math.Clamp(samplesPerCycle, 24, 720);
         double dt = 1.0 / samples;
-        double expectedStanceVelocity = (-2.0 * profile.LegStrideAmplitudeX) / profile.DutyFactor;
 
+        // Legacy sinusoidal deformer: dx = sin(2*pi*u) * Ax, dy = -max(0, cos(2*pi*u)) * Ay.
+        // True stance (dy == 0, paw moving backward) is u in [0.25, 0.75] with mean vx = -4 * Ax.
+        double meanStanceVx = -4.0 * profile.LegStrideAmplitudeX;
         double footSlideSqSum = 0.0;
         int stanceCount = 0;
 
         for (int i = 0; i < samples; i++)
         {
             double u = (double)i / samples;
-            if (u <= profile.DutyFactor)
+            if ((u > (0.25 + StanceEdgeMargin)) && (u < (0.75 - StanceEdgeMargin)))
             {
                 double vx = 2.0 * Math.PI * profile.LegStrideAmplitudeX * Math.Cos(u * 2.0 * Math.PI);
-                double err = vx - expectedStanceVelocity;
+                double err = vx - meanStanceVx;
                 footSlideSqSum += err * err;
                 stanceCount++;
             }
         }
 
-        // Legacy sinusoidal lift: -Max(0, cos(2*pi*u)) has a velocity/acceleration kink at u=0.25 and u=0.75.
         double h = FiniteDiffEpsilon;
         double vBefore = FirstDerivativeSinusoidY(0.25 - h, profile.LegLiftAmplitudeY);
         double vAfter = FirstDerivativeSinusoidY(0.25 + h, profile.LegLiftAmplitudeY);
         double contactKink = Math.Abs(vAfter - vBefore) / (2.0 * h);
 
+        (double jerk, double ldlj) = ComputeSinusoidalHeadTailJerk(profile, samples, dt);
+
         return new WalkTier1Metrics
         {
             FootSlide = Math.Round(stanceCount > 0 ? Math.Sqrt(footSlideSqSum / stanceCount) : 0.0, 6),
-            Jerk = 0.0,
-            Ldlj = 0.0,
+            Jerk = Math.Round(jerk, 4),
+            Ldlj = Math.Round(ldlj, 4),
             ContactKink = Math.Round(contactKink, 4)
         };
     }
@@ -135,93 +136,7 @@ public sealed class WalkQualityMetricsService
         WalkNormalizedPoint anchorPoint,
         byte alphaCutoff = 16)
     {
-        ArgumentNullException.ThrowIfNull(walkStrip);
-
-        if ((frameCount <= 0) || (frameWidth <= 0) || (frameHeight <= 0))
-        {
-            throw new ArgumentOutOfRangeException(nameof(frameCount), "Frame dimensions and count must be positive.");
-        }
-
-        SKColor[] pixels = walkStrip.Pixels;
-        int stripWidth = walkStrip.Width;
-
-        var baselines = new double[frameCount];
-        var anchorCentroidsX = new double[frameCount];
-        var anchorCentroidsY = new double[frameCount];
-
-        int bandTop = Math.Clamp((int)Math.Round((anchorPoint.Y - TorsoPatchHalfHeightRatio) * frameHeight), 0, frameHeight - 1);
-        int bandBottom = Math.Clamp(
-            (int)Math.Round((anchorPoint.Y + TorsoPatchHalfHeightRatio) * frameHeight),
-            bandTop + 1,
-            frameHeight);
-        int bandLeft = Math.Clamp((int)Math.Round((anchorPoint.X - TorsoPatchHalfWidthRatio) * frameWidth), 0, frameWidth - 1);
-        int bandRight = Math.Clamp(
-            (int)Math.Round((anchorPoint.X + TorsoPatchHalfWidthRatio) * frameWidth),
-            bandLeft + 1,
-            frameWidth);
-
-        for (int f = 0; f < frameCount; f++)
-        {
-            int offsetX = f * frameWidth;
-            int maxY = -1;
-            double sumX = 0.0;
-            double sumY = 0.0;
-            int count = 0;
-
-            for (int y = 0; y < frameHeight; y++)
-            {
-                int rowStart = (y * stripWidth) + offsetX;
-                bool inTorsoY = (y >= bandTop) && (y < bandBottom);
-
-                for (int x = 0; x < frameWidth; x++)
-                {
-                    if (pixels[rowStart + x].Alpha > alphaCutoff)
-                    {
-                        if (y > maxY)
-                        {
-                            maxY = y;
-                        }
-
-                        if (inTorsoY && (x >= bandLeft) && (x < bandRight))
-                        {
-                            sumX += x;
-                            sumY += y;
-                            count++;
-                        }
-                    }
-                }
-            }
-
-            baselines[f] = maxY >= 0 ? maxY : frameHeight - 1;
-            anchorCentroidsX[f] = count > 0 ? sumX / count : frameWidth * 0.5;
-            anchorCentroidsY[f] = count > 0 ? sumY / count : frameHeight * anchorPoint.Y;
-        }
-
-        double baselineJitter = ComputeRange(baselines);
-        double bodyAnchorJitter = ComputeCentroidRmsJitter(anchorCentroidsX, anchorCentroidsY);
-        (double loopSeam, double maskIoU, double flickerScore) = ComputeTemporalPixelMetrics(
-            pixels,
-            stripWidth,
-            frameCount,
-            frameWidth,
-            frameHeight,
-            alphaCutoff);
-
-        double[] flickerMap = DownsampleFlickerMap(
-            ComputeFlickerHeatmap(walkStrip, frameCount, frameWidth, frameHeight),
-            frameWidth,
-            frameHeight,
-            FlickerMapGridSize);
-
-        return new WalkTier2Metrics
-        {
-            BodyAnchorJitter = Math.Round(bodyAnchorJitter, 4),
-            BaselineJitter = Math.Round(baselineJitter, 4),
-            LoopSeam = Math.Round(loopSeam, 4),
-            FlickerScore = Math.Round(flickerScore, 4),
-            MaskIoU = Math.Round(maskIoU, 4),
-            FlickerMap = flickerMap
-        };
+        return _pixelAnalyzer.Compute(walkStrip, frameCount, frameWidth, frameHeight, anchorPoint, alphaCutoff);
     }
 
     public float[] ComputeFlickerHeatmap(
@@ -230,41 +145,68 @@ public sealed class WalkQualityMetricsService
         int frameWidth,
         int frameHeight)
     {
-        ArgumentNullException.ThrowIfNull(walkStrip);
+        return _pixelAnalyzer.ComputeFlickerHeatmap(walkStrip, frameCount, frameWidth, frameHeight);
+    }
 
-        int cellSize = frameWidth * frameHeight;
-        var heatmap = new float[cellSize];
-        if (frameCount < 3)
+    private static double ComputeRelativeFootSlide(
+        double[,] xs,
+        double[,] ys,
+        double[] offsets,
+        double dutyFactor,
+        int samples,
+        double dt)
+    {
+        const int anchorIdx = 6;
+        var stanceVxs = new double[4 * samples];
+        var stanceVys = new double[4 * samples];
+        int count = 0;
+        double meanVx = 0.0;
+
+        for (int limb = 0; limb < 4; limb++)
         {
-            return heatmap;
-        }
-
-        SKColor[] pixels = walkStrip.Pixels;
-        int stripWidth = walkStrip.Width;
-
-        for (int f = 0; f < frameCount; f++)
-        {
-            int fPrev = (f - 1 + frameCount) % frameCount;
-            int fNext = (f + 1) % frameCount;
-
-            for (int y = 0; y < frameHeight; y++)
+            double offset = offsets[limb];
+            for (int i = 0; i < samples; i++)
             {
-                int rowBase = y * stripWidth;
-                int outRow = y * frameWidth;
-
-                for (int x = 0; x < frameWidth; x++)
+                double phase = (double)i / samples;
+                double localPhase = GaitProfile.WrapPhase(phase - offset);
+                if ((localPhase <= StanceEdgeMargin) || (localPhase >= (dutyFactor - StanceEdgeMargin)))
                 {
-                    SKColor pPrev = pixels[rowBase + (fPrev * frameWidth) + x];
-                    SKColor pCurr = pixels[rowBase + (f * frameWidth) + x];
-                    SKColor pNext = pixels[rowBase + (fNext * frameWidth) + x];
-
-                    float secondDiff = (float)(Math.Abs(pNext.Alpha - (2 * pCurr.Alpha) + pPrev.Alpha) / MaxAlphaSecondDiff);
-                    heatmap[outRow + x] += secondDiff / frameCount;
+                    continue;
                 }
+
+                int prev = (i - 1 + samples) % samples;
+                int next = (i + 1) % samples;
+
+                double relPrevX = xs[limb, prev] - xs[anchorIdx, prev];
+                double relNextX = xs[limb, next] - xs[anchorIdx, next];
+                double relPrevY = ys[limb, prev] - ys[anchorIdx, prev];
+                double relNextY = ys[limb, next] - ys[anchorIdx, next];
+
+                double vx = (relNextX - relPrevX) / (2.0 * dt);
+                double vy = (relNextY - relPrevY) / (2.0 * dt);
+
+                stanceVxs[count] = vx;
+                stanceVys[count] = vy;
+                meanVx += vx;
+                count++;
             }
         }
 
-        return heatmap;
+        if (count == 0)
+        {
+            return 0.0;
+        }
+
+        meanVx /= count;
+        double sqErrSum = 0.0;
+        for (int i = 0; i < count; i++)
+        {
+            double errX = stanceVxs[i] - meanVx;
+            double errY = stanceVys[i];
+            sqErrSum += (errX * errX) + (errY * errY);
+        }
+
+        return Math.Sqrt(sqErrSum / count);
     }
 
     private static double ComputeMaxContactKink(GaitProfile profile)
@@ -323,41 +265,32 @@ public sealed class WalkQualityMetricsService
         return (y2 - y0) / (2.0 * h);
     }
 
-    private (double TotalJerk, double Ldlj) ComputeTrajectoryJerkAndLdlj(
-        WalkBoneRig boneRig,
-        GaitProfile profile,
-        int samples)
+    private static (double TotalJerk, double Ldlj) ComputeTrajectoryJerkAndLdlj(
+        double[,] xs,
+        double[,] ys,
+        int samples,
+        double dt)
     {
-        WalkNormalizedPoint[] tracked = { boneRig.Head, boneRig.Tail, profile.AnchorPoint };
-        double dt = 1.0 / samples;
+        int[] indices = { 4, 5, 6 };
         double jerkSqIntegral = 0.0;
         double peakSpeedSq = 1e-8;
+        double dt3 = dt * dt * dt;
 
-        for (int p = 0; p < tracked.Length; p++)
+        for (int idx = 0; idx < indices.Length; idx++)
         {
-            var xs = new double[samples];
-            var ys = new double[samples];
-            for (int i = 0; i < samples; i++)
-            {
-                (xs[i], ys[i]) = _deformer.TransformNormalizedPoint(
-                    tracked[p],
-                    boneRig,
-                    profile,
-                    (double)i / samples);
-            }
-
+            int p = indices[idx];
             for (int i = 0; i < samples; i++)
             {
                 int iPrev = (i - 1 + samples) % samples;
                 int iNext = (i + 1) % samples;
                 int iNext2 = (i + 2) % samples;
 
-                double vx = (xs[iNext] - xs[iPrev]) / (2.0 * dt);
-                double vy = (ys[iNext] - ys[iPrev]) / (2.0 * dt);
+                double vx = (xs[p, iNext] - xs[p, iPrev]) / (2.0 * dt);
+                double vy = (ys[p, iNext] - ys[p, iPrev]) / (2.0 * dt);
                 peakSpeedSq = Math.Max(peakSpeedSq, (vx * vx) + (vy * vy));
 
-                double jx = (xs[iNext2] - (3.0 * xs[iNext]) + (3.0 * xs[i]) - xs[iPrev]) / (dt * dt * dt);
-                double jy = (ys[iNext2] - (3.0 * ys[iNext]) + (3.0 * ys[i]) - ys[iPrev]) / (dt * dt * dt);
+                double jx = (xs[p, iNext2] - (3.0 * xs[p, iNext]) + (3.0 * xs[p, i]) - xs[p, iPrev]) / dt3;
+                double jy = (ys[p, iNext2] - (3.0 * ys[p, iNext]) + (3.0 * ys[p, i]) - ys[p, iPrev]) / dt3;
                 jerkSqIntegral += ((jx * jx) + (jy * jy)) * dt;
             }
         }
@@ -367,169 +300,23 @@ public sealed class WalkQualityMetricsService
         return (Math.Sqrt(jerkSqIntegral), ldlj);
     }
 
-    private static (double LoopSeam, double MaskIoU, double FlickerScore) ComputeTemporalPixelMetrics(
-        SKColor[] pixels,
-        int stripWidth,
-        int frameCount,
-        int frameWidth,
-        int frameHeight,
-        byte alphaCutoff)
+    private static (double TotalJerk, double Ldlj) ComputeSinusoidalHeadTailJerk(
+        GaitProfile profile,
+        int samples,
+        double dt)
     {
-        if (frameCount < 2)
+        var xs = new double[7, samples];
+        var ys = new double[7, samples];
+
+        for (int i = 0; i < samples; i++)
         {
-            return (0.0, 1.0, 0.0);
+            double angle = ((double)i / samples) * (Math.PI * 2.0);
+            xs[4, i] = Math.Cos(angle) * profile.HeadBobAmplitudeX;
+            ys[4, i] = -Math.Sin(2.0 * angle) * profile.HeadBobAmplitudeY;
+            xs[5, i] = Math.Sin(angle) * profile.TailSwayAmplitudeX;
+            ys[5, i] = -Math.Cos(angle) * profile.TailSwayAmplitudeY;
         }
 
-        double adjacentDeltaSum = 0.0;
-        double seamDelta = 0.0;
-        double iouSum = 0.0;
-
-        for (int f = 0; f < frameCount; f++)
-        {
-            int nextF = (f + 1) % frameCount;
-            double pairDiff = 0.0;
-            int intersection = 0;
-            int union = 0;
-
-            for (int y = 0; y < frameHeight; y++)
-            {
-                int rowBase = y * stripWidth;
-                for (int x = 0; x < frameWidth; x++)
-                {
-                    SKColor a = pixels[rowBase + (f * frameWidth) + x];
-                    SKColor b = pixels[rowBase + (nextF * frameWidth) + x];
-
-                    pairDiff += (Math.Abs(a.Red - b.Red)
-                        + Math.Abs(a.Green - b.Green)
-                        + Math.Abs(a.Blue - b.Blue)
-                        + Math.Abs(a.Alpha - b.Alpha)) / (4.0 * 255.0);
-
-                    bool aOpaque = a.Alpha > alphaCutoff;
-                    bool bOpaque = b.Alpha > alphaCutoff;
-                    if (aOpaque && bOpaque)
-                    {
-                        intersection++;
-                        union++;
-                    }
-                    else if (aOpaque || bOpaque)
-                    {
-                        union++;
-                    }
-                }
-            }
-
-            double normalizedPairDiff = pairDiff / (frameWidth * frameHeight);
-            if (f == (frameCount - 1))
-            {
-                seamDelta = normalizedPairDiff;
-            }
-            else
-            {
-                adjacentDeltaSum += normalizedPairDiff;
-            }
-
-            iouSum += union > 0 ? (double)intersection / union : 1.0;
-        }
-
-        double meanAdjacent = adjacentDeltaSum / Math.Max(1, frameCount - 1);
-        double loopSeam = meanAdjacent > 1e-6 ? seamDelta / meanAdjacent : seamDelta;
-        double maskIoU = iouSum / frameCount;
-
-        double flickerSum = 0.0;
-        if (frameCount >= 3)
-        {
-            for (int f = 0; f < frameCount; f++)
-            {
-                int fPrev = (f - 1 + frameCount) % frameCount;
-                int fNext = (f + 1) % frameCount;
-                for (int y = 0; y < frameHeight; y += 2)
-                {
-                    int rowBase = y * stripWidth;
-                    for (int x = 0; x < frameWidth; x += 2)
-                    {
-                        byte a0 = pixels[rowBase + (fPrev * frameWidth) + x].Alpha;
-                        byte a1 = pixels[rowBase + (f * frameWidth) + x].Alpha;
-                        byte a2 = pixels[rowBase + (fNext * frameWidth) + x].Alpha;
-                        flickerSum += Math.Abs(a2 - (2 * a1) + a0) / MaxAlphaSecondDiff;
-                    }
-                }
-            }
-
-            int sampledPixels = ((frameHeight + 1) / 2) * ((frameWidth + 1) / 2) * frameCount;
-            flickerSum /= Math.Max(1, sampledPixels);
-        }
-
-        return (loopSeam, maskIoU, flickerSum);
-    }
-
-    private static double ComputeRange(double[] values)
-    {
-        double min = double.MaxValue;
-        double max = double.MinValue;
-        for (int i = 0; i < values.Length; i++)
-        {
-            min = Math.Min(min, values[i]);
-            max = Math.Max(max, values[i]);
-        }
-
-        return max - min;
-    }
-
-    private static double ComputeCentroidRmsJitter(double[] xs, double[] ys)
-    {
-        double meanX = 0.0;
-        double meanY = 0.0;
-        for (int i = 0; i < xs.Length; i++)
-        {
-            meanX += xs[i];
-            meanY += ys[i];
-        }
-
-        meanX /= xs.Length;
-        meanY /= ys.Length;
-
-        double sqSum = 0.0;
-        for (int i = 0; i < xs.Length; i++)
-        {
-            double dx = xs[i] - meanX;
-            double dy = ys[i] - meanY;
-            sqSum += (dx * dx) + (dy * dy);
-        }
-
-        return Math.Sqrt(sqSum / xs.Length);
-    }
-
-    private static double[] DownsampleFlickerMap(
-        float[] heatmap,
-        int width,
-        int height,
-        int gridSize)
-    {
-        var map = new double[gridSize * gridSize];
-        for (int gy = 0; gy < gridSize; gy++)
-        {
-            int yStart = (gy * height) / gridSize;
-            int yEnd = Math.Max(yStart + 1, ((gy + 1) * height) / gridSize);
-            for (int gx = 0; gx < gridSize; gx++)
-            {
-                int xStart = (gx * width) / gridSize;
-                int xEnd = Math.Max(xStart + 1, ((gx + 1) * width) / gridSize);
-                double sum = 0.0;
-                int count = 0;
-                for (int y = yStart; y < yEnd; y++)
-                {
-                    int row = y * width;
-                    for (int x = xStart; x < xEnd; x++)
-                    {
-                        sum += heatmap[row + x];
-                        count++;
-                    }
-                }
-
-                map[(gy * gridSize) + gx] = count > 0 ? Math.Round(sum / count, 4) : 0.0;
-            }
-        }
-
-        return map;
+        return ComputeTrajectoryJerkAndLdlj(xs, ys, samples, dt);
     }
 }

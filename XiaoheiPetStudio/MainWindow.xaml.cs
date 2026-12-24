@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private readonly StudioWorkspaceService _workspace;
     private readonly StudioProjectService _projectService = new();
     private string? _currentProjectDirectory;
+    private string? _currentBadgeColorHex;
 
     public MainWindow()
     {
@@ -57,6 +58,7 @@ public partial class MainWindow : Window
         _currentProjectDirectory = null;
         var loader = new CharacterPackLoaderService();
         LoadedCharacterPackInfo info = loader.LoadIntoWorkspace(characterPackDirectory, _workspace);
+        _currentBadgeColorHex = info.BadgeColorHex;
 
         if (!string.IsNullOrWhiteSpace(info.CharacterId))
         {
@@ -90,6 +92,7 @@ public partial class MainWindow : Window
     {
         StudioProjectOpenResult opened = _projectService.OpenProject(projectDirectory, _workspace);
         _currentProjectDirectory = opened.ProjectDirectory;
+        _currentBadgeColorHex = opened.Manifest.BadgeColorHex;
 
         CharacterIdTextBox.Text = opened.Manifest.CharacterId;
         DisplayNameTextBox.Text = opened.Manifest.DisplayName;
@@ -285,6 +288,7 @@ public partial class MainWindow : Window
                 _workspace,
                 CharacterIdTextBox.Text,
                 DisplayNameTextBox.Text,
+                badgeColorHex: _currentBadgeColorHex,
                 charactersRootDirectory: OutputFolderTextBox.Text);
             _currentProjectDirectory = Path.GetFullPath(targetDir);
 
@@ -365,7 +369,9 @@ public partial class MainWindow : Window
 
             DropHintText.Visibility = Visibility.Collapsed;
             PreviewSurface.InvalidateVisual();
-            RiggingView.RefreshCanvas();
+            RiggingView.AttachWorkspace(_workspace);
+            WalkBakerTab.SyncFromWorkspace();
+            LivePreviewTab.ReloadAssets();
 
             SKBitmap? preview = _workspace.CleanedPreviewBitmap;
             if (preview is not null)
@@ -472,7 +478,13 @@ public partial class MainWindow : Window
             CharacterPackExportResult result = _workspace.ExportPack(
                 CharacterIdTextBox.Text,
                 DisplayNameTextBox.Text,
-                OutputFolderTextBox.Text);
+                OutputFolderTextBox.Text,
+                _currentBadgeColorHex);
+
+            if (!string.IsNullOrWhiteSpace(_currentProjectDirectory))
+            {
+                _projectService.MarkLatestRunExported(_currentProjectDirectory);
+            }
 
             RefreshExistingPacksList(CharacterIdTextBox.Text);
             StatusTextBlock.Text =

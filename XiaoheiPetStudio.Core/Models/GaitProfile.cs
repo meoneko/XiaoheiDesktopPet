@@ -11,6 +11,15 @@ public sealed class GaitProfile
 {
     public const double MinDutyFactor = 0.50;
     public const double MaxDutyFactor = 0.75;
+    public const double MaxLegAmplitude = 0.25;
+    public const double MaxHeadBobAmplitude = 0.15;
+    public const double MaxTailSwayAmplitude = 0.20;
+    public const double MinLegInfluenceSigma = 0.04;
+    public const double MaxLegInfluenceSigma = 0.45;
+    public const double MinTailInfluenceSigma = 0.04;
+    public const double MaxTailInfluenceSigma = 0.50;
+    public const double MinHeadInfluenceSigma = 0.05;
+    public const double MaxHeadInfluenceSigma = 0.55;
     public const int MinGridDensity = 6;
     public const int MaxGridDensity = 48;
 
@@ -67,15 +76,15 @@ public sealed class GaitProfile
             BackRightPhaseOffset = WrapPhase(BackRightPhaseOffset),
             FrontRightPhaseOffset = WrapPhase(FrontRightPhaseOffset),
             BackLeftPhaseOffset = WrapPhase(BackLeftPhaseOffset),
-            LegStrideAmplitudeX = Math.Clamp(LegStrideAmplitudeX, 0.0, 0.25),
-            LegLiftAmplitudeY = Math.Clamp(LegLiftAmplitudeY, 0.0, 0.25),
-            HeadBobAmplitudeX = Math.Clamp(HeadBobAmplitudeX, 0.0, 0.15),
-            HeadBobAmplitudeY = Math.Clamp(HeadBobAmplitudeY, 0.0, 0.15),
-            TailSwayAmplitudeX = Math.Clamp(TailSwayAmplitudeX, 0.0, 0.20),
-            TailSwayAmplitudeY = Math.Clamp(TailSwayAmplitudeY, 0.0, 0.20),
-            LegInfluenceSigma = Math.Clamp(LegInfluenceSigma, 0.04, 0.45),
-            TailInfluenceSigma = Math.Clamp(TailInfluenceSigma, 0.04, 0.50),
-            HeadInfluenceSigma = Math.Clamp(HeadInfluenceSigma, 0.05, 0.55),
+            LegStrideAmplitudeX = Math.Clamp(LegStrideAmplitudeX, 0.0, MaxLegAmplitude),
+            LegLiftAmplitudeY = Math.Clamp(LegLiftAmplitudeY, 0.0, MaxLegAmplitude),
+            HeadBobAmplitudeX = Math.Clamp(HeadBobAmplitudeX, 0.0, MaxHeadBobAmplitude),
+            HeadBobAmplitudeY = Math.Clamp(HeadBobAmplitudeY, 0.0, MaxHeadBobAmplitude),
+            TailSwayAmplitudeX = Math.Clamp(TailSwayAmplitudeX, 0.0, MaxTailSwayAmplitude),
+            TailSwayAmplitudeY = Math.Clamp(TailSwayAmplitudeY, 0.0, MaxTailSwayAmplitude),
+            LegInfluenceSigma = Math.Clamp(LegInfluenceSigma, MinLegInfluenceSigma, MaxLegInfluenceSigma),
+            TailInfluenceSigma = Math.Clamp(TailInfluenceSigma, MinTailInfluenceSigma, MaxTailInfluenceSigma),
+            HeadInfluenceSigma = Math.Clamp(HeadInfluenceSigma, MinHeadInfluenceSigma, MaxHeadInfluenceSigma),
             GridColumns = Math.Clamp(GridColumns, MinGridDensity, MaxGridDensity),
             GridRows = Math.Clamp(GridRows, MinGridDensity, MaxGridDensity),
             AnchorPoint = AnchorPoint.Clamp()
