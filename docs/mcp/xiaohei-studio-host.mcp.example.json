@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "xiaohei-pet-studio": {
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "<REPO_ROOT>/XiaoheiPetStudio.Host/XiaoheiPetStudio.Host.csproj",
+        "--",
+        "mcp"
+      ],
+      "cwd": "<REPO_ROOT>"
+    }
+  }
+}
