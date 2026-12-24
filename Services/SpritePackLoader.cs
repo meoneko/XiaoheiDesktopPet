@@ -69,7 +69,7 @@ public static class SpritePackLoader
 
     public static string ResolveDefaultCharactersRoot(string baseDirectory, string currentDirectory)
     {
-        // When running from a dev build output (e.g. bin/Debug/net8.0-windows), prefer the live workspace
+        // When running from a dev build output (e.g. bin/Debug/net10.0-windows), prefer the live workspace
         // Assets/Characters folder so Studio and AI Connector exports trigger hot-reload immediately.
         string? workspaceChars = TryFindWorkspaceCharactersRoot(baseDirectory)
             ?? TryFindWorkspaceCharactersRoot(currentDirectory);

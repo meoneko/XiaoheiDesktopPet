@@ -7,7 +7,7 @@ Detailed CLI/MCP command reference, Roslyn Code Mode handle APIs, and MCP client
 Copy [`docs/mcp/xiaohei-studio-host.mcp.example.json`](../../../docs/mcp/xiaohei-studio-host.mcp.example.json) into your MCP client configuration and replace `<REPO_ROOT>` with the absolute repository path.
 
 - **Development (`dotnet run`)**: builds and launches `XiaoheiPetStudio.Host` in `mcp` stdio mode directly from source.
-- **Prebuilt binary (faster startup)**: build once with `dotnet build XiaoheiPetStudio.Host/XiaoheiPetStudio.Host.csproj -c Release` and point `command` to `XiaoheiPetStudio.Host/bin/Release/net8.0/XiaoheiPetStudio.Host.exe` with `"args": ["mcp"]`.
+- **Prebuilt binary (faster startup)**: build once with `dotnet build XiaoheiPetStudio.Host/XiaoheiPetStudio.Host.csproj -c Release` and point `command` to `XiaoheiPetStudio.Host/bin/Release/net10.0/XiaoheiPetStudio.Host.exe` with `"args": ["mcp"]`.
 
 ## Structured Commands (1-to-1 CLI & MCP)
 

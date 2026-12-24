@@ -68,6 +68,23 @@ public sealed class PetStudioLauncherTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(result.ErrorMessage));
     }
 
+    [Theory]
+    [InlineData("Debug")]
+    [InlineData("Release")]
+    public void Launcher_resolves_the_sibling_studio_build_from_a_dev_build_of_the_pet(string configuration)
+    {
+        string petBinDir = Path.Combine(_tempRoot, "bin", configuration, "net10.0-windows");
+        string studioBinDir = Path.Combine(_tempRoot, "XiaoheiPetStudio", "bin", configuration, "net10.0-windows");
+        Directory.CreateDirectory(petBinDir);
+        Directory.CreateDirectory(studioBinDir);
+        string studioExe = Path.Combine(studioBinDir, "XiaoheiPetStudio.exe");
+        File.WriteAllBytes(studioExe, Array.Empty<byte>());
+
+        var launcher = new PetStudioLauncher(new RecordingProcessStarter(), petBinDir);
+
+        Assert.Equal(studioExe, launcher.ResolveStudioExecutablePath());
+    }
+
     private sealed class RecordingProcessStarter : IProcessStarter
     {
         public ProcessStartInfo? LastStartInfo { get; private set; }

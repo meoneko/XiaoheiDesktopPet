@@ -10,6 +10,7 @@ namespace XiaoheiDesktopPet.Services;
 public sealed class PetStudioLauncher
 {
     private const string StudioExecutableName = "XiaoheiPetStudio.exe";
+    private const string StudioTargetFramework = "net10.0-windows";
 
     private readonly IProcessStarter _processStarter;
     private readonly string _baseDirectory;
@@ -28,7 +29,7 @@ public sealed class PetStudioLauncher
             return directPath;
         }
 
-        // Support running from bin/<Config>/net8.0-windows alongside a sibling XiaoheiPetStudio project build.
+        // Support running from bin/<Config>/net10.0-windows alongside a sibling XiaoheiPetStudio project build.
         DirectoryInfo? dir = new DirectoryInfo(_baseDirectory);
         for (int depth = 0; (depth < 5) && (dir != null); depth++)
         {
@@ -37,7 +38,7 @@ public sealed class PetStudioLauncher
                 "XiaoheiPetStudio",
                 "bin",
                 "Debug",
-                "net8.0-windows",
+                StudioTargetFramework,
                 StudioExecutableName);
             if (File.Exists(debugCandidate))
             {
@@ -49,7 +50,7 @@ public sealed class PetStudioLauncher
                 "XiaoheiPetStudio",
                 "bin",
                 "Release",
-                "net8.0-windows",
+                StudioTargetFramework,
                 StudioExecutableName);
             if (File.Exists(releaseCandidate))
             {
