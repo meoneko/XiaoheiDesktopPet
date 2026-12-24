@@ -114,7 +114,8 @@ public static class WalkSheetPlayback
         double tiltAmplitude;
         if ((pet.Kind == PetKind.MainCat) && (pack?.WalkSheetFrames.Count > 0))
         {
-            tiltAmplitude = pack.Animation?.WalkSheet?.WalkTiltDegrees ?? 0.0;
+            // Newly baked walk sheets emit walkTiltDegrees = 0.0; legacy packs omit it (null) and keep 4.5°.
+            tiltAmplitude = pack.Animation?.WalkSheet?.WalkTiltDegrees ?? DefaultLegacyWalkTiltDegrees;
         }
         else
         {

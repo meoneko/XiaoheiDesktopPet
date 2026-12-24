@@ -140,7 +140,7 @@ public sealed class NamedPipeDaemonServer
             return true;
         }
 
-        HostCommandResponse response = _dispatcher.Execute(request);
+        HostCommandResponse response = _dispatcher.Execute(request, cancellationToken);
         string responseJson = JsonSerializer.Serialize(response, StudioHostDispatcher.JsonOptions);
         await writer.WriteLineAsync(responseJson).ConfigureAwait(false);
         return false;

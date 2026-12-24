@@ -25,9 +25,14 @@ internal static class AtomicFileWriter
 
     public static void WriteBitmapAsPng(SKBitmap bitmap, string targetPath)
     {
+        using SKImage image = SKImage.FromBitmap(bitmap);
+        WriteImageAsPng(image, targetPath);
+    }
+
+    public static void WriteImageAsPng(SKImage image, string targetPath)
+    {
         WriteFile(targetPath, tempPath =>
         {
-            using SKImage image = SKImage.FromBitmap(bitmap);
             using SKData data = image.Encode(SKEncodedImageFormat.Png, PngQuality);
             using FileStream stream = File.Create(tempPath);
             data.SaveTo(stream);

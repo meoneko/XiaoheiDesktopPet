@@ -45,37 +45,14 @@ public sealed class OptimizerCodeHandle
     {
         _cancellationToken.ThrowIfCancellationRequested();
         WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
-        SKBitmap? source = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
-        if (source is null)
-        {
-            throw new InvalidOperationException("No walk source or cleaned character bitmap is loaded.");
-        }
-
-        WalkProjectSettings current = session.Workspace.WalkSettings;
-        OptimizationObjective activeObjective = (objective
-            ?? OptimizationObjective.CreatePreset(current.OptimizationStylePreset)).Normalized();
-
-        var request = new WalkOptimizationRequest
-        {
-            SourceImage = source,
-            BoneRig = current.BoneRig,
-            BaselineProfile = current.GaitProfile,
-            Objective = activeObjective,
-            CleanupOptions = session.Workspace.CleanupOptions,
-            EyeSockets = current.EyeSockets,
-            EyeTrackingInWalk = current.EyeTrackingInWalk,
-            RequiresBackgroundRemoval = session.Workspace.WalkSourceBitmap is not null
-                && current.RequiresBackgroundRemoval,
-            FrameCount = current.FrameCount,
-            Fps = current.Fps,
-            FrameWidth = current.FrameWidth,
-            FrameHeight = current.FrameHeight,
-            Seed = seed,
-            LhsSamples = lhsSamples,
-            CmaEsGenerations = generations,
-            CmaEsPopulationSize = populationSize,
-            TopKFinalists = topK
-        };
+        WalkOptimizationRequest request = WarmWalkRequestFactory.BuildOptimizationRequest(
+            session,
+            objective,
+            seed,
+            lhsSamples,
+            generations,
+            populationSize,
+            topK);
 
         using WalkOptimizationResult result = _dispatcher.WalkOptimizer.Optimize(request, _cancellationToken);
         WalkOptimizationArtifactReport artifact = _dispatcher.WalkOptimizationArtifacts.Generate(
@@ -90,15 +67,16 @@ public sealed class OptimizerCodeHandle
             var persistedBake = new WalkBakeResult(
                 result.WinningBake.SheetBitmap.Copy(),
                 result.WinningBake.Config);
-            _dispatcher.ApplyPersistedWalkBake(
+            WarmWalkRequestFactory.ApplyPersistedWalkBake(
                 session,
                 persistedBake,
                 result.Winner.GaitProfile,
-                current.FrameCount,
-                current.Fps,
-                current.FrameWidth,
-                current.FrameHeight,
-                activeObjective,
+                request.FrameCount,
+                request.Fps,
+                request.FrameWidth,
+                request.FrameHeight,
+                request.RequiresBackgroundRemoval,
+                request.Objective,
                 seed);
         }
 
@@ -112,7 +90,7 @@ public sealed class OptimizerCodeHandle
             Tier1Evaluations = result.Tier1Evaluations,
             Tier2Evaluations = result.Tier2Evaluations,
             ScoreImprovement = artifact.ScoreImprovement,
-            Objective = activeObjective,
+            Objective = request.Objective,
             Baseline = result.Baseline,
             Winner = result.Winner,
             TopKCandidates = result.TopKCandidates,
@@ -162,38 +140,21 @@ public sealed class OptimizerCodeHandle
         if (persistBest && (bestSummary is not null))
         {
             WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
-            SKBitmap? source = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
-            WalkProjectSettings current = session.Workspace.WalkSettings;
-            if (source is not null)
-            {
-                var bakeRequest = new WalkMeshBakeRequest
-                {
-                    SourceImage = source,
-                    BoneRig = current.BoneRig,
-                    GaitProfile = bestSummary.Winner.GaitProfile,
-                    CleanupOptions = session.Workspace.CleanupOptions,
-                    EyeSockets = current.EyeSockets,
-                    EyeTrackingInWalk = current.EyeTrackingInWalk,
-                    RequiresBackgroundRemoval = session.Workspace.WalkSourceBitmap is not null
-                        && current.RequiresBackgroundRemoval,
-                    FrameCount = current.FrameCount,
-                    Fps = current.Fps,
-                    FrameWidth = current.FrameWidth,
-                    FrameHeight = current.FrameHeight
-                };
-
-                WalkBakeResult winningBake = _dispatcher.WalkBaker.BakeFromMesh(bakeRequest, _cancellationToken);
-                _dispatcher.ApplyPersistedWalkBake(
-                    session,
-                    winningBake,
-                    bestSummary.Winner.GaitProfile,
-                    current.FrameCount,
-                    current.Fps,
-                    current.FrameWidth,
-                    current.FrameHeight,
-                    bestSummary.Objective,
-                    seed);
-            }
+            WalkMeshBakeRequest bakeRequest = WarmWalkRequestFactory.BuildMeshBakeRequest(
+                session,
+                bestSummary.Winner.GaitProfile);
+            WalkBakeResult winningBake = _dispatcher.WalkBaker.BakeFromMesh(bakeRequest, _cancellationToken);
+            WarmWalkRequestFactory.ApplyPersistedWalkBake(
+                session,
+                winningBake,
+                bestSummary.Winner.GaitProfile,
+                bakeRequest.FrameCount,
+                bakeRequest.Fps,
+                bakeRequest.FrameWidth,
+                bakeRequest.FrameHeight,
+                bakeRequest.RequiresBackgroundRemoval,
+                bestSummary.Objective,
+                seed);
         }
 
         return results;

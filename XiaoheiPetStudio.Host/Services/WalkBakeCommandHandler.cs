@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using SkiaSharp;
@@ -208,6 +209,7 @@ public sealed class WalkBakeCommandHandler
 
         WalkNormalizedPoint anchor = ReadPoint(args, "anchorX", "anchorY", current.GaitProfile.AnchorPoint);
         WalkEyeSocketSpec updatedEyes = MergeEyeSockets(current.EyeSockets, args);
+        List<GridFrameLandmarks> landmarks = ResolveGridLandmarks(args, current.GridSheetLandmarks);
         var thresholds = new SynthesisQualityThresholds
         {
             MaxGhostingScore = HostJsonArgs.GetDouble(
@@ -240,6 +242,7 @@ public sealed class WalkBakeCommandHandler
             CleanupOptions = session.Workspace.CleanupOptions,
             AnchorPoint = anchor,
             InterpolationEngine = engine,
+            Landmarks = landmarks.Count > 0 ? landmarks : null,
             AutoFallbackToSource = autoFallback,
             QualityThresholds = thresholds
         };
@@ -258,7 +261,8 @@ public sealed class WalkBakeCommandHandler
             FrameCount = bakeResult.Config.FrameCount,
             Fps = fps,
             FrameWidth = frameWidth,
-            FrameHeight = frameHeight
+            FrameHeight = frameHeight,
+            GridSheetLandmarks = landmarks
         };
 
         WalkTier2Metrics tier2 = PersistAndMeasure(
@@ -273,7 +277,8 @@ public sealed class WalkBakeCommandHandler
             gridBitmap,
             columns,
             rows,
-            bakeResult.GridDiagnostics))
+            bakeResult.GridDiagnostics,
+            landmarks.Count > 0 ? landmarks : null))
         {
             HostJsonArgs.WritePngAtomically(overlay, overlayPath);
         }
@@ -288,6 +293,7 @@ public sealed class WalkBakeCommandHandler
             interpolator = bakeResult.GridDiagnostics?.InterpolatorName ?? engine.ToString(),
             usedFallbackToSource = bakeResult.GridDiagnostics?.UsedFallbackToSource ?? false,
             fallbackReason = bakeResult.GridDiagnostics?.FallbackReason,
+            landmarks,
             perPairDiagnostics = bakeResult.GridDiagnostics?.PerPairDiagnostics
                 ?? Array.Empty<PairSynthesisDiagnostic>(),
             tier2Metrics = tier2,
@@ -295,6 +301,37 @@ public sealed class WalkBakeCommandHandler
         };
 
         return HostJsonArgs.Ok(payload, includeImage ? overlayPath : null);
+    }
+
+    private static List<GridFrameLandmarks> ResolveGridLandmarks(
+        JsonElement args,
+        IReadOnlyList<GridFrameLandmarks>? existing)
+    {
+        if ((args.ValueKind == JsonValueKind.Object)
+            && args.TryGetProperty("landmarks", out JsonElement landmarksEl)
+            && (landmarksEl.ValueKind == JsonValueKind.Array))
+        {
+            List<GridFrameLandmarks>? parsed = JsonSerializer.Deserialize<List<GridFrameLandmarks>>(
+                landmarksEl.GetRawText(),
+                StudioHostDispatcher.JsonOptions);
+            var clamped = new List<GridFrameLandmarks>();
+            if (parsed is not null)
+            {
+                foreach (GridFrameLandmarks item in parsed)
+                {
+                    if (item is not null)
+                    {
+                        clamped.Add(item.Clamp());
+                    }
+                }
+            }
+
+            return clamped;
+        }
+
+        return existing is not null
+            ? new List<GridFrameLandmarks>(existing)
+            : new List<GridFrameLandmarks>();
     }
 
     private static int? TryGetOptionalInt(JsonElement args, string name)

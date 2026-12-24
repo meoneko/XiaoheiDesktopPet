@@ -24,7 +24,6 @@ public sealed class WalkOptimizationArtifactService
     private const int HeaderHeight = 30;
     private const int LabelBarHeight = 22;
     private const int MaxPreviewColumns = 8;
-    private const int PngQuality = 100;
     private const int MinCellSize = 64;
     private const int MaxCellSize = 200;
     private const float LabelFontSize = 13f;
@@ -94,7 +93,8 @@ public sealed class WalkOptimizationArtifactService
         string gifPath = Path.Combine(runDir, PreviewArtifactService.AnimatedPreviewFileName);
         string metricsPath = Path.Combine(runDir, PreviewArtifactService.MetricsFileName);
 
-        RenderComparativeContactSheet(request, result, contactSheetPath);
+        RenderComparativeContactSheet(request, result, contactSheetPath, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
         using (SKBitmap overlay = _diagnosticRenderer.RenderWalkOverlay(
             request.SourceImage,
@@ -104,6 +104,7 @@ public sealed class WalkOptimizationArtifactService
             AtomicFileWriter.WriteBitmapAsPng(overlay, diagnosticPath);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         List<SKBitmap> winnerDarkFrames = ExtractStripFrames(
             result.WinningBake.SheetBitmap,
             result.WinningBake.Config.FrameCount,
@@ -112,6 +113,7 @@ public sealed class WalkOptimizationArtifactService
             DarkBackdropColor);
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             _gifEncoder.EncodeToFile(gifPath, winnerDarkFrames, result.WinningBake.Config.Fps, loopForever: true);
         }
         finally
@@ -161,11 +163,13 @@ public sealed class WalkOptimizationArtifactService
     private void RenderComparativeContactSheet(
         WalkOptimizationRequest request,
         WalkOptimizationResult result,
-        string outputPath)
+        string outputPath,
+        CancellationToken cancellationToken)
     {
         var rows = new List<(string Title, List<SKBitmap> Frames)>();
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             int frameCount = Math.Min(MaxPreviewColumns, Math.Max(1, result.WinningBake.Config.FrameCount));
             int cellW = Math.Clamp(result.WinningBake.Config.FrameWidth, MinCellSize, MaxCellSize);
             int cellH = Math.Clamp(result.WinningBake.Config.FrameHeight, MinCellSize, MaxCellSize);
@@ -190,14 +194,25 @@ public sealed class WalkOptimizationArtifactService
 
             rows.Add((
                 FormatCandidateRowLabel("Baseline", result.Baseline),
-                BakeCandidateFrames(request, result.Baseline.GaitProfile, frameCount, DarkBackdropColor)));
+                BakeCandidateFrames(
+                    request,
+                    result.Baseline.GaitProfile,
+                    frameCount,
+                    DarkBackdropColor,
+                    cancellationToken)));
 
             for (int i = 1; i < result.TopKCandidates.Count; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 WalkOptimizationCandidate cand = result.TopKCandidates[i];
                 rows.Add((
                     FormatCandidateRowLabel($"Rank #{cand.Rank}", cand),
-                    BakeCandidateFrames(request, cand.GaitProfile, frameCount, DarkBackdropColor)));
+                    BakeCandidateFrames(
+                        request,
+                        cand.GaitProfile,
+                        frameCount,
+                        DarkBackdropColor,
+                        cancellationToken)));
             }
 
             int totalWidth = (frameCount * (cellW + CellPadding)) + CellPadding;
@@ -247,10 +262,9 @@ public sealed class WalkOptimizationArtifactService
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             using SKImage image = surface.Snapshot();
-            using SKData data = image.Encode(SKEncodedImageFormat.Png, PngQuality);
-            using FileStream stream = File.Create(outputPath);
-            data.SaveTo(stream);
+            AtomicFileWriter.WriteImageAsPng(image, outputPath);
         }
         finally
         {
@@ -265,8 +279,10 @@ public sealed class WalkOptimizationArtifactService
         WalkOptimizationRequest request,
         GaitProfile profile,
         int maxFrames,
-        SKColor backdrop)
+        SKColor backdrop,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using WalkBakeResult baked = _walkBaker.BakeFromMesh(new WalkMeshBakeRequest
         {
             SourceImage = request.SourceImage,
@@ -280,7 +296,7 @@ public sealed class WalkOptimizationArtifactService
             EyeTrackingInWalk = request.EyeTrackingInWalk,
             EyeSockets = request.EyeSockets,
             CleanupOptions = request.CleanupOptions
-        });
+        }, cancellationToken);
 
         return ExtractStripFrames(
             baked.SheetBitmap,

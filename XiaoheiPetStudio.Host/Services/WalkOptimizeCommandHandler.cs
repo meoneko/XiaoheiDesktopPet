@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
 using SkiaSharp;
 using XiaoheiPetStudio.Host.Models;
 using XiaoheiPetStudio.Models;
@@ -34,12 +35,12 @@ public sealed class WalkOptimizeCommandHandler
         WarmProjectSession session,
         string normalizedProjectPath,
         bool wasWarm,
-        JsonElement args)
+        JsonElement args,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        SKBitmap? sourceBitmap = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
-        if (sourceBitmap is null)
+        if ((session.Workspace.WalkSourceBitmap is null) && (session.Workspace.CleanedPreviewBitmap is null))
         {
             return HostJsonArgs.Fail("No walk source image or raw character image is loaded in the project.");
         }
@@ -71,54 +72,44 @@ public sealed class WalkOptimizeCommandHandler
             "requiresBackgroundRemoval",
             session.Workspace.WalkSourceBitmap is not null && current.RequiresBackgroundRemoval);
 
-        var request = new WalkOptimizationRequest
-        {
-            SourceImage = sourceBitmap,
-            BoneRig = current.BoneRig,
-            BaselineProfile = current.GaitProfile,
-            Objective = objective,
-            CleanupOptions = session.Workspace.CleanupOptions,
-            EyeSockets = current.EyeSockets,
-            EyeTrackingInWalk = current.EyeTrackingInWalk,
-            RequiresBackgroundRemoval = requiresBackgroundRemoval,
-            FrameCount = frameCount,
-            Fps = fps,
-            FrameWidth = frameWidth,
-            FrameHeight = frameHeight,
-            Seed = seed,
-            LhsSamples = lhsSamples,
-            CmaEsGenerations = generations,
-            CmaEsPopulationSize = populationSize,
-            TopKFinalists = topK
-        };
+        WalkOptimizationRequest request = WarmWalkRequestFactory.BuildOptimizationRequest(
+            session,
+            objective,
+            seed,
+            lhsSamples,
+            generations,
+            populationSize,
+            topK,
+            frameCount,
+            fps,
+            frameWidth,
+            frameHeight,
+            requiresBackgroundRemoval);
 
-        using WalkOptimizationResult result = _optimizer.Optimize(request);
+        using WalkOptimizationResult result = _optimizer.Optimize(request, cancellationToken);
         WalkOptimizationArtifactReport artifact = _artifactService.Generate(
             request,
             result,
             normalizedProjectPath,
-            label);
+            label,
+            cancellationToken);
 
         if (persist)
         {
             var persistedBake = new WalkBakeResult(
                 result.WinningBake.SheetBitmap.Copy(),
                 result.WinningBake.Config);
-            session.Workspace.SetBakedWalkSheet(persistedBake);
-            session.Workspace.WalkSettings = current with
-            {
-                BakeMode = WalkBakeMode.MeshBone,
-                FrameCount = frameCount,
-                Fps = fps,
-                FrameWidth = frameWidth,
-                FrameHeight = frameHeight,
-                RequiresBackgroundRemoval = requiresBackgroundRemoval,
-                OptimizationStylePreset = objective.PresetName,
-                OptimizationSeed = seed,
-                OptimizationObjectiveWeights = objective.ToWeightDictionary(),
-                GaitProfile = result.Winner.GaitProfile,
-                GaitParameters = result.Winner.GaitProfile.ToParameterDictionary()
-            };
+            WarmWalkRequestFactory.ApplyPersistedWalkBake(
+                session,
+                persistedBake,
+                result.Winner.GaitProfile,
+                frameCount,
+                fps,
+                frameWidth,
+                frameHeight,
+                requiresBackgroundRemoval,
+                objective,
+                seed);
 
             _projectService.SaveProject(
                 normalizedProjectPath,

@@ -111,7 +111,8 @@ public static class Program
             "                                   (create|open|status|import-raw|import-walk|import-part|save|close|list-runs)");
         Console.WriteLine("  cleanup_split [options]          Tune cleanup, split guides, overlap/feather & diagnostics");
         Console.WriteLine("  rig [options]                    Tune pivots, eyes, sclera fill, palette & special poses");
-        Console.WriteLine("  walk_bake [options]              Bake smooth C2 mesh Walk Cycle with Tier-1/Tier-2 metrics");
+        Console.WriteLine("  walk_bake [options]              Bake C2 mesh or pre-normalized Grid Sheet Walk Cycle");
+        Console.WriteLine("  walk_optimize [options]          Optimize Gait Profile via seeded LHS + CMA-ES inner loop");
         Console.WriteLine("  preview [options]                Render Run Artifact (Contact Sheet, Overlay, GIF, metrics)");
         Console.WriteLine("  export [options]                 Atomically export Character Pack");
         Console.WriteLine("  execute_code [options]           Run C# Roslyn Code Mode script against warm handles");

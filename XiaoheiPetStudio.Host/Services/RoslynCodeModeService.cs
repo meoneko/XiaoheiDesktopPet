@@ -111,9 +111,8 @@ public sealed class RoslynCodeModeService
             timeoutCts.Token,
             logs);
 
-        TextWriter originalOut = Console.Out;
         using var capturedOut = new StringWriter();
-        Console.SetOut(capturedOut);
+        using IDisposable consoleCapture = ScopedConsoleOutRouter.BeginCapture(capturedOut);
 
         try
         {
@@ -181,10 +180,6 @@ public sealed class RoslynCodeModeService
                 Error = ex.Message,
                 ExceptionType = ex.GetType().FullName
             };
-        }
-        finally
-        {
-            Console.SetOut(originalOut);
         }
     }
 

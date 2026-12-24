@@ -269,6 +269,50 @@ public sealed class CodeModeExecutionTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Execute_code_async_await_and_concurrent_console_capture_do_not_deadlock_or_race()
+    {
+        Task<string> runA = Task.Run(() =>
+        {
+            using var dispatcher = new StudioHostDispatcher();
+            var mcp = new McpStdioServer(dispatcher);
+            const string script = """
+                await Task.Delay(25, CancellationToken);
+                Console.WriteLine("marker-alpha");
+                var handles = Studio.ListHandles();
+                return handles.Count;
+                """;
+            using JsonDocument doc = CallMcpExecuteCode(mcp, 100, script, timeoutSeconds: 10);
+            Assert.False(doc.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            using JsonDocument payload = ParseMcpTextPayload(doc);
+            Assert.Equal("ok", payload.RootElement.GetProperty("status").GetString());
+            return string.Join("|", payload.RootElement.GetProperty("logs").EnumerateArray());
+        });
+
+        Task<string> runB = Task.Run(() =>
+        {
+            using var dispatcher = new StudioHostDispatcher();
+            var mcp = new McpStdioServer(dispatcher);
+            const string script = """
+                await Task.Delay(25, CancellationToken);
+                Console.WriteLine("marker-beta");
+                var handles = Studio.ListHandles();
+                return handles.Count;
+                """;
+            using JsonDocument doc = CallMcpExecuteCode(mcp, 101, script, timeoutSeconds: 10);
+            Assert.False(doc.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+            using JsonDocument payload = ParseMcpTextPayload(doc);
+            Assert.Equal("ok", payload.RootElement.GetProperty("status").GetString());
+            return string.Join("|", payload.RootElement.GetProperty("logs").EnumerateArray());
+        });
+
+        string[] logs = await Task.WhenAll(runA, runB);
+        Assert.Contains("marker-alpha", logs[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("marker-beta", logs[0], StringComparison.Ordinal);
+        Assert.Contains("marker-beta", logs[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("marker-alpha", logs[1], StringComparison.Ordinal);
+    }
+
     private static JsonDocument CallMcpExecuteCode(
         McpStdioServer mcp,
         int id,

@@ -214,6 +214,32 @@ public sealed class TaskbarRootMotionHybridTests : IDisposable
 
         double bakedTilt = WalkSheetPlayback.ComputeRenderWalkTiltDegrees(pet, bakedPack);
         Assert.Equal(0.0, bakedTilt, precision: 6);
+
+        // Legacy walk sheet pack omitting walkTiltDegrees (null) preserves 4.5-degree fallback.
+        string legacyDir = Path.Combine(_tempRoot, "legacy_walk");
+        TestPngFactory.WriteSolidPng(Path.Combine(legacyDir, "main_idle.png"), 64, 64);
+        TestPngFactory.WriteSolidPng(Path.Combine(legacyDir, "walk_sheet.png"), 400, 100);
+        File.WriteAllText(
+            Path.Combine(legacyDir, "anim.json"),
+            CharacterPackJsonSerializer.SerializeAnimation(new CharacterAnimationConfig
+            {
+                CharacterId = "legacy_walk",
+                DisplayName = "Legacy Walk Cat",
+                WalkSheet = new WalkSheetConfig
+                {
+                    File = "walk_sheet.png",
+                    FrameCount = 4,
+                    Fps = 12,
+                    FrameWidth = 100,
+                    FrameHeight = 100,
+                    WalkTiltDegrees = null
+                }
+            }));
+
+        CharacterSpritePack? legacyPack = manager.GetPack("legacy_walk");
+        Assert.NotNull(legacyPack);
+        double legacyTilt = WalkSheetPlayback.ComputeRenderWalkTiltDegrees(pet, legacyPack);
+        Assert.Equal(WalkSheetPlayback.DefaultLegacyWalkTiltDegrees, legacyTilt, precision: 4);
     }
 
     [Fact]

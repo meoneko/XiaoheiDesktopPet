@@ -109,43 +109,27 @@ public sealed class StudioCodeHandle
     {
         _cancellationToken.ThrowIfCancellationRequested();
         WarmProjectSession session = _dispatcher.Registry.ResolveSession(handleOrProjectPath);
-        SKBitmap? source = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
-        if (source is null)
-        {
-            throw new InvalidOperationException("No walk source or cleaned character bitmap is loaded.");
-        }
-
-        WalkProjectSettings settings = session.Workspace.WalkSettings;
-        GaitProfile activeProfile = (profile ?? settings.GaitProfile ?? GaitProfile.CreateDefault()).Normalized();
-
-        var request = new WalkMeshBakeRequest
-        {
-            SourceImage = source,
-            BoneRig = settings.BoneRig,
-            GaitProfile = activeProfile,
-            CleanupOptions = session.Workspace.CleanupOptions,
-            EyeSockets = settings.EyeSockets,
-            EyeTrackingInWalk = settings.EyeTrackingInWalk,
-            RequiresBackgroundRemoval = session.Workspace.WalkSourceBitmap is not null
-                && settings.RequiresBackgroundRemoval,
-            FrameCount = frameCount ?? settings.FrameCount,
-            Fps = fps ?? settings.Fps,
-            FrameWidth = frameWidth ?? settings.FrameWidth,
-            FrameHeight = frameHeight ?? settings.FrameHeight
-        };
+        WalkMeshBakeRequest request = WarmWalkRequestFactory.BuildMeshBakeRequest(
+            session,
+            profile,
+            frameCount,
+            fps,
+            frameWidth,
+            frameHeight);
 
         WalkBakeResult result = _dispatcher.WalkBaker.BakeFromMesh(request, _cancellationToken);
         if (persistToWorkspace)
         {
             var workspaceCopy = new WalkBakeResult(result.SheetBitmap.Copy(), result.Config);
-            _dispatcher.ApplyPersistedWalkBake(
+            WarmWalkRequestFactory.ApplyPersistedWalkBake(
                 session,
                 workspaceCopy,
-                activeProfile,
+                request.GaitProfile,
                 request.FrameCount,
                 request.Fps,
                 request.FrameWidth,
-                request.FrameHeight);
+                request.FrameHeight,
+                request.RequiresBackgroundRemoval);
         }
 
         return _dispatcher.Registry.RegisterBake(session.HandleId, result);

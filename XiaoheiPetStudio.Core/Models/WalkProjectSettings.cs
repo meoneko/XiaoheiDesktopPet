@@ -30,6 +30,7 @@ public sealed record WalkProjectSettings
     public GaitProfile GaitProfile { get; init; } = GaitProfile.CreateDefault();
     public Dictionary<string, double> GaitParameters { get; init; } = new();
     public Dictionary<string, double> OptimizationObjectiveWeights { get; init; } = new();
+    public List<GridFrameLandmarks> GridSheetLandmarks { get; init; } = new();
 
     public WalkProjectSettings WithSourceImageRelativePath(string? relativePath)
     {
@@ -37,7 +38,8 @@ public sealed record WalkProjectSettings
         {
             SourceImageRelativePath = relativePath,
             GaitParameters = new Dictionary<string, double>(GaitParameters),
-            OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
+            OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights),
+            GridSheetLandmarks = new List<GridFrameLandmarks>(GridSheetLandmarks)
         };
     }
 
@@ -47,7 +49,8 @@ public sealed record WalkProjectSettings
         {
             BoneRig = boneRig ?? new WalkBoneRig(),
             GaitParameters = new Dictionary<string, double>(GaitParameters),
-            OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
+            OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights),
+            GridSheetLandmarks = new List<GridFrameLandmarks>(GridSheetLandmarks)
         };
     }
 
@@ -58,7 +61,8 @@ public sealed record WalkProjectSettings
         {
             GaitProfile = normalized,
             GaitParameters = normalized.ToParameterDictionary(),
-            OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights)
+            OptimizationObjectiveWeights = new Dictionary<string, double>(OptimizationObjectiveWeights),
+            GridSheetLandmarks = new List<GridFrameLandmarks>(GridSheetLandmarks)
         };
     }
 }

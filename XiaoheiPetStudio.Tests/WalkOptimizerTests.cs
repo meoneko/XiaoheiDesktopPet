@@ -211,6 +211,38 @@ public sealed class WalkOptimizerTests : IDisposable
     }
 
     [Fact]
+    public void WalkOptimizationArtifactService_honors_cancellation_token()
+    {
+        using SKBitmap source = CreateSyntheticQuadruped(96, 96);
+        var baker = new WalkCycleBakerService(new ImageCleanupService());
+        var optimizer = new WalkOptimizerService(baker);
+        var request = new WalkOptimizationRequest
+        {
+            SourceImage = source,
+            FrameCount = 8,
+            FrameWidth = 64,
+            FrameHeight = 64,
+            Seed = 11,
+            LhsSamples = 8,
+            CmaEsGenerations = 2,
+            CmaEsPopulationSize = 6,
+            TopKFinalists = 2
+        };
+
+        using WalkOptimizationResult result = optimizer.Optimize(request);
+        var artifactService = new WalkOptimizationArtifactService(baker);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => artifactService.Generate(
+            request,
+            result,
+            Path.Combine(_tempRoot, "cancelled-artifact-proj"),
+            "cancelled",
+            cts.Token));
+    }
+
+    [Fact]
     public void Cli_and_mcp_walk_optimize_persist_winner_and_generate_comparative_run_artifact()
     {
         string walkSourcePng = Path.Combine(_tempRoot, "walk-source.png");

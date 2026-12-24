@@ -49,7 +49,7 @@ public sealed class McpStdioServer
                 continue;
             }
 
-            string? responseJson = ProcessMessage(line);
+            string? responseJson = ProcessMessage(line, cancellationToken);
             if (responseJson is not null)
             {
                 await _output.WriteLineAsync(responseJson.AsMemory(), cancellationToken).ConfigureAwait(false);
@@ -58,7 +58,7 @@ public sealed class McpStdioServer
         }
     }
 
-    public string? ProcessMessage(string jsonLine)
+    public string? ProcessMessage(string jsonLine, CancellationToken cancellationToken = default)
     {
         JsonDocument doc;
         try
@@ -93,7 +93,7 @@ public sealed class McpStdioServer
                     "initialize" => SerializeResult(idValue, BuildInitializeResult()),
                     "ping" => SerializeResult(idValue, new { }),
                     "tools/list" => SerializeResult(idValue, new { tools = BuildToolDefinitions() }),
-                    "tools/call" => HandleToolsCall(idValue, root),
+                    "tools/call" => HandleToolsCall(idValue, root, cancellationToken),
                     _ => SerializeError(idValue, JsonRpcMethodNotFound, $"Method not found: {method}")
                 };
             }
@@ -104,7 +104,7 @@ public sealed class McpStdioServer
         }
     }
 
-    private string HandleToolsCall(object idValue, JsonElement root)
+    private string HandleToolsCall(object idValue, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("params", out JsonElement paramsEl) || (paramsEl.ValueKind != JsonValueKind.Object))
         {
@@ -123,7 +123,7 @@ public sealed class McpStdioServer
         {
             Command = toolName,
             Arguments = arguments
-        });
+        }, cancellationToken);
 
         string textBody = response.Payload.HasValue
             ? JsonSerializer.Serialize(response.Payload.Value, StudioHostDispatcher.JsonOptions)
@@ -311,6 +311,12 @@ public sealed class McpStdioServer
                         maxGhostingScore = new { type = "number" },
                         maxEdgeSharpnessDrop = new { type = "number" },
                         maxOcclusionRatio = new { type = "number" },
+                        landmarks = new
+                        {
+                            type = "array",
+                            description = "Optional per-keyframe normalized landmarks for Grid Sheet synthesis "
+                                + "(head, tail, frontLeftLeg, frontRightLeg, backLeftLeg, backRightLeg, anchor)."
+                        },
                         dutyFactor = new { type = "number" },
                         frontLeftPhaseOffset = new { type = "number" },
                         backRightPhaseOffset = new { type = "number" },

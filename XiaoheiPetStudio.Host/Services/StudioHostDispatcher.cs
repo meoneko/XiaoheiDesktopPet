@@ -26,7 +26,7 @@ public sealed class StudioHostDispatcher : IDisposable
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
     };
 
-    private readonly object _sync = new();
+    private readonly SemaphoreSlim _executionGate = new(1, 1);
     private readonly WarmSessionRegistry _registry;
     private readonly ImageCleanupService _cleanupService;
     private readonly PartSplitterService _partSplitter;
@@ -90,27 +90,8 @@ public sealed class StudioHostDispatcher : IDisposable
         _codeModeService = new RoslynCodeModeService();
     }
 
-    public int WarmSessionCount
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _registry.SessionCount;
-            }
-        }
-    }
-
-    public int WarmBakeCount
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _registry.BakeCount;
-            }
-        }
-    }
+    public int WarmSessionCount => _registry.SessionCount;
+    public int WarmBakeCount => _registry.BakeCount;
 
     internal WarmSessionRegistry Registry => _registry;
     internal WalkCycleBakerService WalkBaker => _walkBaker;
@@ -126,7 +107,20 @@ public sealed class StudioHostDispatcher : IDisposable
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        lock (_sync)
+        try
+        {
+            _executionGate.Wait(cancellationToken);
+        }
+        catch (ObjectDisposedException)
+        {
+            return HostJsonArgs.Fail("Studio Host dispatcher has been disposed.");
+        }
+        catch (OperationCanceledException)
+        {
+            return HostJsonArgs.Fail("Command execution was cancelled.");
+        }
+
+        try
         {
             if (_disposed)
             {
@@ -145,8 +139,8 @@ public sealed class StudioHostDispatcher : IDisposable
                     "cleanup_split" or "cleanup-split" => HandleCleanupSplit(args),
                     "rig" => HandleRig(args),
                     "walk_bake" or "walk-bake" => HandleWalkBake(args),
-                    "walk_optimize" or "walk-optimize" => HandleWalkOptimize(args),
-                    "preview" => HandlePreview(args),
+                    "walk_optimize" or "walk-optimize" => HandleWalkOptimize(args, cancellationToken),
+                    "preview" => HandlePreview(args, cancellationToken),
                     "export" => HandleExport(args),
                     "execute_code" or "execute-code" => HandleExecuteCode(args, cancellationToken),
                     _ => HostJsonArgs.Fail(
@@ -158,6 +152,10 @@ public sealed class StudioHostDispatcher : IDisposable
             {
                 return HostJsonArgs.Fail(ex.Message);
             }
+        }
+        finally
+        {
+            _executionGate.Release();
         }
     }
 
@@ -331,14 +329,14 @@ public sealed class StudioHostDispatcher : IDisposable
         return _walkBakeHandler.Execute(session, normalizedPath, wasWarm, args);
     }
 
-    private HostCommandResponse HandleWalkOptimize(JsonElement args)
+    private HostCommandResponse HandleWalkOptimize(JsonElement args, CancellationToken cancellationToken)
     {
         string normalizedPath = Path.GetFullPath(HostJsonArgs.RequireString(args, "projectPath"));
         WarmProjectSession session = EnsureWarmSession(normalizedPath, out bool wasWarm);
-        return _walkOptimizeHandler.Execute(session, normalizedPath, wasWarm, args);
+        return _walkOptimizeHandler.Execute(session, normalizedPath, wasWarm, args, cancellationToken);
     }
 
-    private HostCommandResponse HandlePreview(JsonElement args)
+    private HostCommandResponse HandlePreview(JsonElement args, CancellationToken cancellationToken)
     {
         string normalizedPath = Path.GetFullPath(HostJsonArgs.RequireString(args, "projectPath"));
         WarmProjectSession session = EnsureWarmSession(normalizedPath, out bool wasWarm);
@@ -363,7 +361,12 @@ public sealed class StudioHostDispatcher : IDisposable
             Kind = "preview"
         };
 
-        RunArtifactResult result = _previewService.GenerateRunArtifact(session.Workspace, request, normalizedPath);
+        RunArtifactResult result = _previewService.GenerateRunArtifact(
+            session.Workspace,
+            request,
+            normalizedPath,
+            standaloneRunDirectory: null,
+            cancellationToken);
         bool includeImage = HostJsonArgs.GetBool(args, "includeImage", false);
 
         return HostJsonArgs.Ok(new
@@ -426,34 +429,6 @@ public sealed class StudioHostDispatcher : IDisposable
         }
 
         return HostJsonArgs.FailWithPayload(result.Error ?? "Code execution failed.", result);
-    }
-
-    internal void ApplyPersistedWalkBake(
-        WarmProjectSession session,
-        WalkBakeResult bakeResult,
-        GaitProfile gaitProfile,
-        int frameCount,
-        int fps,
-        int frameWidth,
-        int frameHeight,
-        OptimizationObjective? objective = null,
-        int? seed = null)
-    {
-        WalkProjectSettings current = session.Workspace.WalkSettings;
-        session.Workspace.SetBakedWalkSheet(bakeResult);
-        session.Workspace.WalkSettings = current with
-        {
-            BakeMode = WalkBakeMode.MeshBone,
-            FrameCount = frameCount,
-            Fps = fps,
-            FrameWidth = frameWidth,
-            FrameHeight = frameHeight,
-            OptimizationStylePreset = objective?.PresetName ?? current.OptimizationStylePreset,
-            OptimizationSeed = seed ?? current.OptimizationSeed,
-            OptimizationObjectiveWeights = objective?.ToWeightDictionary() ?? current.OptimizationObjectiveWeights,
-            GaitProfile = gaitProfile,
-            GaitParameters = gaitProfile.ToParameterDictionary()
-        };
     }
 
     private WarmProjectSession EnsureWarmSession(string normalizedPath, out bool wasWarm)
@@ -520,7 +495,8 @@ public sealed class StudioHostDispatcher : IDisposable
 
     public void Dispose()
     {
-        lock (_sync)
+        _executionGate.Wait();
+        try
         {
             if (_disposed)
             {
@@ -529,6 +505,11 @@ public sealed class StudioHostDispatcher : IDisposable
 
             _disposed = true;
             _registry.Dispose();
+        }
+        finally
+        {
+            _executionGate.Release();
+            _executionGate.Dispose();
         }
     }
 }

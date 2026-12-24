@@ -144,6 +144,7 @@ public sealed class GridSheetWalkBaker
                         Fps = request.Fps,
                         FrameWidth = request.FrameWidth,
                         FrameHeight = request.FrameHeight,
+                        WalkTiltDegrees = 0.0,
                         EyeTrackingInWalk = request.EyeTrackingInWalk,
                         FrameEyes = frameEyes
                     };

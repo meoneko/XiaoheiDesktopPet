@@ -114,6 +114,7 @@ public sealed class WalkOptimizerService
             baselineTier1Score,
             label: "Baseline",
             objective,
+            cancellationToken,
             out WalkBakeResult unusedBaselineBake);
         unusedBaselineBake.Dispose();
 
@@ -132,6 +133,7 @@ public sealed class WalkOptimizerService
                     item.Score,
                     label: $"Candidate #{i + 1}",
                     objective,
+                    cancellationToken,
                     out WalkBakeResult bake);
                 scoredFinalists.Add((cand, bake));
             }
@@ -193,8 +195,10 @@ public sealed class WalkOptimizerService
         double tier1Score,
         string label,
         OptimizationObjective objective,
+        CancellationToken cancellationToken,
         out WalkBakeResult bake)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var bakeRequest = new WalkMeshBakeRequest
         {
             SourceImage = request.SourceImage,
@@ -210,30 +214,40 @@ public sealed class WalkOptimizerService
             CleanupOptions = request.CleanupOptions
         };
 
-        bake = _walkBaker.BakeFromMesh(bakeRequest);
-        WalkTier2Metrics tier2 = _metricsService.ComputeTier2Pixel(
-            bake.SheetBitmap,
-            bake.Config.FrameCount,
-            bake.Config.FrameWidth,
-            bake.Config.FrameHeight,
-            profile.AnchorPoint,
-            request.CleanupOptions.AlphaCutoff);
-
-        double tier2Score = _evaluator.ScoreTier2(tier2, objective);
-        double totalScore = tier1Score + tier2Score;
-
-        return new WalkOptimizationCandidate
+        WalkBakeResult candidateBake = _walkBaker.BakeFromMesh(bakeRequest, cancellationToken);
+        try
         {
-            Rank = 0,
-            Label = label,
-            GaitProfile = profile,
-            Tier1Metrics = tier1,
-            Tier2Metrics = tier2,
-            Tier1Score = Math.Round(tier1Score, 6),
-            Tier2Score = Math.Round(tier2Score, 6),
-            FidelityPenalty = Math.Round(fidelityPenalty, 6),
-            TotalScore = Math.Round(totalScore, 6)
-        };
+            cancellationToken.ThrowIfCancellationRequested();
+            WalkTier2Metrics tier2 = _metricsService.ComputeTier2Pixel(
+                candidateBake.SheetBitmap,
+                candidateBake.Config.FrameCount,
+                candidateBake.Config.FrameWidth,
+                candidateBake.Config.FrameHeight,
+                profile.AnchorPoint,
+                request.CleanupOptions.AlphaCutoff);
+
+            double tier2Score = _evaluator.ScoreTier2(tier2, objective);
+            double totalScore = tier1Score + tier2Score;
+
+            bake = candidateBake;
+            return new WalkOptimizationCandidate
+            {
+                Rank = 0,
+                Label = label,
+                GaitProfile = profile,
+                Tier1Metrics = tier1,
+                Tier2Metrics = tier2,
+                Tier1Score = Math.Round(tier1Score, 6),
+                Tier2Score = Math.Round(tier2Score, 6),
+                FidelityPenalty = Math.Round(fidelityPenalty, 6),
+                TotalScore = Math.Round(totalScore, 6)
+            };
+        }
+        catch
+        {
+            candidateBake.Dispose();
+            throw;
+        }
     }
 
     private static List<Tier1Entry> SelectDiverseTopK(List<Tier1Entry> sorted, int topK)

@@ -287,10 +287,18 @@ public sealed class GridSheetSynthesisTests
             Assert.True(File.Exists(overlayPath));
             Assert.Equal("grid", root.GetProperty("mode").GetString());
             Assert.Equal(8, root.GetProperty("walkSheetConfig").GetProperty("frameCount").GetInt32());
+            Assert.Equal(0.0, root.GetProperty("walkSheetConfig").GetProperty("walkTiltDegrees").GetDouble(), precision: 4);
             Assert.Equal(4, root.GetProperty("perPairDiagnostics").GetArrayLength());
 
-            // 3. Execute walk_bake grid mode via MCP.
+            // 3. Execute walk_bake grid mode via MCP with explicit landmarks and verify Studio Project persistence.
             var mcp = new McpStdioServer(dispatcher);
+            var customLandmarks = new[]
+            {
+                new { anchor = new { x = 0.48, y = 0.51 }, head = new { x = 0.66, y = 0.28 } },
+                new { anchor = new { x = 0.50, y = 0.52 }, head = new { x = 0.68, y = 0.30 } },
+                new { anchor = new { x = 0.52, y = 0.51 }, head = new { x = 0.67, y = 0.29 } },
+                new { anchor = new { x = 0.49, y = 0.52 }, head = new { x = 0.69, y = 0.31 } }
+            };
             string mcpCall = JsonSerializer.Serialize(new
             {
                 jsonrpc = "2.0",
@@ -309,6 +317,7 @@ public sealed class GridSheetSynthesisTests
                         targetFrames = 8,
                         interpolator = "FlowMeshWarp",
                         autoFallbackToSource = false,
+                        landmarks = customLandmarks,
                         includeImage = true
                     }
                 }
@@ -320,6 +329,13 @@ public sealed class GridSheetSynthesisTests
             JsonElement content = mcpDoc.RootElement.GetProperty("result").GetProperty("content");
             Assert.Equal(2, content.GetArrayLength());
             Assert.Equal("image", content[1].GetProperty("type").GetString());
+
+            var reopenCleanup = new ImageCleanupService();
+            using var reopenedWorkspace = new StudioWorkspaceService(reopenCleanup, new AtomicPackExporter(reopenCleanup));
+            StudioProjectOpenResult reopened = new StudioProjectService().OpenProject(tempDir, reopenedWorkspace);
+            Assert.Equal(4, reopened.Manifest.WalkSettings.GridSheetLandmarks.Count);
+            Assert.Equal(0.48, reopened.Manifest.WalkSettings.GridSheetLandmarks[0].Anchor.X, precision: 3);
+            Assert.Equal(0.69, reopened.Manifest.WalkSettings.GridSheetLandmarks[3].Head.X, precision: 3);
         }
         finally
         {
@@ -344,11 +360,13 @@ public sealed class GridSheetSynthesisTests
         {
             int col = i % 2;
             int row = i / 2;
+            float offsetY = (i % 2 == 0) ? -4f : 4f;
+            SKPoint offset = unevenScale ? new SKPoint((i - 1.5f) * 4f, offsetY) : SKPoint.Empty;
             using SKBitmap cell = CreateSyntheticCharacterCell(
                 cellW,
                 cellH,
                 scales[i],
-                offset: unevenScale ? new SKPoint((i - 1.5f) * 4f, (i % 2 == 0 ? -4f : 4f)) : SKPoint.Empty,
+                offset: offset,
                 legSwingPx: (i - 1.5f) * 7f,
                 addBorderBleed: i == 2);
             canvas.DrawBitmap(cell, col * cellW, row * cellH);
