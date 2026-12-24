@@ -1,0 +1,212 @@
+using System.IO;
+using XiaoheiDesktopPet.Engine;
+using XiaoheiDesktopPet.Models;
+
+namespace XiaoheiDesktopPet.Services;
+
+public sealed class RuntimeCoordinator
+{
+    private const double KeepOnTopIntervalSeconds = 0.15;
+
+    private readonly IKeyboardInput _keyboard;
+    private readonly IFrameClock _clock;
+    private readonly ICharacterPackWatcher _packWatcher;
+    private readonly Action<Action> _postToUiThread;
+    private readonly Action _shutdownApplication;
+    private readonly Func<RuntimeCoordinator, IDesktopStage>? _createStage;
+    private readonly Func<RuntimeCoordinator, IDisposable> _createTrayIcon;
+    private readonly PetStudioLauncher _studioLauncher = new();
+
+    private IDesktopStage? _stage;
+    private IDisposable? _trayIcon;
+    private double _lastFrameSeconds;
+    private double _lastKeepOnTopSeconds;
+    private bool _isStopped;
+
+    public PetWorld World { get; } = new();
+    public StageMode StageMode { get; } = StageMode.DesktopOnly;
+
+    public RuntimeCoordinator(
+        IKeyboardInput keyboard,
+        IFrameClock clock,
+        ICharacterPackWatcher packWatcher,
+        Action<Action> postToUiThread,
+        Action shutdownApplication,
+        Func<RuntimeCoordinator, IDesktopStage>? createStage,
+        Func<RuntimeCoordinator, IDisposable> createTrayIcon)
+    {
+        _keyboard = keyboard;
+        _clock = clock;
+        _packWatcher = packWatcher;
+        _postToUiThread = postToUiThread;
+        _shutdownApplication = shutdownApplication;
+        _createStage = createStage;
+        _createTrayIcon = createTrayIcon;
+    }
+
+    public void Start()
+    {
+        StopOnFailure(() =>
+        {
+            _stage = _createStage?.Invoke(this);
+            _trayIcon = _createTrayIcon(this);
+            if (_stage == null)
+            {
+                StartServices();
+            }
+            else
+            {
+                // The keyboard hook must wait for the first layout, or Windows can drop it while the UI thread is busy.
+                _stage.Open(() => StopOnFailure(StartServices));
+            }
+        });
+    }
+
+    public void Stop()
+    {
+        if (_isStopped)
+        {
+            return;
+        }
+
+        _isStopped = true;
+        _clock.Dispose();
+        _packWatcher.AvailablePacksChanged -= OnAvailablePacksChanged;
+        _packWatcher.ActivePackReloaded -= OnActivePackReloaded;
+        _packWatcher.StopWatching();
+        _keyboard.KeyPressed -= OnKeyPressed;
+        _keyboard.Dispose();
+        _trayIcon?.Dispose();
+        _stage?.Close();
+    }
+
+    public void Exit()
+    {
+        _postToUiThread(() =>
+        {
+            if (_isStopped)
+            {
+                return;
+            }
+
+            Stop();
+            _shutdownApplication();
+        });
+    }
+
+    public void ToggleStageVisibility()
+    {
+        _postToUiThread(() =>
+        {
+            if (_isStopped || (_stage == null))
+            {
+                return;
+            }
+
+            if (_stage.IsVisible)
+            {
+                _stage.Hide();
+            }
+            else
+            {
+                _stage.Show();
+            }
+        });
+    }
+
+    public void LaunchPetStudio()
+    {
+        string activePackDir = Path.Combine(
+            SpritePackLoader.Manager.CharactersRootDirectory,
+            World.CurrentSkin.Id);
+        StudioLaunchResult result = _studioLauncher.Launch(activePackDir);
+        string message = result.Succeeded
+            ? "🎨 Đang mở XiaoheiPetStudio..."
+            : (result.ErrorMessage ?? "Không thể mở XiaoheiPetStudio.");
+        Color color = result.Succeeded ? Color.FromRgb(56, 132, 198) : Color.FromRgb(198, 64, 82);
+        World.SpawnFloatingText(World.MainCat.X, World.MainCat.HeadTopY - 22, message, color);
+    }
+
+    private void StopOnFailure(Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch
+        {
+            Stop();
+            throw;
+        }
+    }
+
+    private void StartServices()
+    {
+        if (_isStopped)
+        {
+            return;
+        }
+
+        _keyboard.KeyPressed += OnKeyPressed;
+        _keyboard.Start();
+        _packWatcher.AvailablePacksChanged += OnAvailablePacksChanged;
+        _packWatcher.ActivePackReloaded += OnActivePackReloaded;
+        _packWatcher.StartWatching();
+
+        _lastFrameSeconds = _clock.ElapsedSeconds;
+        _lastKeepOnTopSeconds = _lastFrameSeconds;
+        _clock.Start(OnFrame);
+    }
+
+    private void OnFrame()
+    {
+        if (_stage is { IsVisible: false })
+        {
+            return;
+        }
+
+        double now = _clock.ElapsedSeconds;
+        double dt = now - _lastFrameSeconds;
+        _lastFrameSeconds = now;
+        if (dt <= 0)
+        {
+            return;
+        }
+
+        // With no stage the world still advances, otherwise its key throttle would swallow every press.
+        if (_stage == null)
+        {
+            World.Step(dt);
+            return;
+        }
+
+        // Keep pet at the outermost topmost layer (above all apps & Taskbar),
+        // automatically yielding right underneath any open taskbar/tray popup menu.
+        if (now - _lastKeepOnTopSeconds > KeepOnTopIntervalSeconds)
+        {
+            _lastKeepOnTopSeconds = now;
+            _stage.KeepOnTop();
+        }
+
+        Point cursor = _stage.CursorPosition;
+        World.CursorPos = cursor;
+        _stage.HandlePolledInput(cursor);
+        World.Step(dt);
+        _stage.Redraw();
+    }
+
+    private void OnKeyPressed()
+    {
+        _postToUiThread(World.OnGlobalKeyPressed);
+    }
+
+    private void OnAvailablePacksChanged(object? sender, EventArgs e)
+    {
+        _postToUiThread(SpritePackLoader.RefreshSkins);
+    }
+
+    private void OnActivePackReloaded(object? sender, CharacterPackReloadedEventArgs e)
+    {
+        _postToUiThread(() => _stage?.Redraw());
+    }
+}

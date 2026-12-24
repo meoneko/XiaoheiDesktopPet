@@ -24,9 +24,35 @@ public static class Program
             ShutdownMode = ShutdownMode.OnExplicitShutdown
         };
 
-        var mainWindow = new MainWindow();
-        app.MainWindow = mainWindow;
-        mainWindow.Show();
+        var keyboard = new GlobalKeyboardHook();
+        MainWindow? desktopStage = null;
+        var coordinator = new RuntimeCoordinator(
+            keyboard,
+            new WpfFrameClock(),
+            SpritePackLoader.Manager,
+            action => app.Dispatcher.BeginInvoke(action),
+            app.Shutdown,
+            runtime => desktopStage = new MainWindow(runtime.World),
+            // Not null: the coordinator creates the stage before the tray icon.
+            runtime => CreateTrayIcon(runtime, desktopStage!, keyboard));
+
+        coordinator.Start();
         app.Run();
+    }
+
+    private static TrayIconService CreateTrayIcon(RuntimeCoordinator runtime, MainWindow desktopStage, IKeyboardInput keyboard)
+    {
+        return new TrayIconService(
+            runtime.World,
+            keyboard,
+            desktopStage.OpenBubbleMenu,
+            () => desktopStage.MenuStyle,
+            desktopStage.SetMenuStyle,
+            () => desktopStage.SpanAllScreens,
+            desktopStage.SetSpanAllScreens,
+            desktopStage.SetWalkInsideTaskbar,
+            runtime.ToggleStageVisibility,
+            runtime.Exit,
+            runtime.LaunchPetStudio);
     }
 }
