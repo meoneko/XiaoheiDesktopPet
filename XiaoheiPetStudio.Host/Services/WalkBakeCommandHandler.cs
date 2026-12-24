@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using SkiaSharp;
@@ -44,16 +43,16 @@ public sealed class WalkBakeCommandHandler
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        string mode = (GetString(args, "mode") ?? "mesh").Trim().ToLowerInvariant();
+        string mode = (HostJsonArgs.GetString(args, "mode") ?? "mesh").Trim().ToLowerInvariant();
         if (mode != "mesh")
         {
-            return Fail($"Unsupported walk_bake mode '{mode}'. Only 'mesh' is supported.");
+            return HostJsonArgs.Fail($"Unsupported walk_bake mode '{mode}'. Only 'mesh' is supported.");
         }
 
         SKBitmap? sourceBitmap = session.Workspace.WalkSourceBitmap ?? session.Workspace.CleanedPreviewBitmap;
         if (sourceBitmap is null)
         {
-            return Fail("No walk source image or raw character image is loaded in the project.");
+            return HostJsonArgs.Fail("No walk source image or raw character image is loaded in the project.");
         }
 
         WalkProjectSettings current = session.Workspace.WalkSettings;
@@ -61,12 +60,12 @@ public sealed class WalkBakeCommandHandler
         GaitProfile updatedGait = MergeGaitProfile(current.GaitProfile, args);
         WalkEyeSocketSpec updatedEyes = MergeEyeSockets(current.EyeSockets, args);
 
-        int frameCount = GetInt(args, "frames", GetInt(args, "frameCount", current.FrameCount));
-        int fps = GetInt(args, "fps", current.Fps);
-        int frameWidth = GetInt(args, "width", GetInt(args, "frameWidth", current.FrameWidth));
-        int frameHeight = GetInt(args, "height", GetInt(args, "frameHeight", current.FrameHeight));
-        bool eyeTrackingInWalk = GetBool(args, "eyeTrackingInWalk", current.EyeTrackingInWalk);
-        bool requiresBackgroundRemoval = GetBool(
+        int frameCount = HostJsonArgs.GetInt(args, "frames", HostJsonArgs.GetInt(args, "frameCount", current.FrameCount));
+        int fps = HostJsonArgs.GetInt(args, "fps", current.Fps);
+        int frameWidth = HostJsonArgs.GetInt(args, "width", HostJsonArgs.GetInt(args, "frameWidth", current.FrameWidth));
+        int frameHeight = HostJsonArgs.GetInt(args, "height", HostJsonArgs.GetInt(args, "frameHeight", current.FrameHeight));
+        bool eyeTrackingInWalk = HostJsonArgs.GetBool(args, "eyeTrackingInWalk", current.EyeTrackingInWalk);
+        bool requiresBackgroundRemoval = HostJsonArgs.GetBool(
             args,
             "requiresBackgroundRemoval",
             session.Workspace.WalkSourceBitmap is not null
@@ -134,7 +133,7 @@ public sealed class WalkBakeCommandHandler
             updatedRig,
             updatedGait);
 
-        bool includeImage = GetBool(args, "includeImage", false);
+        bool includeImage = HostJsonArgs.GetBool(args, "includeImage", false);
         var payload = new
         {
             projectPath = normalizedProjectPath,
@@ -148,7 +147,7 @@ public sealed class WalkBakeCommandHandler
             diagnosticOverlayPath = overlayPath
         };
 
-        return Ok(payload, includeImage ? overlayPath : null);
+        return HostJsonArgs.Ok(payload, includeImage ? overlayPath : null);
     }
 
     private string SaveWalkDiagnosticOverlay(
@@ -187,22 +186,22 @@ public sealed class WalkBakeCommandHandler
         GaitProfile baseProfile = (current ?? GaitProfile.CreateDefault()).Normalized();
         return new GaitProfile
         {
-            DutyFactor = GetDouble(args, "dutyFactor", baseProfile.DutyFactor),
-            FrontLeftPhaseOffset = GetDouble(args, "frontLeftPhaseOffset", baseProfile.FrontLeftPhaseOffset),
-            BackRightPhaseOffset = GetDouble(args, "backRightPhaseOffset", baseProfile.BackRightPhaseOffset),
-            FrontRightPhaseOffset = GetDouble(args, "frontRightPhaseOffset", baseProfile.FrontRightPhaseOffset),
-            BackLeftPhaseOffset = GetDouble(args, "backLeftPhaseOffset", baseProfile.BackLeftPhaseOffset),
-            LegStrideAmplitudeX = GetDouble(args, "legStrideAmplitudeX", baseProfile.LegStrideAmplitudeX),
-            LegLiftAmplitudeY = GetDouble(args, "legLiftAmplitudeY", baseProfile.LegLiftAmplitudeY),
-            HeadBobAmplitudeX = GetDouble(args, "headBobAmplitudeX", baseProfile.HeadBobAmplitudeX),
-            HeadBobAmplitudeY = GetDouble(args, "headBobAmplitudeY", baseProfile.HeadBobAmplitudeY),
-            TailSwayAmplitudeX = GetDouble(args, "tailSwayAmplitudeX", baseProfile.TailSwayAmplitudeX),
-            TailSwayAmplitudeY = GetDouble(args, "tailSwayAmplitudeY", baseProfile.TailSwayAmplitudeY),
-            LegInfluenceSigma = GetDouble(args, "legInfluenceSigma", baseProfile.LegInfluenceSigma),
-            TailInfluenceSigma = GetDouble(args, "tailInfluenceSigma", baseProfile.TailInfluenceSigma),
-            HeadInfluenceSigma = GetDouble(args, "headInfluenceSigma", baseProfile.HeadInfluenceSigma),
-            GridColumns = GetInt(args, "gridColumns", baseProfile.GridColumns),
-            GridRows = GetInt(args, "gridRows", baseProfile.GridRows),
+            DutyFactor = HostJsonArgs.GetDouble(args, "dutyFactor", baseProfile.DutyFactor),
+            FrontLeftPhaseOffset = HostJsonArgs.GetDouble(args, "frontLeftPhaseOffset", baseProfile.FrontLeftPhaseOffset),
+            BackRightPhaseOffset = HostJsonArgs.GetDouble(args, "backRightPhaseOffset", baseProfile.BackRightPhaseOffset),
+            FrontRightPhaseOffset = HostJsonArgs.GetDouble(args, "frontRightPhaseOffset", baseProfile.FrontRightPhaseOffset),
+            BackLeftPhaseOffset = HostJsonArgs.GetDouble(args, "backLeftPhaseOffset", baseProfile.BackLeftPhaseOffset),
+            LegStrideAmplitudeX = HostJsonArgs.GetDouble(args, "legStrideAmplitudeX", baseProfile.LegStrideAmplitudeX),
+            LegLiftAmplitudeY = HostJsonArgs.GetDouble(args, "legLiftAmplitudeY", baseProfile.LegLiftAmplitudeY),
+            HeadBobAmplitudeX = HostJsonArgs.GetDouble(args, "headBobAmplitudeX", baseProfile.HeadBobAmplitudeX),
+            HeadBobAmplitudeY = HostJsonArgs.GetDouble(args, "headBobAmplitudeY", baseProfile.HeadBobAmplitudeY),
+            TailSwayAmplitudeX = HostJsonArgs.GetDouble(args, "tailSwayAmplitudeX", baseProfile.TailSwayAmplitudeX),
+            TailSwayAmplitudeY = HostJsonArgs.GetDouble(args, "tailSwayAmplitudeY", baseProfile.TailSwayAmplitudeY),
+            LegInfluenceSigma = HostJsonArgs.GetDouble(args, "legInfluenceSigma", baseProfile.LegInfluenceSigma),
+            TailInfluenceSigma = HostJsonArgs.GetDouble(args, "tailInfluenceSigma", baseProfile.TailInfluenceSigma),
+            HeadInfluenceSigma = HostJsonArgs.GetDouble(args, "headInfluenceSigma", baseProfile.HeadInfluenceSigma),
+            GridColumns = HostJsonArgs.GetInt(args, "gridColumns", baseProfile.GridColumns),
+            GridRows = HostJsonArgs.GetInt(args, "gridRows", baseProfile.GridRows),
             AnchorPoint = ReadPoint(args, "anchorX", "anchorY", baseProfile.AnchorPoint)
         }.Normalized();
     }
@@ -211,12 +210,12 @@ public sealed class WalkBakeCommandHandler
     {
         return new WalkEyeSocketSpec
         {
-            LeftX = GetDouble(args, "walkLeftEyeX", current.LeftX),
-            LeftY = GetDouble(args, "walkLeftEyeY", current.LeftY),
-            RightX = GetDouble(args, "walkRightEyeX", current.RightX),
-            RightY = GetDouble(args, "walkRightEyeY", current.RightY),
-            Rx = GetDouble(args, "walkEyeRx", current.Rx),
-            Ry = GetDouble(args, "walkEyeRy", current.Ry)
+            LeftX = HostJsonArgs.GetDouble(args, "walkLeftEyeX", current.LeftX),
+            LeftY = HostJsonArgs.GetDouble(args, "walkLeftEyeY", current.LeftY),
+            RightX = HostJsonArgs.GetDouble(args, "walkRightEyeX", current.RightX),
+            RightY = HostJsonArgs.GetDouble(args, "walkRightEyeY", current.RightY),
+            Rx = HostJsonArgs.GetDouble(args, "walkEyeRx", current.Rx),
+            Ry = HostJsonArgs.GetDouble(args, "walkEyeRy", current.Ry)
         }.Clamp();
     }
 
@@ -226,111 +225,8 @@ public sealed class WalkBakeCommandHandler
         string yProp,
         WalkNormalizedPoint fallback)
     {
-        double x = GetDouble(args, xProp, fallback.X);
-        double y = GetDouble(args, yProp, fallback.Y);
+        double x = HostJsonArgs.GetDouble(args, xProp, fallback.X);
+        double y = HostJsonArgs.GetDouble(args, yProp, fallback.Y);
         return new WalkNormalizedPoint(x, y).Clamp();
-    }
-
-    private static HostCommandResponse Ok(object payload, string? inlineImagePath = null)
-    {
-        return new HostCommandResponse
-        {
-            Success = true,
-            Payload = JsonSerializer.SerializeToElement(payload, StudioHostDispatcher.JsonOptions),
-            InlineImagePath = inlineImagePath
-        };
-    }
-
-    private static HostCommandResponse Fail(string error)
-    {
-        return new HostCommandResponse
-        {
-            Success = false,
-            Error = error
-        };
-    }
-
-    private static string? GetString(JsonElement args, string propertyName)
-    {
-        if ((args.ValueKind != JsonValueKind.Object)
-            || !args.TryGetProperty(propertyName, out JsonElement prop))
-        {
-            return null;
-        }
-
-        return prop.ValueKind == JsonValueKind.String ? prop.GetString() : prop.ToString();
-    }
-
-    private static int GetInt(JsonElement args, string propertyName, int defaultValue)
-    {
-        if ((args.ValueKind != JsonValueKind.Object)
-            || !args.TryGetProperty(propertyName, out JsonElement prop))
-        {
-            return defaultValue;
-        }
-
-        if ((prop.ValueKind == JsonValueKind.Number) && prop.TryGetInt32(out int intVal))
-        {
-            return intVal;
-        }
-
-        if ((prop.ValueKind == JsonValueKind.String) && int.TryParse(prop.GetString(), out int parsed))
-        {
-            return parsed;
-        }
-
-        return defaultValue;
-    }
-
-    private static double GetDouble(JsonElement args, string propertyName, double defaultValue)
-    {
-        if ((args.ValueKind != JsonValueKind.Object)
-            || !args.TryGetProperty(propertyName, out JsonElement prop))
-        {
-            return defaultValue;
-        }
-
-        if ((prop.ValueKind == JsonValueKind.Number) && prop.TryGetDouble(out double val))
-        {
-            return val;
-        }
-
-        if ((prop.ValueKind == JsonValueKind.String)
-            && double.TryParse(
-                prop.GetString(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out double parsed))
-        {
-            return parsed;
-        }
-
-        return defaultValue;
-    }
-
-    private static bool GetBool(JsonElement args, string propertyName, bool defaultValue)
-    {
-        if ((args.ValueKind != JsonValueKind.Object)
-            || !args.TryGetProperty(propertyName, out JsonElement prop))
-        {
-            return defaultValue;
-        }
-
-        if (prop.ValueKind == JsonValueKind.True)
-        {
-            return true;
-        }
-
-        if (prop.ValueKind == JsonValueKind.False)
-        {
-            return false;
-        }
-
-        if ((prop.ValueKind == JsonValueKind.String) && bool.TryParse(prop.GetString(), out bool parsed))
-        {
-            return parsed;
-        }
-
-        return defaultValue;
     }
 }

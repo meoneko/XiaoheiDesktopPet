@@ -69,7 +69,11 @@ public static class CliCommandParser
         ["--bl-x"] = "backLeftLegX",
         ["--bl-y"] = "backLeftLegY",
         ["--br-x"] = "backRightLegX",
-        ["--br-y"] = "backRightLegY"
+        ["--br-y"] = "backRightLegY",
+        ["--fl-phase"] = "frontLeftPhaseOffset",
+        ["--br-phase"] = "backRightPhaseOffset",
+        ["--fr-phase"] = "frontRightPhaseOffset",
+        ["--bl-phase"] = "backLeftPhaseOffset"
     };
 
     private static readonly Dictionary<string, string> IntFlagMap = new(StringComparer.OrdinalIgnoreCase)

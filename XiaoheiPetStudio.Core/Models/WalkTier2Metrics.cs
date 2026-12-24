@@ -1,3 +1,5 @@
+using System;
+
 namespace XiaoheiPetStudio.Models;
 
 /// <summary>
@@ -10,4 +12,5 @@ public sealed class WalkTier2Metrics
     public double LoopSeam { get; init; }
     public double FlickerScore { get; init; }
     public double MaskIoU { get; init; }
+    public double[] FlickerMap { get; init; } = Array.Empty<double>();
 }

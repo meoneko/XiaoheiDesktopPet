@@ -152,7 +152,7 @@ public sealed class GaitProfile
         }.Normalized();
     }
 
-    private static double WrapPhase(double phase)
+    public static double WrapPhase(double phase)
     {
         if (!double.IsFinite(phase))
         {

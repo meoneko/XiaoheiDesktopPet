@@ -96,7 +96,9 @@ public sealed class StudioHostDispatcher : IDisposable
                     "walk_bake" or "walk-bake" => HandleWalkBake(args),
                     "preview" => HandlePreview(args),
                     "export" => HandleExport(args),
-                    _ => Fail($"Unknown command '{request.Command}'. Supported: project, cleanup_split, rig, walk_bake, preview, export.")
+                    _ => Fail(
+                        $"Unknown command '{request.Command}'. "
+                        + "Supported: project, cleanup_split, rig, walk_bake, preview, export.")
                 };
             }
             catch (Exception ex)

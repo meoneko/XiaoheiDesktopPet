@@ -137,10 +137,14 @@ public sealed class DiagnosticOverlayRenderer
         canvas.Clear(BackdropColor);
         canvas.DrawBitmap(walkSource, 0f, 0f);
 
-        DrawPawTrajectory(canvas, w, h, boneRig.FrontLeftLeg, boneRig, profile, profile.FrontLeftPhaseOffset, meshDeformer, samples);
-        DrawPawTrajectory(canvas, w, h, boneRig.FrontRightLeg, boneRig, profile, profile.FrontRightPhaseOffset, meshDeformer, samples);
-        DrawPawTrajectory(canvas, w, h, boneRig.BackLeftLeg, boneRig, profile, profile.BackLeftPhaseOffset, meshDeformer, samples);
-        DrawPawTrajectory(canvas, w, h, boneRig.BackRightLeg, boneRig, profile, profile.BackRightPhaseOffset, meshDeformer, samples);
+        DrawPawTrajectory(
+            canvas, w, h, boneRig.FrontLeftLeg, boneRig, profile, profile.FrontLeftPhaseOffset, meshDeformer, samples);
+        DrawPawTrajectory(
+            canvas, w, h, boneRig.FrontRightLeg, boneRig, profile, profile.FrontRightPhaseOffset, meshDeformer, samples);
+        DrawPawTrajectory(
+            canvas, w, h, boneRig.BackLeftLeg, boneRig, profile, profile.BackLeftPhaseOffset, meshDeformer, samples);
+        DrawPawTrajectory(
+            canvas, w, h, boneRig.BackRightLeg, boneRig, profile, profile.BackRightPhaseOffset, meshDeformer, samples);
 
         DrawLabeledPin(canvas, (float)(boneRig.Head.X * w), (float)(boneRig.Head.Y * h), PinFillColor, "Head");
         DrawLabeledPin(canvas, (float)(boneRig.Tail.X * w), (float)(boneRig.Tail.Y * h), PinFillColor, "Tail");

@@ -12,6 +12,7 @@ namespace XiaoheiPetStudio.Services;
 public sealed class WalkMeshDeformer
 {
     private const float CanvasPaddingRatio = 0.18f;
+    private const double TorsoAnchorSigma = 0.14;
 
     /// <summary>
     /// Renders one deformed gait frame using the default <see cref="GaitProfile"/>.
@@ -192,7 +193,7 @@ public sealed class WalkMeshDeformer
         double strideAmplitudeX,
         double liftAmplitudeY)
     {
-        double u = WrapPhase(localPhase);
+        double u = GaitProfile.WrapPhase(localPhase);
         double d = Math.Clamp(dutyFactor, GaitProfile.MinDutyFactor, GaitProfile.MaxDutyFactor);
 
         if (u <= d)
@@ -234,7 +235,7 @@ public sealed class WalkMeshDeformer
         GaitProfile profile,
         double phase)
     {
-        double wrappedPhase = WrapPhase(phase);
+        double wrappedPhase = GaitProfile.WrapPhase(phase);
         double angle = wrappedPhase * (Math.PI * 2.0);
 
         (double flDx, double flDy, _) = EvaluateLimbDisplacement(
@@ -276,7 +277,7 @@ public sealed class WalkMeshDeformer
             new BoneDisplacement(rig.Tail, tailDx, tailDy, profile.TailInfluenceSigma),
             new BoneDisplacement(rig.Head, headDx, headDy, profile.HeadInfluenceSigma),
             // Anchor the torso around AnchorPoint so head/tail motion does not pull the torso or planted paws.
-            new BoneDisplacement(profile.AnchorPoint, 0.0, 0.0, 0.14)
+            new BoneDisplacement(profile.AnchorPoint, 0.0, 0.0, TorsoAnchorSigma)
         };
     }
 
@@ -331,22 +332,6 @@ public sealed class WalkMeshDeformer
         }
 
         return indices;
-    }
-
-    private static double WrapPhase(double phase)
-    {
-        if (!double.IsFinite(phase))
-        {
-            return 0.0;
-        }
-
-        double wrapped = phase % 1.0;
-        if (wrapped < 0.0)
-        {
-            wrapped += 1.0;
-        }
-
-        return wrapped;
     }
 
     private readonly record struct BoneDisplacement(

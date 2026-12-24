@@ -167,6 +167,7 @@ public sealed class SmoothMeshWalkCycleTests
             $"Expected near-zero bodyAnchorJitter under Anchor Point alignment, got {tier2First.BodyAnchorJitter}.");
         Assert.InRange(tier2First.BaselineJitter, 0.0, 2.0);
         Assert.InRange(tier2First.MaskIoU, 0.5, 1.0);
+        Assert.Equal(64, tier2First.FlickerMap.Length);
     }
 
     [Fact]

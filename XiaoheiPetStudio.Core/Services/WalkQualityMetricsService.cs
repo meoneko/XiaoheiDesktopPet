@@ -12,6 +12,10 @@ namespace XiaoheiPetStudio.Services;
 public sealed class WalkQualityMetricsService
 {
     private const double FiniteDiffEpsilon = 2e-5;
+    private const double TorsoPatchHalfHeightRatio = 0.06;
+    private const double TorsoPatchHalfWidthRatio = 0.10;
+    private const double MaxAlphaSecondDiff = 510.0;
+    private const int FlickerMapGridSize = 8;
     private readonly WalkMeshDeformer _deformer;
 
     public WalkQualityMetricsService(WalkMeshDeformer? deformer = null)
@@ -51,7 +55,7 @@ public sealed class WalkQualityMetricsService
             for (int i = 0; i < samples; i++)
             {
                 double phase = (double)i / samples;
-                double localPhase = WrapPhase(phase - offset);
+                double localPhase = GaitProfile.WrapPhase(phase - offset);
                 if ((localPhase <= FiniteDiffEpsilon) || (localPhase >= (profile.DutyFactor - FiniteDiffEpsilon)))
                 {
                     continue;
@@ -145,10 +149,16 @@ public sealed class WalkQualityMetricsService
         var anchorCentroidsX = new double[frameCount];
         var anchorCentroidsY = new double[frameCount];
 
-        int bandTop = Math.Clamp((int)Math.Round((anchorPoint.Y - 0.06) * frameHeight), 0, frameHeight - 1);
-        int bandBottom = Math.Clamp((int)Math.Round((anchorPoint.Y + 0.06) * frameHeight), bandTop + 1, frameHeight);
-        int bandLeft = Math.Clamp((int)Math.Round((anchorPoint.X - 0.10) * frameWidth), 0, frameWidth - 1);
-        int bandRight = Math.Clamp((int)Math.Round((anchorPoint.X + 0.10) * frameWidth), bandLeft + 1, frameWidth);
+        int bandTop = Math.Clamp((int)Math.Round((anchorPoint.Y - TorsoPatchHalfHeightRatio) * frameHeight), 0, frameHeight - 1);
+        int bandBottom = Math.Clamp(
+            (int)Math.Round((anchorPoint.Y + TorsoPatchHalfHeightRatio) * frameHeight),
+            bandTop + 1,
+            frameHeight);
+        int bandLeft = Math.Clamp((int)Math.Round((anchorPoint.X - TorsoPatchHalfWidthRatio) * frameWidth), 0, frameWidth - 1);
+        int bandRight = Math.Clamp(
+            (int)Math.Round((anchorPoint.X + TorsoPatchHalfWidthRatio) * frameWidth),
+            bandLeft + 1,
+            frameWidth);
 
         for (int f = 0; f < frameCount; f++)
         {
@@ -197,13 +207,20 @@ public sealed class WalkQualityMetricsService
             frameHeight,
             alphaCutoff);
 
+        double[] flickerMap = DownsampleFlickerMap(
+            ComputeFlickerHeatmap(walkStrip, frameCount, frameWidth, frameHeight),
+            frameWidth,
+            frameHeight,
+            FlickerMapGridSize);
+
         return new WalkTier2Metrics
         {
             BodyAnchorJitter = Math.Round(bodyAnchorJitter, 4),
             BaselineJitter = Math.Round(baselineJitter, 4),
             LoopSeam = Math.Round(loopSeam, 4),
             FlickerScore = Math.Round(flickerScore, 4),
-            MaskIoU = Math.Round(maskIoU, 4)
+            MaskIoU = Math.Round(maskIoU, 4),
+            FlickerMap = flickerMap
         };
     }
 
@@ -241,7 +258,7 @@ public sealed class WalkQualityMetricsService
                     SKColor pCurr = pixels[rowBase + (f * frameWidth) + x];
                     SKColor pNext = pixels[rowBase + (fNext * frameWidth) + x];
 
-                    float secondDiff = (Math.Abs(pNext.Alpha - (2 * pCurr.Alpha) + pPrev.Alpha) / 510f);
+                    float secondDiff = (float)(Math.Abs(pNext.Alpha - (2 * pCurr.Alpha) + pPrev.Alpha) / MaxAlphaSecondDiff);
                     heatmap[outRow + x] += secondDiff / frameCount;
                 }
             }
@@ -254,54 +271,48 @@ public sealed class WalkQualityMetricsService
     {
         const double h = 1e-5;
         double d = profile.DutyFactor;
-        double ax = profile.LegStrideAmplitudeX;
-        double ay = profile.LegLiftAmplitudeY;
 
         double kinkLiftoffX = Math.Abs(
-            ForwardSecondDerivativeX(d, h, d, ax, ay) - BackwardSecondDerivativeX(d, h, d, ax, ay));
+            LimbSecondDerivative(d, h, profile, isY: false, forward: true)
+            - LimbSecondDerivative(d, h, profile, isY: false, forward: false));
         double kinkLiftoffY = Math.Abs(
-            ForwardSecondDerivativeY(d, h, d, ax, ay) - BackwardSecondDerivativeY(d, h, d, ax, ay));
+            LimbSecondDerivative(d, h, profile, isY: true, forward: true)
+            - LimbSecondDerivative(d, h, profile, isY: true, forward: false));
 
         double kinkTouchdownX = Math.Abs(
-            ForwardSecondDerivativeX(0.0, h, d, ax, ay) - BackwardSecondDerivativeX(1.0, h, d, ax, ay));
+            LimbSecondDerivative(0.0, h, profile, isY: false, forward: true)
+            - LimbSecondDerivative(1.0, h, profile, isY: false, forward: false));
         double kinkTouchdownY = Math.Abs(
-            ForwardSecondDerivativeY(0.0, h, d, ax, ay) - BackwardSecondDerivativeY(1.0, h, d, ax, ay));
+            LimbSecondDerivative(0.0, h, profile, isY: true, forward: true)
+            - LimbSecondDerivative(1.0, h, profile, isY: true, forward: false));
 
         return Math.Max(
             Math.Max(kinkLiftoffX, kinkLiftoffY),
             Math.Max(kinkTouchdownX, kinkTouchdownY));
     }
 
-    private static double ForwardSecondDerivativeX(double u, double h, double d, double ax, double ay)
+    private static double LimbSecondDerivative(
+        double u,
+        double h,
+        GaitProfile profile,
+        bool isY,
+        bool forward)
     {
-        (double x0, _, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u, d, ax, ay);
-        (double x1, _, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u + h, d, ax, ay);
-        (double x2, _, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u + (2.0 * h), d, ax, ay);
-        return (x2 - (2.0 * x1) + x0) / (h * h);
-    }
+        double u0 = forward ? u : u - (2.0 * h);
+        double u1 = forward ? u + h : u - h;
+        double u2 = forward ? u + (2.0 * h) : u;
 
-    private static double BackwardSecondDerivativeX(double u, double h, double d, double ax, double ay)
-    {
-        (double x0, _, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u - (2.0 * h), d, ax, ay);
-        (double x1, _, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u - h, d, ax, ay);
-        (double x2, _, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u, d, ax, ay);
-        return (x2 - (2.0 * x1) + x0) / (h * h);
-    }
+        (double x0, double y0, _) = WalkMeshDeformer.EvaluateLimbDisplacement(
+            u0, profile.DutyFactor, profile.LegStrideAmplitudeX, profile.LegLiftAmplitudeY);
+        (double x1, double y1, _) = WalkMeshDeformer.EvaluateLimbDisplacement(
+            u1, profile.DutyFactor, profile.LegStrideAmplitudeX, profile.LegLiftAmplitudeY);
+        (double x2, double y2, _) = WalkMeshDeformer.EvaluateLimbDisplacement(
+            u2, profile.DutyFactor, profile.LegStrideAmplitudeX, profile.LegLiftAmplitudeY);
 
-    private static double ForwardSecondDerivativeY(double u, double h, double d, double ax, double ay)
-    {
-        (_, double y0, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u, d, ax, ay);
-        (_, double y1, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u + h, d, ax, ay);
-        (_, double y2, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u + (2.0 * h), d, ax, ay);
-        return (y2 - (2.0 * y1) + y0) / (h * h);
-    }
-
-    private static double BackwardSecondDerivativeY(double u, double h, double d, double ax, double ay)
-    {
-        (_, double y0, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u - (2.0 * h), d, ax, ay);
-        (_, double y1, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u - h, d, ax, ay);
-        (_, double y2, _) = WalkMeshDeformer.EvaluateLimbDisplacement(u, d, ax, ay);
-        return (y2 - (2.0 * y1) + y0) / (h * h);
+        double v0 = isY ? y0 : x0;
+        double v1 = isY ? y1 : x1;
+        double v2 = isY ? y2 : x2;
+        return (v2 - (2.0 * v1) + v0) / (h * h);
     }
 
     private static double FirstDerivativeSinusoidY(double u, double ay)
@@ -439,7 +450,7 @@ public sealed class WalkQualityMetricsService
                         byte a0 = pixels[rowBase + (fPrev * frameWidth) + x].Alpha;
                         byte a1 = pixels[rowBase + (f * frameWidth) + x].Alpha;
                         byte a2 = pixels[rowBase + (fNext * frameWidth) + x].Alpha;
-                        flickerSum += Math.Abs(a2 - (2 * a1) + a0) / 510.0;
+                        flickerSum += Math.Abs(a2 - (2 * a1) + a0) / MaxAlphaSecondDiff;
                     }
                 }
             }
@@ -488,14 +499,37 @@ public sealed class WalkQualityMetricsService
         return Math.Sqrt(sqSum / xs.Length);
     }
 
-    private static double WrapPhase(double phase)
+    private static double[] DownsampleFlickerMap(
+        float[] heatmap,
+        int width,
+        int height,
+        int gridSize)
     {
-        double wrapped = phase % 1.0;
-        if (wrapped < 0.0)
+        var map = new double[gridSize * gridSize];
+        for (int gy = 0; gy < gridSize; gy++)
         {
-            wrapped += 1.0;
+            int yStart = (gy * height) / gridSize;
+            int yEnd = Math.Max(yStart + 1, ((gy + 1) * height) / gridSize);
+            for (int gx = 0; gx < gridSize; gx++)
+            {
+                int xStart = (gx * width) / gridSize;
+                int xEnd = Math.Max(xStart + 1, ((gx + 1) * width) / gridSize);
+                double sum = 0.0;
+                int count = 0;
+                for (int y = yStart; y < yEnd; y++)
+                {
+                    int row = y * width;
+                    for (int x = xStart; x < xEnd; x++)
+                    {
+                        sum += heatmap[row + x];
+                        count++;
+                    }
+                }
+
+                map[(gy * gridSize) + gx] = count > 0 ? Math.Round(sum / count, 4) : 0.0;
+            }
         }
 
-        return wrapped;
+        return map;
     }
 }
