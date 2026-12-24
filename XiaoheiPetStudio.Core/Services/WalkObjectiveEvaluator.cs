@@ -17,11 +17,15 @@ public sealed class WalkObjectiveEvaluator
     private const double FlickerScale = 10.0;
     private const double IoUPenaltyScale = 5.0;
     private const double MaxScaledTerm = 50.0;
+    private const double LegFloorWeight = 4.0;
+    private const double HeadFloorWeight = 0.5;
+    private const double TailFloorWeight = 0.75;
+    private const double AmplitudeTrackingWeight = 0.15;
+    private const double TrackedAmplitudeCount = 6.0;
 
-    public double[] Encode(GaitProfile profile, GaitProfile baseline)
+    public double[] Encode(GaitProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(baseline);
 
         GaitProfile n = profile.Normalized();
         return new[]
@@ -122,22 +126,23 @@ public sealed class WalkObjectiveEvaluator
             GaitProfile.DefaultTailSwayAmplitudeY);
 
         double legFloorPenalty =
-            ComputeFloorDeficit(candidate.LegStrideAmplitudeX, targetStrideX, minRatio, 4.0)
-            + ComputeFloorDeficit(candidate.LegLiftAmplitudeY, targetLiftY, minRatio, 4.0);
+            ComputeFloorDeficit(candidate.LegStrideAmplitudeX, targetStrideX, minRatio, LegFloorWeight)
+            + ComputeFloorDeficit(candidate.LegLiftAmplitudeY, targetLiftY, minRatio, LegFloorWeight);
 
         double secondaryFloorPenalty =
-            ComputeFloorDeficit(candidate.HeadBobAmplitudeX, targetHeadX, minRatio, 0.5)
-            + ComputeFloorDeficit(candidate.HeadBobAmplitudeY, targetHeadY, minRatio, 0.5)
-            + ComputeFloorDeficit(candidate.TailSwayAmplitudeX, targetTailX, minRatio, 0.75)
-            + ComputeFloorDeficit(candidate.TailSwayAmplitudeY, targetTailY, minRatio, 0.75);
+            ComputeFloorDeficit(candidate.HeadBobAmplitudeX, targetHeadX, minRatio, HeadFloorWeight)
+            + ComputeFloorDeficit(candidate.HeadBobAmplitudeY, targetHeadY, minRatio, HeadFloorWeight)
+            + ComputeFloorDeficit(candidate.TailSwayAmplitudeX, targetTailX, minRatio, TailFloorWeight)
+            + ComputeFloorDeficit(candidate.TailSwayAmplitudeY, targetTailY, minRatio, TailFloorWeight);
 
-        double trackingPenalty = 0.15 * (
+        double trackingPenalty = AmplitudeTrackingWeight * (
             NormalizedSquaredDiff(candidate.LegStrideAmplitudeX, targetStrideX, GaitProfile.MaxLegAmplitude)
             + NormalizedSquaredDiff(candidate.LegLiftAmplitudeY, targetLiftY, GaitProfile.MaxLegAmplitude)
             + NormalizedSquaredDiff(candidate.HeadBobAmplitudeX, targetHeadX, GaitProfile.MaxHeadBobAmplitude)
             + NormalizedSquaredDiff(candidate.HeadBobAmplitudeY, targetHeadY, GaitProfile.MaxHeadBobAmplitude)
             + NormalizedSquaredDiff(candidate.TailSwayAmplitudeX, targetTailX, GaitProfile.MaxTailSwayAmplitude)
-            + NormalizedSquaredDiff(candidate.TailSwayAmplitudeY, targetTailY, GaitProfile.MaxTailSwayAmplitude)) / 6.0;
+            + NormalizedSquaredDiff(candidate.TailSwayAmplitudeY, targetTailY, GaitProfile.MaxTailSwayAmplitude))
+            / TrackedAmplitudeCount;
 
         return obj.FidelityPenaltyWeight * (legFloorPenalty + secondaryFloorPenalty + trackingPenalty);
     }

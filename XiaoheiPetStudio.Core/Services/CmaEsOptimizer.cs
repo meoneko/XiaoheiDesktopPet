@@ -122,6 +122,7 @@ public sealed class CmaEsOptimizer
                 meanStep[d] = (mean[d] - meanOld[d]) / Math.Max(MinSigma, sigma);
             }
 
+            // Update isotropic/anisotropic evolution paths (p_sigma, p_c) and adapt step-size sigma.
             double[] invSqrtStep = MultiplyInvSqrtC(basis, stdDevs, meanStep);
             double psScale = Math.Sqrt(cSigma * (2.0 - cSigma) * muEff);
             double pSigmaNormSq = 0.0;
@@ -220,6 +221,10 @@ public sealed class CmaEsOptimizer
         return result;
     }
 
+    /// <summary>
+    /// Diagonalizes symmetric covariance matrix <paramref name="matrix"/> via cyclic Jacobi
+    /// Givens rotations so sampling uses <c>B * diag(stdDevs)</c>.
+    /// </summary>
     private static void ComputeJacobiEigen(double[,] matrix, double[,] eigenVectors, double[] stdDevs)
     {
         int n = stdDevs.Length;

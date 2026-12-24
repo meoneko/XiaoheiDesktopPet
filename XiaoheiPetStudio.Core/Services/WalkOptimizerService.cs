@@ -64,7 +64,7 @@ public sealed class WalkOptimizerService
             return score;
         }
 
-        double[] baselineVec = _evaluator.Encode(baselineProfile, baselineProfile);
+        double[] baselineVec = _evaluator.Encode(baselineProfile);
         EvaluateVectorTier1(baselineVec);
 
         IReadOnlyList<double[]> lhsVectors = _lhsSampler.Sample(

@@ -24,13 +24,17 @@ public sealed class WalkOptimizationArtifactService
     private const int LabelBarHeight = 22;
     private const int MaxPreviewColumns = 8;
     private const int PngQuality = 100;
+    private const int MinCellSize = 64;
+    private const int MaxCellSize = 200;
+    private const float LabelFontSize = 13f;
+    private const float HeaderBaselineY = 20f;
+    private const float RowLabelBaselineY = 15f;
 
     private static readonly SKColor SheetBackgroundColor = new(0x1E, 0x20, 0x29);
     private static readonly SKColor DarkBackdropColor = new(0x18, 0x1A, 0x22);
     private static readonly SKColor LightBackdropColor = new(0xF3, 0xF5, 0xF9);
     private static readonly SKColor CellBorderColor = new(0x46, 0x4B, 0x5E);
     private static readonly SKColor HeaderTextColor = new(0xEB, 0xEE, 0xF5);
-    private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -160,8 +164,8 @@ public sealed class WalkOptimizationArtifactService
         try
         {
             int frameCount = Math.Min(MaxPreviewColumns, Math.Max(1, result.WinningBake.Config.FrameCount));
-            int cellW = Math.Clamp(result.WinningBake.Config.FrameWidth, 64, 200);
-            int cellH = Math.Clamp(result.WinningBake.Config.FrameHeight, 64, 200);
+            int cellW = Math.Clamp(result.WinningBake.Config.FrameWidth, MinCellSize, MaxCellSize);
+            int cellH = Math.Clamp(result.WinningBake.Config.FrameHeight, MinCellSize, MaxCellSize);
 
             rows.Add((
                 FormatCandidateRowLabel("Winner (Light)", result.Winner),
@@ -205,7 +209,7 @@ public sealed class WalkOptimizationArtifactService
             using var textPaint = new SKPaint
             {
                 Color = HeaderTextColor,
-                TextSize = 13f,
+                TextSize = LabelFontSize,
                 IsAntialias = true
             };
             using var borderPaint = new SKPaint
@@ -223,12 +227,12 @@ public sealed class WalkOptimizationArtifactService
             string header = $"walk_optimize | Style: {result.PresetName} | Seed: {result.Seed} | "
                 + $"T1: {result.Tier1Evaluations} | T2: {result.Tier2Evaluations} | "
                 + $"Baseline: {result.Baseline.TotalScore:F3} -> Winner: {result.Winner.TotalScore:F3}";
-            canvas.DrawText(header, CellPadding, 20f, textPaint);
+            canvas.DrawText(header, CellPadding, HeaderBaselineY, textPaint);
 
             for (int r = 0; r < rows.Count; r++)
             {
                 int rowTop = HeaderHeight + CellPadding + (r * (rowHeight + CellPadding));
-                canvas.DrawText(rows[r].Title, CellPadding, rowTop + 15f, textPaint);
+                canvas.DrawText(rows[r].Title, CellPadding, rowTop + RowLabelBaselineY, textPaint);
                 int imgTop = rowTop + LabelBarHeight;
 
                 for (int c = 0; c < rows[r].Frames.Count; c++)

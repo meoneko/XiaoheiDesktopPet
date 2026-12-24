@@ -226,15 +226,19 @@ public sealed class WalkOptimizerTests : IDisposable
             "--display-name", "Opt Cat"
         });
         Assert.Null(createCli.Error);
+        Assert.NotNull(createCli.Request);
 
         using var dispatcher = new StudioHostDispatcher();
-        Assert.True(dispatcher.Execute(createCli.Request!).Success);
-        Assert.True(dispatcher.Execute(CliCommandParser.Parse(new[]
+        Assert.True(dispatcher.Execute(createCli.Request).Success);
+
+        CliParseResult importCli = CliCommandParser.Parse(new[]
         {
             "project", "import-walk",
             "--project", projectDir,
             "--image", walkSourcePng
-        }).Request!).Success);
+        });
+        Assert.NotNull(importCli.Request);
+        Assert.True(dispatcher.Execute(importCli.Request).Success);
 
         CliParseResult optCli = CliCommandParser.Parse(new[]
         {
@@ -252,18 +256,23 @@ public sealed class WalkOptimizerTests : IDisposable
             "--persist"
         });
         Assert.Null(optCli.Error);
-        Assert.Equal("walk_optimize", optCli.Request!.Command);
+        Assert.NotNull(optCli.Request);
+        Assert.Equal("walk_optimize", optCli.Request.Command);
 
         HostCommandResponse cliResponse = dispatcher.Execute(optCli.Request);
         Assert.True(cliResponse.Success, cliResponse.Error);
         Assert.True(cliResponse.Payload.HasValue);
 
-        JsonElement payload = cliResponse.Payload!.Value;
-        string contactSheet = payload.GetProperty("contactSheetPath").GetString()!;
-        string overlay = payload.GetProperty("diagnosticOverlayPath").GetString()!;
-        string gifPath = payload.GetProperty("animatedPreviewPath").GetString()!;
-        string metricsPath = payload.GetProperty("metricsPath").GetString()!;
+        JsonElement payload = cliResponse.Payload.Value;
+        string? contactSheet = payload.GetProperty("contactSheetPath").GetString();
+        string? overlay = payload.GetProperty("diagnosticOverlayPath").GetString();
+        string? gifPath = payload.GetProperty("animatedPreviewPath").GetString();
+        string? metricsPath = payload.GetProperty("metricsPath").GetString();
 
+        Assert.False(string.IsNullOrWhiteSpace(contactSheet));
+        Assert.False(string.IsNullOrWhiteSpace(overlay));
+        Assert.False(string.IsNullOrWhiteSpace(gifPath));
+        Assert.False(string.IsNullOrWhiteSpace(metricsPath));
         Assert.True(File.Exists(contactSheet));
         Assert.True(File.Exists(overlay));
         Assert.True(File.Exists(gifPath));
@@ -311,7 +320,7 @@ public sealed class WalkOptimizerTests : IDisposable
 
         string? mcpResponse = mcpServer.ProcessMessage(callMsg);
         Assert.NotNull(mcpResponse);
-        using JsonDocument doc = JsonDocument.Parse(mcpResponse!);
+        using JsonDocument doc = JsonDocument.Parse(mcpResponse);
         JsonElement resultEl = doc.RootElement.GetProperty("result");
         Assert.False(resultEl.GetProperty("isError").GetBoolean());
 
