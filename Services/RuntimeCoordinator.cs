@@ -9,8 +9,12 @@ public sealed class RuntimeCoordinator
 {
     private const double KeepOnTopIntervalSeconds = 0.15;
     private const double ProgressTickIntervalSeconds = 1;
+    private const double ShieldTextLift = 22;
+    private static readonly Color ShieldTextColor = Color.FromRgb(115, 92, 200);
 
     private readonly IKeyboardInput _keyboard;
+    private readonly IForegroundAppSource _foreground;
+    private readonly KeyFilter _filter = new();
     private readonly IFrameClock _clock;
     private readonly ICharacterPackWatcher _packWatcher;
     private readonly Action<Action> _postToUiThread;
@@ -19,8 +23,6 @@ public sealed class RuntimeCoordinator
     private readonly Func<RuntimeCoordinator, ITrayIcon> _createTrayIcon;
     private readonly Func<RuntimeCoordinator, ISettingsWindow> _createSettingsWindow;
     private readonly PetStudioLauncher _studioLauncher = new();
-    // Cached, so a key press allocates no new delegate inside the keyboard hook callback.
-    private readonly Action _reactToKeyPress;
 
     private IDesktopStage? _stage;
     private ITrayIcon? _trayIcon;
@@ -28,6 +30,8 @@ public sealed class RuntimeCoordinator
     private double _lastFrameSeconds;
     private double _lastKeepOnTopSeconds;
     private double _lastProgressTickSeconds;
+    private string? _shieldReason;
+    private bool _isInputStarted;
     private bool _isStopped;
 
     public PetWorld World { get; }
@@ -35,11 +39,13 @@ public sealed class RuntimeCoordinator
     public ProgressStore Progress { get; }
     public TypingProgress Typing { get; }
     public StageMode StageMode { get; } = StageMode.DesktopOnly;
+    public InputLevel InputLevel { get; private set; }
 
     public event Action? SkinsChanged;
 
     public RuntimeCoordinator(
         IKeyboardInput keyboard,
+        IForegroundAppSource foreground,
         IFrameClock clock,
         ICharacterPackWatcher packWatcher,
         SettingsStore settings,
@@ -53,6 +59,7 @@ public sealed class RuntimeCoordinator
         Func<RuntimeCoordinator, ISettingsWindow> createSettingsWindow)
     {
         _keyboard = keyboard;
+        _foreground = foreground;
         _clock = clock;
         _packWatcher = packWatcher;
         _postToUiThread = postToUiThread;
@@ -69,8 +76,8 @@ public sealed class RuntimeCoordinator
             CurrentSkinIndex = SkinIndexOf(settings.Current.SkinId),
             Sound = sound
         };
-        ApplyInputAndSound(settings.Current);
-        _reactToKeyPress = ReactToKeyPress;
+        World.Sound.Apply(settings.Current);
+        RefreshInputLevel();
         // Subscribed before any stage or menu, so they redraw from an already updated world.
         settings.Changed += OnSettingsChanged;
     }
@@ -82,6 +89,7 @@ public sealed class RuntimeCoordinator
             _stage = _createStage?.Invoke(this);
             _settingsWindow = _createSettingsWindow(this);
             _trayIcon = _createTrayIcon(this);
+            _trayIcon.ShowShield(_shieldReason);
             ShowLoadNotices(_trayIcon);
             if (_stage == null)
             {
@@ -111,7 +119,9 @@ public sealed class RuntimeCoordinator
         _packWatcher.AvailablePacksChanged -= OnAvailablePacksChanged;
         _packWatcher.ActivePackReloaded -= OnActivePackReloaded;
         _packWatcher.StopWatching();
-        _keyboard.KeyPressed -= OnKeyPressed;
+        _foreground.Changed -= OnForegroundChanged;
+        _foreground.Dispose();
+        _keyboard.Stroked -= OnStroked;
         _keyboard.Dispose();
         World.Sound.Dispose();
         _settingsWindow?.Close();
@@ -179,6 +189,16 @@ public sealed class RuntimeCoordinator
         });
     }
 
+    // For Windows lock and unlock: key releases on the lock screen never arrive.
+    public void ResetInput()
+    {
+        _postToUiThread(() =>
+        {
+            _filter.Reset();
+            RefreshInputLevel();
+        });
+    }
+
     public void LaunchPetStudio()
     {
         string activePackDir = Path.Combine(
@@ -204,13 +224,73 @@ public sealed class RuntimeCoordinator
             World.SetMiniBlobCount(current.MiniCount);
         }
 
-        ApplyInputAndSound(current);
+        World.Sound.Apply(current);
+        if (current.KeyboardReaction != previous.KeyboardReaction)
+        {
+            ApplyKeyboardReaction();
+        }
+
+        RefreshInputLevel();
     }
 
-    private void ApplyInputAndSound(PetSettings settings)
+    // Off removes the hook, so nothing is read at all.
+    private void ApplyKeyboardReaction()
     {
-        _keyboard.IsEnabled = settings.KeyboardReaction;
-        World.Sound.Apply(settings);
+        if (!_isInputStarted)
+        {
+            return;
+        }
+
+        if (Settings.Current.KeyboardReaction)
+        {
+            _keyboard.Start();
+        }
+        else
+        {
+            _keyboard.Stop();
+            _filter.Reset();
+        }
+    }
+
+    private InputLevel LevelFor(nint window) => InputPolicy.Decide(Settings.Current, _foreground.Describe(window));
+
+    private void RefreshInputLevel()
+    {
+        if (_isStopped)
+        {
+            return;
+        }
+
+        InputLevel level = LevelFor(_foreground.Window);
+        if (level != InputLevel)
+        {
+            InputLevel = level;
+            _filter.Reset();
+        }
+
+        ShowShield();
+    }
+
+    private void ShowShield()
+    {
+        string? reason = null;
+        if (InputLevel == InputLevel.Shield)
+        {
+            reason = Settings.Current.ManualShield ? SettingLabels.ShieldByHand : SettingLabels.ShieldByApp;
+        }
+
+        World.IsEyeCovered = reason != null;
+        if (reason == _shieldReason)
+        {
+            return;
+        }
+
+        _shieldReason = reason;
+        _trayIcon?.ShowShield(reason);
+        if ((reason != null) && _isInputStarted)
+        {
+            World.SpawnFloatingText(World.MainCat.X, World.MainCat.HeadTopY - ShieldTextLift, reason, ShieldTextColor);
+        }
     }
 
     // A skin that is gone shows the default; the saved id is kept, so it returns with its pack.
@@ -263,8 +343,12 @@ public sealed class RuntimeCoordinator
             return;
         }
 
-        _keyboard.KeyPressed += OnKeyPressed;
-        _keyboard.Start();
+        _isInputStarted = true;
+        _foreground.Changed += OnForegroundChanged;
+        _foreground.Start();
+        _keyboard.Stroked += OnStroked;
+        ApplyKeyboardReaction();
+        RefreshInputLevel();
         _packWatcher.AvailablePacksChanged += OnAvailablePacksChanged;
         _packWatcher.ActivePackReloaded += OnActivePackReloaded;
         _packWatcher.StartWatching();
@@ -281,6 +365,8 @@ public sealed class RuntimeCoordinator
         {
             _lastProgressTickSeconds = now;
             Typing.Tick();
+            // A Store app may not be attached to its window yet when the foreground event arrives.
+            RefreshInputLevel();
         }
 
         if (_stage is { IsVisible: false })
@@ -317,14 +403,37 @@ public sealed class RuntimeCoordinator
         _stage.Redraw();
     }
 
-    private void OnKeyPressed()
+    private void OnForegroundChanged()
     {
-        _postToUiThread(_reactToKeyPress);
+        _postToUiThread(RefreshInputLevel);
     }
 
-    // Counted here, because the world drops presses that come too close together.
-    private void ReactToKeyPress()
+    // Still on the input's thread, so this is the level at the moment of the press.
+    private void OnStroked(KeyStroke stroke)
     {
+        InputLevel atPress = stroke.IsDown ? LevelFor(stroke.Window) : InputLevel.Normal;
+        _postToUiThread(() => ReactToKeyPress(stroke, atPress));
+    }
+
+    private void ReactToKeyPress(KeyStroke stroke, InputLevel atPress)
+    {
+        if (_isStopped)
+        {
+            return;
+        }
+
+        if (stroke.IsDown)
+        {
+            RefreshInputLevel();
+        }
+
+        InputLevel level = (InputLevel)Math.Max((int)atPress, (int)InputLevel);
+        if (_filter.Press(stroke, level) == null)
+        {
+            return;
+        }
+
+        // Counted here, because the world drops presses that come too close together.
         Typing.CountKey();
         World.OnGlobalKeyPressed();
     }

@@ -83,6 +83,7 @@ public sealed class SettingsWindow : Window
             sections,
             "Bàn phím",
             BuildCheckBox(SettingLabels.KeyboardReaction, _model, nameof(SettingsViewModel.KeyboardReaction)));
+        AddSection(sections, SettingLabels.Privacy, new PrivacySectionView(_model));
         AddSection(sections, SettingLabels.Typing, new TypingSectionView(_typing));
         AddSection(sections, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));
         AddSection(sections, SettingLabels.ScreenSpan, BuildChoices(_model.ScreenSpans));

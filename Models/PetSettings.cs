@@ -17,6 +17,9 @@ public sealed record PetSettings
     public BubbleMenuStyle MenuStyle { get; init; } = BubbleMenuStyle.NekoGlassCard;
     public bool SpanAllScreens { get; init; } = true;
     public bool WalkInsideTaskbar { get; init; } = true;
+    public bool ManualShield { get; init; }
+    public AppList TerminalApps { get; init; } = DefaultApps.Terminals;
+    public AppList ProtectedApps { get; init; } = DefaultApps.Protected;
 
     public bool TypingAndEffectsMuted => TypingSound.Muted && EffectsSound.Muted;
 

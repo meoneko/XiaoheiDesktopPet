@@ -42,6 +42,7 @@ public static class Program
         MainWindow? desktopStage = null;
         var coordinator = new RuntimeCoordinator(
             keyboard,
+            new Win32ForegroundApp(),
             new WpfFrameClock(),
             SpritePackLoader.Manager,
             new SettingsStore(dataRoot, new TimerDebounceScheduler()),
@@ -61,6 +62,7 @@ public static class Program
         app.SessionEnding += (_, _) => coordinator.Stop();
         // .NET keeps the time zone it first read, so days would turn at the old midnight after a zone change.
         SystemEvents.TimeChanged += (_, _) => TimeZoneInfo.ClearCachedData();
+        SystemEvents.SessionSwitch += (_, _) => coordinator.ResetInput();
         app.Run();
     }
 

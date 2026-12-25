@@ -29,7 +29,7 @@ public sealed class SettingsWindowTests : IDisposable
     {
         WithWindow((window, _, _) =>
         {
-            string[] names = Descendants(window)
+            string[] names = SettingsWindowTree.Descendants(window)
                 .Where(element => element is ButtonBase or Slider or TextBox or GroupBox)
                 .Select(element => UIElementAutomationPeer.CreatePeerForElement((UIElement)element).GetName())
                 .ToArray();
@@ -54,11 +54,11 @@ public sealed class SettingsWindowTests : IDisposable
     {
         WithWindow((window, _, store) =>
         {
-            RadioButton marimba = Named<RadioButton>(window, "Marimba (Nhẹ nhàng)");
-            CheckBox mute = Named<CheckBox>(window, "Tắt tiếng cảnh báo");
-            Slider volume = Named<Slider>(window, "Âm lượng cảnh báo");
-            Button test = Named<Button>(window, "Nghe thử âm cảnh báo");
-            Slider miniCount = Named<Slider>(window, "Số lượng bé nhỏ (3–12)");
+            RadioButton marimba = SettingsWindowTree.Named<RadioButton>(window, "Marimba (Nhẹ nhàng)");
+            CheckBox mute = SettingsWindowTree.Named<CheckBox>(window, "Tắt tiếng cảnh báo");
+            Slider volume = SettingsWindowTree.Named<Slider>(window, "Âm lượng cảnh báo");
+            Button test = SettingsWindowTree.Named<Button>(window, "Nghe thử âm cảnh báo");
+            Slider miniCount = SettingsWindowTree.Named<Slider>(window, "Số lượng bé nhỏ (3–12)");
 
             store.Update(s => s with
             {
@@ -69,13 +69,13 @@ public sealed class SettingsWindowTests : IDisposable
             StaThread.Pump();
 
             Assert.True(marimba.IsChecked);
-            Assert.False(Named<RadioButton>(window, "Soft Pop (Êm tai)").IsChecked);
+            Assert.False(SettingsWindowTree.Named<RadioButton>(window, "Soft Pop (Êm tai)").IsChecked);
             Assert.True(mute.IsChecked);
             Assert.Equal(45, volume.Value);
             Assert.False(test.IsEnabled);
             Assert.Equal(11, miniCount.Value);
 
-            Named<RadioButton>(window, "Cat Chirp (Meow nhẹ)").IsChecked = true;
+            SettingsWindowTree.Named<RadioButton>(window, "Cat Chirp (Meow nhẹ)").IsChecked = true;
             mute.IsChecked = false;
             volume.Value = 75;
             miniCount.Value = 3;
@@ -93,7 +93,7 @@ public sealed class SettingsWindowTests : IDisposable
     {
         WithWindow((window, model, store) =>
         {
-            Named<RadioButton>(window, "my_pack").IsChecked = true;
+            SettingsWindowTree.Named<RadioButton>(window, "my_pack").IsChecked = true;
             int changes = 0;
             store.Changed += (_, _) => changes++;
 
@@ -102,14 +102,14 @@ public sealed class SettingsWindowTests : IDisposable
             model.RefreshSkins();
             StaThread.Pump();
 
-            Assert.True(Named<RadioButton>(window, "Tiểu Hắc").IsChecked);
-            Assert.DoesNotContain(Descendants(window).OfType<RadioButton>(), r => Name(r) == "my_pack");
+            Assert.True(SettingsWindowTree.Named<RadioButton>(window, "Tiểu Hắc").IsChecked);
+            Assert.DoesNotContain(SettingsWindowTree.Descendants(window).OfType<RadioButton>(), r => Name(r) == "my_pack");
 
             _skins.Add(pack);
             model.RefreshSkins();
             StaThread.Pump();
 
-            Assert.True(Named<RadioButton>(window, "my_pack").IsChecked);
+            Assert.True(SettingsWindowTree.Named<RadioButton>(window, "my_pack").IsChecked);
             Assert.Equal("pack", store.Current.SkinId);
             Assert.Equal(0, changes);
         });
@@ -137,20 +137,4 @@ public sealed class SettingsWindowTests : IDisposable
     }
 
     private static string Name(DependencyObject element) => AutomationProperties.GetName(element);
-
-    private static T Named<T>(DependencyObject root, string name)
-        where T : DependencyObject
-        => Descendants(root).OfType<T>().Single(element => Name(element) == name);
-
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
-    {
-        foreach (DependencyObject child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (DependencyObject descendant in Descendants(child))
-            {
-                yield return descendant;
-            }
-        }
-    }
 }

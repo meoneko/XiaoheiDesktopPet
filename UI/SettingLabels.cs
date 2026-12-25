@@ -22,6 +22,12 @@ public static class SettingLabels
     public const string CatChirp = "Cat Chirp (Meow nhẹ)";
     public const string MuteTypingAndEffects = "Tắt tiếng gõ phím & hiệu ứng";
     public const string KeyboardReaction = "Phản ứng khi gõ phím";
+    public const string ManualShield = "Che mắt mèo (lá chắn riêng tư)";
+    public const string ShieldByHand = "Đang che mắt: bạn đã bật lá chắn";
+    public const string ShieldByApp = "Đang che mắt: ứng dụng được bảo vệ";
+    public const string Privacy = "Riêng tư khi gõ phím";
+    public const string ProtectedApps = "Ứng dụng được bảo vệ (che mắt)";
+    public const string TerminalApps = "Terminal (gõ ẩn danh)";
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";
     public const string RadialCatWheel = "Vòng tròn game (Radial Cat Wheel)";

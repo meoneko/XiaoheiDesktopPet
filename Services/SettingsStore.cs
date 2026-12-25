@@ -71,7 +71,10 @@ public sealed class SettingsStore : IDisposable
             [Key(nameof(PetSettings.KeyboardReaction))] = settings.KeyboardReaction,
             [Key(nameof(PetSettings.MenuStyle))] = settings.MenuStyle.ToString(),
             [Key(nameof(PetSettings.SpanAllScreens))] = settings.SpanAllScreens,
-            [Key(nameof(PetSettings.WalkInsideTaskbar))] = settings.WalkInsideTaskbar
+            [Key(nameof(PetSettings.WalkInsideTaskbar))] = settings.WalkInsideTaskbar,
+            [Key(nameof(PetSettings.ManualShield))] = settings.ManualShield,
+            [Key(nameof(PetSettings.TerminalApps))] = ToArray(settings.TerminalApps),
+            [Key(nameof(PetSettings.ProtectedApps))] = ToArray(settings.ProtectedApps)
         };
         WriteLevel(document, TypingKey, settings.TypingSound);
         WriteLevel(document, EffectsKey, settings.EffectsSound);
@@ -107,17 +110,35 @@ public sealed class SettingsStore : IDisposable
             KeyboardReaction = Value(document, nameof(PetSettings.KeyboardReaction), defaults.KeyboardReaction),
             MenuStyle = EnumValue(document, nameof(PetSettings.MenuStyle), defaults.MenuStyle),
             SpanAllScreens = Value(document, nameof(PetSettings.SpanAllScreens), defaults.SpanAllScreens),
-            WalkInsideTaskbar = Value(document, nameof(PetSettings.WalkInsideTaskbar), defaults.WalkInsideTaskbar)
+            WalkInsideTaskbar = Value(document, nameof(PetSettings.WalkInsideTaskbar), defaults.WalkInsideTaskbar),
+            ManualShield = Value(document, nameof(PetSettings.ManualShield), defaults.ManualShield),
+            TerminalApps = Apps(document, nameof(PetSettings.TerminalApps), defaults.TerminalApps),
+            ProtectedApps = Apps(document, nameof(PetSettings.ProtectedApps), defaults.ProtectedApps)
         });
     }
 
-    private static T Value<T>(JsonObject document, string property, T fallback)
+    private static JsonArray ToArray(AppList apps)
+        => new(apps.Names.Select(name => (JsonNode?)JsonValue.Create(name)).ToArray());
+
+    // An emptied list stays empty; a list with nothing readable in it is damaged and falls back.
+    private static AppList Apps(JsonObject document, string property, AppList fallback)
+    {
+        if (document[Key(property)] is not JsonArray array)
+        {
+            return fallback;
+        }
+
+        string[] names = array.Select(node => Read(node, string.Empty)).Where(name => name.Length > 0).ToArray();
+        return (names.Length == 0) && (array.Count > 0) ? fallback : new AppList(names);
+    }
+
+    private static T Value<T>(JsonObject document, string property, T fallback) => Read(document[Key(property)], fallback);
+
+    private static T Read<T>(JsonNode? node, T fallback)
     {
         try
         {
-            return document[Key(property)] is JsonValue node && node.TryGetValue(out T? value) && (value != null)
-                ? value
-                : fallback;
+            return node is JsonValue entry && entry.TryGetValue(out T? value) && (value != null) ? value : fallback;
         }
         catch (InvalidOperationException)
         {

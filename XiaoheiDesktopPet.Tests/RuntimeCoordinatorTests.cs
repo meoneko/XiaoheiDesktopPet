@@ -227,7 +227,7 @@ public sealed class RuntimeCoordinatorTests : IDisposable
         Assert.Equal("calico", coordinator.World.CurrentSkin.Id);
         Assert.Equal(10, coordinator.World.MiniBlobCount);
         Assert.Equal(SoundTheme.CatChirp, coordinator.World.Sound.Theme);
-        Assert.False(_keyboard.IsEnabled);
+        Assert.False(_keyboard.IsHooked);
         Assert.Empty(coordinator.World.Particles);
     }
 
@@ -247,7 +247,7 @@ public sealed class RuntimeCoordinatorTests : IDisposable
         Assert.Equal("mochi", coordinator.World.CurrentSkin.Id);
         Assert.Equal(4, coordinator.World.MiniBlobCount);
         Assert.Equal(SoundTheme.Marimba, coordinator.World.Sound.Theme);
-        Assert.False(_keyboard.IsEnabled);
+        Assert.False(_keyboard.IsHooked);
     }
 
     [Fact]
@@ -517,7 +517,7 @@ public sealed class RuntimeCoordinatorTests : IDisposable
     {
         SettingsStore settings = OpenStore();
         var coordinator = new RuntimeCoordinator(
-            _keyboard,
+            _keyboard, new FakeForegroundApp(),
             _clock,
             _packs,
             settings,

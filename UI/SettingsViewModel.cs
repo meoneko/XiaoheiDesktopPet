@@ -21,6 +21,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<SettingChoice> ScreenSpans { get; }
     public IReadOnlyList<SettingChoice> TaskbarPositions { get; }
     public IReadOnlyList<SoundChannelSetting> Channels { get; }
+    public AppListSetting TerminalApps { get; }
+    public AppListSetting ProtectedApps { get; }
 
     public string? AlertTestBlocker => _settings.Current.AlertSound switch
     {
@@ -45,6 +47,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     {
         get => _settings.Current.KeyboardReaction;
         set => _settings.Update(settings => settings with { KeyboardReaction = value });
+    }
+
+    public bool ManualShield
+    {
+        get => _settings.Current.ManualShield;
+        set => _settings.Update(settings => settings with { ManualShield = value });
     }
 
     public string DataRoot => _settings.DataRoot;
@@ -114,6 +122,17 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
                 () => _settings.Current.AlertSound,
                 level => _settings.Update(s => s with { AlertSound = level }))
         };
+
+        TerminalApps = new AppListSetting(
+            SettingLabels.TerminalApps,
+            () => _settings.Current.TerminalApps,
+            apps => _settings.Update(s => s with { TerminalApps = apps }),
+            DefaultApps.Terminals);
+        ProtectedApps = new AppListSetting(
+            SettingLabels.ProtectedApps,
+            () => _settings.Current.ProtectedApps,
+            apps => _settings.Update(s => s with { ProtectedApps = apps }),
+            DefaultApps.Protected);
 
         _settings.Changed += OnSettingsChanged;
     }
@@ -192,6 +211,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
             channel.Refresh();
         }
         Announce(nameof(KeyboardReaction));
+        Announce(nameof(ManualShield));
+        TerminalApps.Refresh();
+        ProtectedApps.Refresh();
 
         RefreshChoices(Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions));
     }

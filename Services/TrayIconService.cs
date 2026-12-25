@@ -15,6 +15,7 @@ namespace XiaoheiDesktopPet.Services;
 public sealed class TrayIconService : ITrayIcon
 {
     private const int NoticeMilliseconds = 8000;
+    private const string Tooltip = "Xiaohei Desktop Pet (Chuột phải mèo để mở menu)";
 
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _contextMenu;
@@ -59,7 +60,7 @@ public sealed class TrayIconService : ITrayIcon
         _notifyIcon = new WinForms.NotifyIcon
         {
             Icon = CreateCuteCatTrayIcon(),
-            Text = "Xiaohei Desktop Pet (Chuột phải mèo để mở menu)",
+            Text = Tooltip,
             Visible = true,
             ContextMenuStrip = _contextMenu
         };
@@ -70,6 +71,11 @@ public sealed class TrayIconService : ITrayIcon
     public void ShowNotice(string message)
     {
         _notifyIcon.ShowBalloonTip(NoticeMilliseconds, "Xiaohei Desktop Pet", message, WinForms.ToolTipIcon.Warning);
+    }
+
+    public void ShowShield(string? reason)
+    {
+        _notifyIcon.Text = reason == null ? Tooltip : $"Xiaohei Desktop Pet - {reason}";
     }
 
     private WinForms.ContextMenuStrip BuildContextMenu()
@@ -160,6 +166,13 @@ public sealed class TrayIconService : ITrayIcon
             s => s with { KeyboardReaction = !s.KeyboardReaction });
         keyboardItem.Tag = IconKeyboard;
         menu.Items.Add(keyboardItem);
+
+        WinForms.ToolStripMenuItem shieldItem = SettingItem(
+            SettingLabels.ManualShield,
+            s => s.ManualShield,
+            s => s with { ManualShield = !s.ManualShield });
+        shieldItem.Tag = IconEye;
+        menu.Items.Add(shieldItem);
 
         menu.Items.Add(new WinForms.ToolStripSeparator());
         if (_openPetStudio != null)

@@ -60,6 +60,7 @@ public sealed class PetWorld
 
     // Interactive state
     public Point CursorPos { get; set; }
+    public bool IsEyeCovered { get; set; }
     public bool SlingshotModeArmed { get; set; }
     public PetEntity? ActivePet { get; private set; }
     public bool IsSlingshotAiming { get; private set; }
@@ -69,7 +70,6 @@ public sealed class PetWorld
     // Bowling stats
     public int BowlingPinsTotal { get; private set; }
     public int BowlingPinsKnocked { get; private set; }
-
     public event Action? StateChanged;
 
     public PetWorld(int miniCount = PetSettings.DefaultMiniCount)
