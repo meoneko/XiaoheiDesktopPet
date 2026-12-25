@@ -78,15 +78,11 @@ public sealed class SettingsWindow : Window
         FillChoices(_skinChoices, _model.Skins);
         AddSection(sections, SettingLabels.Skin, _skinChoices);
         AddSection(sections, SettingLabels.MiniCount, BuildMiniCount());
-        AddSection(
-            sections,
-            SettingLabels.Sound,
-            BuildChoices(_model.SoundThemes),
-            BuildCheckBox(SettingLabels.Mute, nameof(SettingsViewModel.Muted)));
+        AddSection(sections, SettingLabels.Sound, new SoundSectionView(_model));
         AddSection(
             sections,
             "Bàn phím",
-            BuildCheckBox(SettingLabels.KeyboardReaction, nameof(SettingsViewModel.KeyboardReaction)));
+            BuildCheckBox(SettingLabels.KeyboardReaction, _model, nameof(SettingsViewModel.KeyboardReaction)));
         AddSection(sections, SettingLabels.Typing, new TypingSectionView(_typing));
         AddSection(sections, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));
         AddSection(sections, SettingLabels.ScreenSpan, BuildChoices(_model.ScreenSpans));
@@ -117,7 +113,7 @@ public sealed class SettingsWindow : Window
         });
     }
 
-    private static StackPanel BuildChoices(IReadOnlyList<SettingChoice> choices)
+    internal static StackPanel BuildChoices(IReadOnlyList<SettingChoice> choices)
     {
         var panel = new StackPanel();
         FillChoices(panel, choices);
@@ -149,13 +145,13 @@ public sealed class SettingsWindow : Window
         AutomationProperties.SetName(control, text);
     }
 
-    private CheckBox BuildCheckBox(string text, string property)
+    internal static CheckBox BuildCheckBox(string text, object source, string property)
     {
         var box = new CheckBox();
         Label(box, text);
         box.SetBinding(
             ToggleButton.IsCheckedProperty,
-            new Binding(property) { Source = _model, Mode = BindingMode.TwoWay });
+            new Binding(property) { Source = source, Mode = BindingMode.TwoWay });
         return box;
     }
 

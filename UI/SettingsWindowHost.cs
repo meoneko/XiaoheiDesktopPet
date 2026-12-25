@@ -35,7 +35,8 @@ public sealed class SettingsWindowHost : ISettingsWindow
             _runtime.Settings,
             () => SpritePackLoader.Skins,
             () => _runtime.World.CurrentSkin,
-            new SystemProcessStarter());
+            new SystemProcessStarter(),
+            () => _runtime.World.Sound.PlayAlert());
         var typing = new TypingViewModel(_runtime.Typing, _runtime.Progress.LoadOutcome);
         var window = new SettingsWindow(model, typing);
         _runtime.SkinsChanged += model.RefreshSkins;

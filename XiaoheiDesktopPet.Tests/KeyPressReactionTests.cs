@@ -92,7 +92,6 @@ public sealed class KeyPressReactionTests
     private static PetWorld CreateSilentWorld()
     {
         var world = new PetWorld();
-        world.Sound.Enabled = false;
         AdvancePastThrottle(world);
         return world;
     }

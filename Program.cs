@@ -37,6 +37,8 @@ public static class Program
         };
 
         var keyboard = new GlobalKeyboardHook();
+        var audio = new AudioPlayer(new WaveOutOutput(), TimeProvider.System);
+        audio.Start();
         MainWindow? desktopStage = null;
         var coordinator = new RuntimeCoordinator(
             keyboard,
@@ -45,6 +47,7 @@ public static class Program
             new SettingsStore(dataRoot, new TimerDebounceScheduler()),
             new ProgressStore(dataRoot, new TimerDebounceScheduler()),
             TimeProvider.System,
+            new SoundSynthesizer(audio),
             action => app.Dispatcher.BeginInvoke(action),
             app.Shutdown,
             runtime => desktopStage = new MainWindow(runtime.World, runtime.Settings, runtime.OpenSettings),

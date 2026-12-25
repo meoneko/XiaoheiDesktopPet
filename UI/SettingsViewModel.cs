@@ -12,6 +12,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     private readonly Func<IReadOnlyList<PetSkin>> _availableSkins;
     private readonly Func<PetSkin> _skinOnScreen;
     private readonly IProcessStarter _processStarter;
+    private readonly Action _playAlert;
     private (string Id, string Name)[] _listedSkins;
 
     public IReadOnlyList<SettingChoice> Skins { get; private set; }
@@ -19,6 +20,18 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<SettingChoice> MenuStyles { get; }
     public IReadOnlyList<SettingChoice> ScreenSpans { get; }
     public IReadOnlyList<SettingChoice> TaskbarPositions { get; }
+    public IReadOnlyList<SoundChannelSetting> Channels { get; }
+
+    public string? AlertTestBlocker => _settings.Current.AlertSound switch
+    {
+        { Muted: true } => SettingLabels.AlertIsMuted,
+        { Volume: 0 } => SettingLabels.AlertVolumeIsZero,
+        _ => null
+    };
+
+    public bool CanTestAlert => !IsAlertTestBlocked;
+
+    public bool IsAlertTestBlocked => AlertTestBlocker != null;
 
     public int MiniCount
     {
@@ -27,12 +40,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public string MiniCountText => SettingLabels.MiniCountValue(MiniCount);
-
-    public bool Muted
-    {
-        get => _settings.Current.Muted;
-        set => _settings.Update(settings => settings with { Muted = value });
-    }
 
     public bool KeyboardReaction
     {
@@ -54,8 +61,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         SettingsStore settings,
         Func<IReadOnlyList<PetSkin>> availableSkins,
         Func<PetSkin> skinOnScreen,
-        IProcessStarter processStarter)
+        IProcessStarter processStarter,
+        Action playAlert)
     {
+        _playAlert = playAlert;
         _settings = settings;
         _availableSkins = availableSkins;
         _skinOnScreen = skinOnScreen;
@@ -90,7 +99,31 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
             Choice(SettingLabels.AboveTaskbar, s => !s.WalkInsideTaskbar, s => s with { WalkInsideTaskbar = false })
         };
 
+        Channels = new[]
+        {
+            new SoundChannelSetting(
+                SettingLabels.TypingChannel,
+                () => _settings.Current.TypingSound,
+                level => _settings.Update(s => s with { TypingSound = level })),
+            new SoundChannelSetting(
+                SettingLabels.EffectsChannel,
+                () => _settings.Current.EffectsSound,
+                level => _settings.Update(s => s with { EffectsSound = level })),
+            new SoundChannelSetting(
+                SettingLabels.AlertChannel,
+                () => _settings.Current.AlertSound,
+                level => _settings.Update(s => s with { AlertSound = level }))
+        };
+
         _settings.Changed += OnSettingsChanged;
+    }
+
+    public void TestAlert()
+    {
+        if (CanTestAlert)
+        {
+            _playAlert();
+        }
     }
 
     // Editing a sprite also reports a pack change; rebuilding then would move the keyboard focus.
@@ -151,7 +184,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     {
         Announce(nameof(MiniCount));
         Announce(nameof(MiniCountText));
-        Announce(nameof(Muted));
+        Announce(nameof(CanTestAlert));
+        Announce(nameof(IsAlertTestBlocked));
+        Announce(nameof(AlertTestBlocker));
+        foreach (SoundChannelSetting channel in Channels)
+        {
+            channel.Refresh();
+        }
         Announce(nameof(KeyboardReaction));
 
         RefreshChoices(Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions));

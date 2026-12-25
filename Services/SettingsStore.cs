@@ -9,6 +9,13 @@ public sealed class SettingsStore : IDisposable
 {
     private const int SchemaVersion = 1;
     private const string FileName = "settings.json";
+    // The single mute of earlier versions, which covered typing and effects.
+    private const string LegacyMutedKey = "Muted";
+    private const string TypingKey = "Typing";
+    private const string EffectsKey = "Effects";
+    private const string AlertKey = "Alert";
+    private const string VolumeSuffix = "Volume";
+    private const string MutedSuffix = "Muted";
 
     private readonly PortableJsonFile _file;
 
@@ -45,30 +52,58 @@ public sealed class SettingsStore : IDisposable
     private static PetSettings Normalize(PetSettings settings) => settings with
     {
         SkinId = string.IsNullOrWhiteSpace(settings.SkinId) ? PetSettings.DefaultSkinId : settings.SkinId,
-        MiniCount = Math.Clamp(settings.MiniCount, PetSettings.MinMiniCount, PetSettings.MaxMiniCount)
+        MiniCount = Math.Clamp(settings.MiniCount, PetSettings.MinMiniCount, PetSettings.MaxMiniCount),
+        TypingSound = Normalize(settings.TypingSound),
+        EffectsSound = Normalize(settings.EffectsSound),
+        AlertSound = Normalize(settings.AlertSound)
     };
 
-    private static JsonObject ToDocument(PetSettings settings) => new()
+    private static SoundLevel Normalize(SoundLevel level)
+        => level with { Volume = Math.Clamp(level.Volume, 0, SoundLevel.MaxVolume) };
+
+    private static JsonObject ToDocument(PetSettings settings)
     {
-        [Key(nameof(PetSettings.SkinId))] = settings.SkinId,
-        [Key(nameof(PetSettings.MiniCount))] = settings.MiniCount,
-        [Key(nameof(PetSettings.SoundTheme))] = settings.SoundTheme.ToString(),
-        [Key(nameof(PetSettings.Muted))] = settings.Muted,
-        [Key(nameof(PetSettings.KeyboardReaction))] = settings.KeyboardReaction,
-        [Key(nameof(PetSettings.MenuStyle))] = settings.MenuStyle.ToString(),
-        [Key(nameof(PetSettings.SpanAllScreens))] = settings.SpanAllScreens,
-        [Key(nameof(PetSettings.WalkInsideTaskbar))] = settings.WalkInsideTaskbar
-    };
+        var document = new JsonObject
+        {
+            [Key(nameof(PetSettings.SkinId))] = settings.SkinId,
+            [Key(nameof(PetSettings.MiniCount))] = settings.MiniCount,
+            [Key(nameof(PetSettings.SoundTheme))] = settings.SoundTheme.ToString(),
+            [Key(nameof(PetSettings.KeyboardReaction))] = settings.KeyboardReaction,
+            [Key(nameof(PetSettings.MenuStyle))] = settings.MenuStyle.ToString(),
+            [Key(nameof(PetSettings.SpanAllScreens))] = settings.SpanAllScreens,
+            [Key(nameof(PetSettings.WalkInsideTaskbar))] = settings.WalkInsideTaskbar
+        };
+        WriteLevel(document, TypingKey, settings.TypingSound);
+        WriteLevel(document, EffectsKey, settings.EffectsSound);
+        WriteLevel(document, AlertKey, settings.AlertSound);
+        return document;
+    }
+
+    private static void WriteLevel(JsonObject document, string channel, SoundLevel level)
+    {
+        document[Key(channel + VolumeSuffix)] = level.Volume;
+        document[Key(channel + MutedSuffix)] = level.Muted;
+    }
+
+    private static SoundLevel ReadLevel(JsonObject document, string channel, bool mutedIfAbsent)
+    {
+        return new SoundLevel(
+            Value(document, channel + VolumeSuffix, SoundLevel.MaxVolume),
+            Value(document, channel + MutedSuffix, mutedIfAbsent));
+    }
 
     private static PetSettings FromDocument(JsonObject document)
     {
         var defaults = new PetSettings();
+        bool mutedBefore = Value(document, LegacyMutedKey, false);
         return Normalize(new PetSettings
         {
             SkinId = Value(document, nameof(PetSettings.SkinId), defaults.SkinId),
             MiniCount = Value(document, nameof(PetSettings.MiniCount), defaults.MiniCount),
             SoundTheme = EnumValue(document, nameof(PetSettings.SoundTheme), defaults.SoundTheme),
-            Muted = Value(document, nameof(PetSettings.Muted), defaults.Muted),
+            TypingSound = ReadLevel(document, TypingKey, mutedBefore),
+            EffectsSound = ReadLevel(document, EffectsKey, mutedBefore),
+            AlertSound = ReadLevel(document, AlertKey, mutedIfAbsent: false),
             KeyboardReaction = Value(document, nameof(PetSettings.KeyboardReaction), defaults.KeyboardReaction),
             MenuStyle = EnumValue(document, nameof(PetSettings.MenuStyle), defaults.MenuStyle),
             SpanAllScreens = Value(document, nameof(PetSettings.SpanAllScreens), defaults.SpanAllScreens),

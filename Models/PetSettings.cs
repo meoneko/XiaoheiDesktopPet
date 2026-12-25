@@ -10,9 +10,19 @@ public sealed record PetSettings
     public string SkinId { get; init; } = DefaultSkinId;
     public int MiniCount { get; init; } = DefaultMiniCount;
     public SoundTheme SoundTheme { get; init; } = SoundTheme.SoftPop;
-    public bool Muted { get; init; }
+    public SoundLevel TypingSound { get; init; } = new();
+    public SoundLevel EffectsSound { get; init; } = new();
+    public SoundLevel AlertSound { get; init; } = new();
     public bool KeyboardReaction { get; init; } = true;
     public BubbleMenuStyle MenuStyle { get; init; } = BubbleMenuStyle.NekoGlassCard;
     public bool SpanAllScreens { get; init; } = true;
     public bool WalkInsideTaskbar { get; init; } = true;
+
+    public bool TypingAndEffectsMuted => TypingSound.Muted && EffectsSound.Muted;
+
+    public PetSettings WithTypingAndEffectsMuted(bool muted) => this with
+    {
+        TypingSound = TypingSound with { Muted = muted },
+        EffectsSound = EffectsSound with { Muted = muted }
+    };
 }

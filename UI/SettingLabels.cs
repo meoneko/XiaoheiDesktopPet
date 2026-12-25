@@ -7,11 +7,20 @@ public static class SettingLabels
     public const string Settings = "Cài đặt";
     public const string Skin = "Đổi Skin / Màu lông";
     public const string MiniCount = "Số lượng bé nhỏ (3–12)";
-    public const string Sound = "Âm thanh gõ phím & hiệu ứng";
+    public const string Sound = "Âm thanh";
+    public const string TraySound = "Âm thanh gõ phím & hiệu ứng";
+    public const string SoundTheme = "Bộ âm gõ phím";
+    public const string TypingChannel = "gõ phím";
+    public const string EffectsChannel = "hiệu ứng";
+    public const string AlertChannel = "cảnh báo";
+    public const string TestAlert = "Nghe thử";
+    public const string TestAlertName = "Nghe thử âm cảnh báo";
+    public const string AlertIsMuted = "Cảnh báo đang tắt tiếng nên không nghe thử được.";
+    public const string AlertVolumeIsZero = "Âm lượng cảnh báo đang là 0% nên không nghe thử được.";
     public const string SoftPop = "Soft Pop (Êm tai)";
     public const string Marimba = "Marimba (Nhẹ nhàng)";
     public const string CatChirp = "Cat Chirp (Meow nhẹ)";
-    public const string Mute = "Tắt tiếng (Mute)";
+    public const string MuteTypingAndEffects = "Tắt tiếng gõ phím & hiệu ứng";
     public const string KeyboardReaction = "Phản ứng khi gõ phím";
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";
@@ -28,6 +37,10 @@ public static class SettingLabels
     private const string ProgressFile = "Tệp tiến độ (số lần gõ phím)";
 
     public static string MiniCountValue(int count) => $"{count} bé";
+
+    public static string MuteChannel(string channel) => $"Tắt tiếng {channel}";
+
+    public static string VolumeOfChannel(string channel) => $"Âm lượng {channel}";
 
     public static string? ProgressLoadNotice(FileLoadOutcome outcome) => outcome switch
     {

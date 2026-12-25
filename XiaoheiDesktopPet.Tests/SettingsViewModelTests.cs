@@ -20,6 +20,7 @@ public sealed class SettingsViewModelTests : IDisposable
     };
     private readonly SettingsStore _store;
     private int _storeChanges;
+    private int _alertsPlayed;
 
     public SettingsViewModelTests()
     {
@@ -41,7 +42,9 @@ public sealed class SettingsViewModelTests : IDisposable
             SkinId = "mochi",
             MiniCount = 9,
             SoundTheme = SoundTheme.Marimba,
-            Muted = true,
+            TypingSound = new SoundLevel(20, true),
+            EffectsSound = new SoundLevel(60),
+            AlertSound = new SoundLevel(80),
             KeyboardReaction = false,
             MenuStyle = BubbleMenuStyle.RadialCatWheel,
             SpanAllScreens = false,
@@ -54,7 +57,9 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(9, viewModel.MiniCount);
         Assert.Equal("9 bé", viewModel.MiniCountText);
         Assert.Equal("Marimba (Nhẹ nhàng)", Chosen(viewModel.SoundThemes));
-        Assert.True(viewModel.Muted);
+        Assert.Equal(
+            new[] { "20% True", "60% False", "80% False" },
+            viewModel.Channels.Select(channel => $"{channel.VolumeText} {channel.Muted}"));
         Assert.False(viewModel.KeyboardReaction);
         Assert.Equal("Vòng tròn game (Radial Cat Wheel)", Chosen(viewModel.MenuStyles));
         Assert.Equal("Chỉ màn hình chính", Chosen(viewModel.ScreenSpans));
@@ -69,7 +74,9 @@ public sealed class SettingsViewModelTests : IDisposable
         viewModel.Skins[1].IsChosen = true;
         viewModel.MiniCount = 4;
         viewModel.SoundThemes[2].IsChosen = true;
-        viewModel.Muted = true;
+        viewModel.Channels[0].Muted = true;
+        viewModel.Channels[1].Volume = 35;
+        viewModel.Channels[2].Volume = 70;
         viewModel.KeyboardReaction = false;
         viewModel.MenuStyles[1].IsChosen = true;
         viewModel.ScreenSpans[1].IsChosen = true;
@@ -80,13 +87,59 @@ public sealed class SettingsViewModelTests : IDisposable
             SkinId = "mochi",
             MiniCount = 4,
             SoundTheme = SoundTheme.CatChirp,
-            Muted = true,
+            TypingSound = new SoundLevel(100, true),
+            EffectsSound = new SoundLevel(35),
+            AlertSound = new SoundLevel(70),
             KeyboardReaction = false,
             MenuStyle = BubbleMenuStyle.RadialCatWheel,
             SpanAllScreens = false,
             WalkInsideTaskbar = false
         };
         Assert.Equal(expected, _store.Current);
+    }
+
+    [Fact]
+    public void A_theme_chosen_while_typing_is_muted_stays_muted()
+    {
+        _store.Update(settings => settings.WithTypingAndEffectsMuted(true));
+        using SettingsViewModel viewModel = OpenViewModel();
+
+        viewModel.SoundThemes[1].IsChosen = true;
+
+        Assert.Equal(SoundTheme.Marimba, _store.Current.SoundTheme);
+        Assert.True(_store.Current.TypingAndEffectsMuted);
+    }
+
+    [Fact]
+    public void The_alert_can_be_tried_and_moving_a_volume_plays_nothing()
+    {
+        using SettingsViewModel viewModel = OpenViewModel();
+
+        for (int volume = 100; volume >= 40; volume -= 5)
+        {
+            viewModel.Channels[2].Volume = volume;
+        }
+
+        Assert.Equal(0, _alertsPlayed);
+        viewModel.TestAlert();
+        Assert.Equal(1, _alertsPlayed);
+        Assert.Null(viewModel.AlertTestBlocker);
+    }
+
+    [Theory]
+    [InlineData(true, 100, "Cảnh báo đang tắt tiếng")]
+    [InlineData(false, 0, "Âm lượng cảnh báo đang là 0%")]
+    public void A_silent_alert_cannot_be_tried_and_says_why(bool muted, int volume, string reason)
+    {
+        _store.Update(settings => settings with { AlertSound = new SoundLevel(volume, muted) });
+        using SettingsViewModel viewModel = OpenViewModel();
+
+        viewModel.TestAlert();
+
+        Assert.False(viewModel.CanTestAlert);
+        Assert.True(viewModel.IsAlertTestBlocked);
+        Assert.StartsWith(reason, viewModel.AlertTestBlocker);
+        Assert.Equal(0, _alertsPlayed);
     }
 
     [Fact]
@@ -102,7 +155,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Contains(nameof(SettingsViewModel.MiniCount), announced);
         Assert.Contains(nameof(SettingsViewModel.MiniCountText), announced);
-        Assert.Contains(nameof(SettingsViewModel.Muted), announced);
+        Assert.Contains(nameof(SettingsViewModel.CanTestAlert), announced);
         Assert.Contains(nameof(SettingsViewModel.KeyboardReaction), announced);
         Assert.Equal(1, menuStyleAnnounced);
         Assert.True(viewModel.MenuStyles[1].IsChosen);
@@ -182,7 +235,8 @@ public sealed class SettingsViewModelTests : IDisposable
         using var locked = content == null ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None) : null;
         using var store = new SettingsStore(folder.Path, new ManualDebounceScheduler());
 
-        using var viewModel = new SettingsViewModel(store, () => _skins, () => _skins[0], _processStarter);
+        using var viewModel = new SettingsViewModel(
+            store, () => _skins, () => _skins[0], _processStarter, () => { });
 
         Assert.Contains(expected, viewModel.SaveWarning);
     }
@@ -230,5 +284,6 @@ public sealed class SettingsViewModelTests : IDisposable
         _store,
         () => _skins,
         () => _skins.FirstOrDefault(skin => skin.Id == _store.Current.SkinId) ?? _skins[0],
-        _processStarter);
+        _processStarter,
+        () => _alertsPlayed++);
 }

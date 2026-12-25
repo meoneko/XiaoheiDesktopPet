@@ -23,6 +23,7 @@ public sealed class RuntimeCoordinatorTests : IDisposable
     private readonly TemporaryDirectory _dataRoot = new();
     private readonly ManualDebounceScheduler _progressScheduler = new();
     private readonly FakeTimeProvider _time = new();
+    private readonly SoundRig _sound = new();
     private int _shutdownCount;
 
     public void Dispose() => _dataRoot.Dispose();
@@ -226,7 +227,6 @@ public sealed class RuntimeCoordinatorTests : IDisposable
         Assert.Equal("calico", coordinator.World.CurrentSkin.Id);
         Assert.Equal(10, coordinator.World.MiniBlobCount);
         Assert.Equal(SoundTheme.CatChirp, coordinator.World.Sound.Theme);
-        Assert.False(coordinator.World.Sound.Enabled);
         Assert.False(_keyboard.IsEnabled);
         Assert.Empty(coordinator.World.Particles);
     }
@@ -446,6 +446,54 @@ public sealed class RuntimeCoordinatorTests : IDisposable
         Assert.Contains(expected, notice);
     }
 
+    [Fact]
+    public void Muting_typing_leaves_effects_and_alerts_audible()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+        TickFrames(2);
+
+        coordinator.Settings.Update(s => s with { TypingSound = s.TypingSound with { Muted = true } });
+        _keyboard.Press();
+        RunUiQueue();
+        Assert.Empty(_sound.PlayOut());
+
+        coordinator.World.PokePet(coordinator.World.MainCat);
+        Assert.NotEmpty(_sound.PlayOut());
+        coordinator.World.Sound.PlayAlert();
+        Assert.NotEmpty(_sound.PlayOut());
+    }
+
+    [Fact]
+    public void A_saved_mute_applies_from_the_first_key_press()
+    {
+        SaveSettings(settings => settings.WithTypingAndEffectsMuted(true));
+        RuntimeCoordinator coordinator = StartCoordinator();
+        TickFrames(2);
+
+        _keyboard.Press();
+        RunUiQueue();
+        coordinator.World.PokePet(coordinator.World.MainCat);
+
+        Assert.Empty(_sound.PlayOut());
+        Assert.Equal(0, _sound.Output.OpenCount);
+    }
+
+    [Fact]
+    public void Exit_closes_the_audio_device_and_later_sounds_are_ignored()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+        coordinator.World.Sound.PlayAlert();
+        _sound.Player.Pump();
+
+        coordinator.Exit();
+        RunUiQueue();
+        coordinator.World.Sound.PlayAlert();
+
+        Assert.False(_sound.Output.IsOpen);
+        Assert.Empty(_sound.PlayOut());
+        Assert.Equal(1, _sound.Output.OpenCount);
+    }
+
     private SettingsStore OpenStore() => new(_dataRoot.Path, new ManualDebounceScheduler());
 
     private TypingProgress OpenTyping() => new(new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()), _time);
@@ -453,7 +501,7 @@ public sealed class RuntimeCoordinatorTests : IDisposable
     private void SaveSettings(Func<PetSettings, PetSettings> change)
     {
         using SettingsStore store = OpenStore();
-        store.Update(settings => change(settings) with { Muted = true });
+        store.Update(change);
     }
 
     private RuntimeCoordinator StartCoordinator()
@@ -468,7 +516,6 @@ public sealed class RuntimeCoordinatorTests : IDisposable
         Func<RuntimeCoordinator, ITrayIcon>? createTray = null)
     {
         SettingsStore settings = OpenStore();
-        settings.Update(current => current with { Muted = true });
         var coordinator = new RuntimeCoordinator(
             _keyboard,
             _clock,
@@ -476,6 +523,7 @@ public sealed class RuntimeCoordinatorTests : IDisposable
             settings,
             new ProgressStore(_dataRoot.Path, _progressScheduler),
             _time,
+            _sound.Sound,
             _uiQueue.Enqueue,
             () => _shutdownCount++,
             createStage,

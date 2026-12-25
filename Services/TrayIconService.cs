@@ -143,11 +143,14 @@ public sealed class TrayIconService : ITrayIcon
         menu.Items.Add(countItem);
 
         // Sound Theme
-        var soundItem = new WinForms.ToolStripMenuItem(SettingLabels.Sound.Replace("&", "&&")) { Tag = IconSpeaker };
+        var soundItem = new WinForms.ToolStripMenuItem(SettingLabels.TraySound.Replace("&", "&&")) { Tag = IconSpeaker };
         soundItem.DropDownItems.Add(SoundThemeItem(SettingLabels.SoftPop, SoundTheme.SoftPop));
         soundItem.DropDownItems.Add(SoundThemeItem(SettingLabels.Marimba, SoundTheme.Marimba));
         soundItem.DropDownItems.Add(SoundThemeItem(SettingLabels.CatChirp, SoundTheme.CatChirp));
-        soundItem.DropDownItems.Add(SettingItem(SettingLabels.Mute, s => s.Muted, s => s with { Muted = true }));
+        soundItem.DropDownItems.Add(SettingItem(
+            SettingLabels.MuteTypingAndEffects.Replace("&", "&&"),
+            s => s.TypingAndEffectsMuted,
+            s => s.WithTypingAndEffectsMuted(true)));
         menu.Items.Add(soundItem);
 
         // Keyboard reaction toggle
@@ -212,8 +215,8 @@ public sealed class TrayIconService : ITrayIcon
     {
         return SettingItem(
             text,
-            s => !s.Muted && (s.SoundTheme == theme),
-            s => s with { SoundTheme = theme, Muted = false });
+            s => !s.TypingAndEffectsMuted && (s.SoundTheme == theme),
+            s => s.WithTypingAndEffectsMuted(false) with { SoundTheme = theme });
     }
 
     private WinForms.ToolStripMenuItem SettingItem(

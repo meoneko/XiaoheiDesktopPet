@@ -45,6 +45,7 @@ public sealed class RuntimeCoordinator
         SettingsStore settings,
         ProgressStore progress,
         TimeProvider time,
+        SoundSynthesizer sound,
         Action<Action> postToUiThread,
         Action shutdownApplication,
         Func<RuntimeCoordinator, IDesktopStage>? createStage,
@@ -63,7 +64,11 @@ public sealed class RuntimeCoordinator
         Settings = settings;
         Progress = progress;
         Typing = new TypingProgress(progress, time);
-        World = new PetWorld(settings.Current.MiniCount) { CurrentSkinIndex = SkinIndexOf(settings.Current.SkinId) };
+        World = new PetWorld(settings.Current.MiniCount)
+        {
+            CurrentSkinIndex = SkinIndexOf(settings.Current.SkinId),
+            Sound = sound
+        };
         ApplyInputAndSound(settings.Current);
         _reactToKeyPress = ReactToKeyPress;
         // Subscribed before any stage or menu, so they redraw from an already updated world.
@@ -108,6 +113,7 @@ public sealed class RuntimeCoordinator
         _packWatcher.StopWatching();
         _keyboard.KeyPressed -= OnKeyPressed;
         _keyboard.Dispose();
+        World.Sound.Dispose();
         _settingsWindow?.Close();
         _trayIcon?.Dispose();
         _stage?.Close();
@@ -204,8 +210,7 @@ public sealed class RuntimeCoordinator
     private void ApplyInputAndSound(PetSettings settings)
     {
         _keyboard.IsEnabled = settings.KeyboardReaction;
-        World.Sound.Theme = settings.SoundTheme;
-        World.Sound.Enabled = !settings.Muted;
+        World.Sound.Apply(settings);
     }
 
     // A skin that is gone shows the default; the saved id is kept, so it returns with its pack.

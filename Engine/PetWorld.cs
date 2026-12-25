@@ -44,7 +44,7 @@ public sealed class PetWorld
     public IReadOnlyList<Particle> Particles => _particles;
     public PetEntity MainCat { get; private set; } = null!;
 
-    public SoundSynthesizer Sound { get; } = new();
+    public SoundSynthesizer Sound { get; init; } = new();
 
     // Stage dimensions in WPF DIPs
     public double StageWidth { get; private set; } = 1280;
@@ -301,8 +301,8 @@ public sealed class PetWorld
                     minis[i].Vx = 0;
                     minis[i].Vy = 0;
                     minis[i].TriggerSquash(1.22, 0.78);
-                    Sound.PlayStackPop(i);
                 }
+                Sound.PlayStackPop(minis.Count - 1); // One per blob, all at once, would clip.
                 SpawnFloatingText(MainCat.X, MainCat.HeadTopY - minis.Count * 24 - 18, "Xếp tháp!", Color.FromRgb(215, 118, 45));
                 break;
 

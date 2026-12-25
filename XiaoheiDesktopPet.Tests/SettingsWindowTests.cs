@@ -36,7 +36,13 @@ public sealed class SettingsWindowTests : IDisposable
 
             Assert.All(names, name => Assert.False(string.IsNullOrWhiteSpace(name)));
             Assert.Contains("my_pack", names);
-            Assert.Contains("Tắt tiếng (Mute)", names);
+            foreach (string channel in new[] { "gõ phím", "hiệu ứng", "cảnh báo" })
+            {
+                Assert.Contains($"Tắt tiếng {channel}", names);
+                Assert.Contains($"Âm lượng {channel}", names);
+            }
+
+            Assert.Contains("Nghe thử âm cảnh báo", names);
             Assert.Contains("Số lượng bé nhỏ (3–12)", names);
             Assert.Contains("Mở thư mục", names);
             Assert.Contains("Số lần gõ phím", names);
@@ -49,23 +55,35 @@ public sealed class SettingsWindowTests : IDisposable
         WithWindow((window, _, store) =>
         {
             RadioButton marimba = Named<RadioButton>(window, "Marimba (Nhẹ nhàng)");
-            CheckBox mute = Named<CheckBox>(window, "Tắt tiếng (Mute)");
-            Slider miniCount = Descendants(window).OfType<Slider>().Single();
+            CheckBox mute = Named<CheckBox>(window, "Tắt tiếng cảnh báo");
+            Slider volume = Named<Slider>(window, "Âm lượng cảnh báo");
+            Button test = Named<Button>(window, "Nghe thử âm cảnh báo");
+            Slider miniCount = Named<Slider>(window, "Số lượng bé nhỏ (3–12)");
 
-            store.Update(s => s with { SoundTheme = SoundTheme.Marimba, Muted = true, MiniCount = 11 });
+            store.Update(s => s with
+            {
+                SoundTheme = SoundTheme.Marimba,
+                AlertSound = new SoundLevel(45, true),
+                MiniCount = 11
+            });
             StaThread.Pump();
 
             Assert.True(marimba.IsChecked);
             Assert.False(Named<RadioButton>(window, "Soft Pop (Êm tai)").IsChecked);
             Assert.True(mute.IsChecked);
+            Assert.Equal(45, volume.Value);
+            Assert.False(test.IsEnabled);
             Assert.Equal(11, miniCount.Value);
 
             Named<RadioButton>(window, "Cat Chirp (Meow nhẹ)").IsChecked = true;
             mute.IsChecked = false;
+            volume.Value = 75;
             miniCount.Value = 3;
+            StaThread.Pump();
 
             Assert.Equal(SoundTheme.CatChirp, store.Current.SoundTheme);
-            Assert.False(store.Current.Muted);
+            Assert.Equal(new SoundLevel(75), store.Current.AlertSound);
+            Assert.True(test.IsEnabled);
             Assert.Equal(3, store.Current.MiniCount);
         });
     }
@@ -106,7 +124,8 @@ public sealed class SettingsWindowTests : IDisposable
                 store,
                 () => _skins,
                 () => _skins.FirstOrDefault(skin => skin.Id == store.Current.SkinId) ?? _skins[0],
-                new FakeProcessStarter());
+                new FakeProcessStarter(),
+                () => { });
             using var progress = new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler());
             using var typing = new TypingViewModel(
                 new TypingProgress(progress, new FakeTimeProvider()), progress.LoadOutcome);
