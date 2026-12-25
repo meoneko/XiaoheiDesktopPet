@@ -84,7 +84,9 @@ public sealed class PreviewArtifactServiceTests : IDisposable
         Assert.True(File.Exists(result.AnimatedPreviewPath));
         Assert.True(File.Exists(result.MetricsPath));
 
-        using (SKBitmap contactSheet = SKBitmap.Decode(result.ContactSheetPath))
+        // Skia path overloads open inheritable native handles; a Host child process started by a parallel test
+        // would keep the file locked and break temp cleanup.
+        using (SKBitmap contactSheet = SKBitmap.Decode(File.ReadAllBytes(result.ContactSheetPath)))
         {
             Assert.NotNull(contactSheet);
             Assert.True(contactSheet.Width > 128 * 4);
@@ -101,7 +103,7 @@ public sealed class PreviewArtifactServiceTests : IDisposable
         Assert.Equal((byte)'a', gifBytes[5]);
         Assert.Equal(0x3B, gifBytes[^1]);
 
-        using (SKCodec codec = SKCodec.Create(result.AnimatedPreviewPath))
+        using (SKCodec codec = SKCodec.Create(new MemoryStream(gifBytes)))
         {
             Assert.NotNull(codec);
             Assert.Equal(4, codec.FrameCount);
