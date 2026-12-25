@@ -8,6 +8,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- A background collection shifts GC.GetAllocatedBytesForCurrentThread by up to 8 KB with nothing
+         allocated, which failed the allocation tests at random. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <RootNamespace>XiaoheiDesktopPet.Tests</RootNamespace>
     <AssemblyName>XiaoheiDesktopPet.Tests</AssemblyName>
   </PropertyGroup>
