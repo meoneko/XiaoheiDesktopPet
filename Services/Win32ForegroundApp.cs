@@ -12,7 +12,6 @@ public sealed class Win32ForegroundApp : IForegroundAppSource
     private const uint WINEVENT_OUTOFCONTEXT = 0;
     private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     private const int MaxPathLength = 1024;
-    private const int MaxClassLength = 64;
     private const string ClassicConsoleClass = "ConsoleWindowClass";
     // Store apps sit in a window of this host; the app itself owns a child window.
     private const string StoreAppHost = "ApplicationFrameHost";
@@ -59,9 +58,7 @@ public sealed class Win32ForegroundApp : IForegroundAppSource
             name = HostedAppName(window, processId);
         }
 
-        var windowClass = new StringBuilder(MaxClassLength);
-        GetClassName(window, windowClass, windowClass.Capacity);
-        return new ForegroundApp(name, windowClass.ToString() == ClassicConsoleClass);
+        return new ForegroundApp(name, Win32Screen.ClassNameOf(window) == ClassicConsoleClass);
     }
 
     public WindowShape Shape(nint window) => Win32Screen.ShapeOf(window);
@@ -122,10 +119,7 @@ public sealed class Win32ForegroundApp : IForegroundAppSource
     private static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetClassName(IntPtr window, StringBuilder name, int maxCount);
+    internal static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -2,7 +2,6 @@ using XiaoheiDesktopPet.Models;
 
 namespace XiaoheiDesktopPet.Services;
 
-// The only owner of the pet's window order. While a fullscreen app is in front it raises nothing.
 public sealed class GameGuard
 {
     private const double LookIntervalSeconds = 0.15;
@@ -50,7 +49,6 @@ public sealed class GameGuard
         Refresh(now);
     }
 
-    // No Windows call follows until Start.
     public void Stop()
     {
         _isRunning = false;
@@ -75,7 +73,7 @@ public sealed class GameGuard
         }
 
         _lastLookSeconds = now;
-        Look(now);
+        UpdateIsOn(now);
         IsStageCovered = false;
         if (_stage is not { IsVisible: true })
         {
@@ -115,7 +113,7 @@ public sealed class GameGuard
     }
 
     // On at once, so nothing is raised over a game; off only after a while, so a short switch away changes nothing.
-    private void Look(double now)
+    private void UpdateIsOn(double now)
     {
         if (!_isEnabled())
         {

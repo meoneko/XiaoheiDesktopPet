@@ -15,13 +15,13 @@ namespace XiaoheiDesktopPet.Services;
 /// </summary>
 public static class Win32Interop
 {
-    private const int GWL_STYLE = -16;
-    private const int GWL_EXSTYLE = -20;
+    internal const int GWL_STYLE = -16;
+    internal const int GWL_EXSTYLE = -20;
     private const uint WS_POPUP = 0x80000000;
     private const int WS_EX_TOPMOST = 0x00000008;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
-    private const uint GW_HWNDNEXT = 2;
+    internal const uint GW_HWNDNEXT = 2;
     private const int DWMWA_CLOAKED = 14;
     private const int VK_SHIFT = 0x10;
     private const int VK_LBUTTON = 0x01;
@@ -167,7 +167,7 @@ public static class Win32Interop
     }
 
     internal static bool IsCloaked(IntPtr hwnd)
-        => DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
+        => (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0) && (cloaked != 0);
 
     private static bool IsVisiblePopupMenu(IntPtr hwnd, StringBuilder classBuf)
     {

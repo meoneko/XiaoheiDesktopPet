@@ -84,24 +84,33 @@ public sealed class GameGuardCadenceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(60, 1)]
-    [InlineData(75, 8)]
-    [InlineData(144, 8)]
-    public void A_thrown_pet_flies_the_same_path_guarded_or_not(int displayHertz, double tolerance)
+    [InlineData(60)]
+    [InlineData(75)]
+    [InlineData(144)]
+    public void A_thrown_pet_flies_the_same_path_guarded_or_not(int displayHertz)
     {
-        List<(double X, double Y)> normal = ThrowAndRecord(guarded: false, framesPerSecond: 60);
-        List<(double X, double Y)> guarded = ThrowAndRecord(guarded: true, displayHertz);
-
-        foreach (int tenth in Enumerable.Range(1, 8))
-        {
-            int expected = (tenth * 6) - 1;
-            int actual = (int)Math.Round(tenth * 0.1 * displayHertz) - 1;
-            Assert.Equal(normal[expected].X, guarded[actual].X, tolerance);
-            Assert.Equal(normal[expected].Y, guarded[actual].Y, tolerance);
-        }
+        Assert.Equal(ThrowAndRecord(guarded: false, displayHertz), ThrowAndRecord(guarded: true, displayHertz));
     }
 
-    // The position after every display frame, whether or not it was drawn.
+    // 50 ms apart is just past the world's own limit between two key reactions.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Fast_typing_is_answered_key_for_key_guarded_or_not(bool guarded)
+    {
+        RuntimeCoordinator coordinator = guarded ? StartGuarded() : _rig.Start();
+        _rig.Run(seconds: 0.5);
+
+        for (int press = 0; press < 6; press++)
+        {
+            _rig.Keyboard.Press();
+            _rig.RunUiQueue();
+            _rig.Run(seconds: 0.05);
+        }
+
+        Assert.Equal(6, coordinator.World.Particles.Count(particle => particle.Kind == ParticleKind.KeyPop));
+    }
+
     private static List<(double X, double Y)> ThrowAndRecord(bool guarded, int framesPerSecond)
     {
         using var rig = new GameGuardRig();

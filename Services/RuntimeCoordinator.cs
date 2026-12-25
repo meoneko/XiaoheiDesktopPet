@@ -8,8 +8,6 @@ namespace XiaoheiDesktopPet.Services;
 public sealed class RuntimeCoordinator
 {
     private const double ProgressTickIntervalSeconds = 1;
-    private const double LongestStepSeconds = 0.017;
-    private const double LongestCatchUpSeconds = 0.1;
     private const double ShieldTextLift = 22;
     private static readonly Color ShieldTextColor = Color.FromRgb(115, 92, 200);
 
@@ -173,8 +171,7 @@ public sealed class RuntimeCoordinator
             }
             else
             {
-                _stage.Show();
-                RefreshGuard();
+                ShowStage();
             }
         });
     }
@@ -199,8 +196,7 @@ public sealed class RuntimeCoordinator
                 return;
             }
 
-            _stage?.Show();
-            RefreshGuard();
+            ShowStage();
             World.SpawnFloatingText(
                 World.MainCat.X, World.MainCat.HeadTopY - 22, "Mình đang ở đây!", Color.FromRgb(56, 132, 198));
         });
@@ -428,7 +424,7 @@ public sealed class RuntimeCoordinator
         }
 
         _guard.Tick(now);
-        if ((_stage is { IsVisible: false }) || !_guard.IsFrameDue(now))
+        if (_stage is { IsVisible: false })
         {
             return;
         }
@@ -443,29 +439,25 @@ public sealed class RuntimeCoordinator
         // With no stage the world still advances, otherwise its key throttle would swallow every press.
         if (_stage == null)
         {
-            Advance(dt);
+            World.Step(dt);
             return;
         }
 
         Point cursor = _stage.CursorPosition;
         World.CursorPos = cursor;
         _stage.HandlePolledInput(cursor);
-        Advance(dt);
-        if (!_guard.IsStageCovered)
+        World.Step(dt);
+        // Only drawing slows down: the world keeps every frame, so nothing in it changes pace.
+        if (!_guard.IsStageCovered && _guard.IsFrameDue(now))
         {
             _stage.Redraw();
         }
     }
 
-    // Stepped as at 60 FPS, so drawing less often changes neither the speed nor the damping of anything.
-    private void Advance(double seconds)
+    private void ShowStage()
     {
-        double elapsed = Math.Min(seconds, LongestCatchUpSeconds);
-        int steps = (int)Math.Ceiling(elapsed / LongestStepSeconds);
-        for (int step = 0; step < steps; step++)
-        {
-            World.Step(elapsed / steps);
-        }
+        _stage?.Show();
+        RefreshGuard();
     }
 
     private void RefreshGuard() => _guard.Refresh(_clock.ElapsedSeconds);

@@ -4,11 +4,8 @@ using XiaoheiDesktopPet.Models;
 
 namespace XiaoheiDesktopPet.Services;
 
-// Reads where windows are. It never moves or reorders them, and never reads a title.
 internal static class Win32Screen
 {
-    private const int GWL_STYLE = -16;
-    private const int GWL_EXSTYLE = -20;
     private const int WS_CAPTION = 0x00C00000;
     private const int WS_THICKFRAME = 0x00040000;
     // Overlays with these can be see-through, so they hide nothing for certain.
@@ -16,7 +13,6 @@ internal static class Win32Screen
     private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_LAYERED = 0x00080000;
     private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
-    private const uint GW_HWNDNEXT = 2;
     private const uint MONITOR_DEFAULTTONEAREST = 2;
     private const int MaxClassLength = 256;
     private const int MaxWindowsAbove = 512;
@@ -65,19 +61,24 @@ internal static class Win32Screen
             return default;
         }
 
-        var className = new StringBuilder(MaxClassLength);
-        Win32Interop.GetClassName(window, className, className.Capacity);
-        int style = Win32Interop.GetWindowLong(window, GWL_STYLE);
-        int exStyle = Win32Interop.GetWindowLong(window, GWL_EXSTYLE);
-        GetWindowThreadProcessId(window, out uint processId);
+        int style = Win32Interop.GetWindowLong(window, Win32Interop.GWL_STYLE);
+        int exStyle = Win32Interop.GetWindowLong(window, Win32Interop.GWL_EXSTYLE);
+        Win32ForegroundApp.GetWindowThreadProcessId(window, out uint processId);
         return new WindowShape(
             ToRect(bounds),
             ToRect(info.Monitor),
-            className.ToString(),
+            ClassNameOf(window),
             IsMaximized: IsZoomed(window),
             HasFrame: ((style & WS_CAPTION) == WS_CAPTION) || ((style & WS_THICKFRAME) != 0),
             IsOwnProcess: processId == Environment.ProcessId,
             IsSeeThrough: (exStyle & SeeThroughStyles) != 0);
+    }
+
+    public static string ClassNameOf(nint window)
+    {
+        var className = new StringBuilder(MaxClassLength);
+        Win32Interop.GetClassName(window, className, className.Capacity);
+        return className.ToString();
     }
 
     private static List<Rect> Monitors(bool allMonitors)
@@ -111,7 +112,7 @@ internal static class Win32Screen
                 windows.Add(Read(current));
             }
 
-            current = Win32Interop.GetWindow(current, GW_HWNDNEXT);
+            current = Win32Interop.GetWindow(current, Win32Interop.GW_HWNDNEXT);
         }
 
         // A walk that never met the stage says nothing about what is above it.
@@ -147,7 +148,4 @@ internal static class Win32Screen
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(IntPtr window);
-
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 }

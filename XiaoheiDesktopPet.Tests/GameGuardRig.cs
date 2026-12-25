@@ -6,7 +6,6 @@ using XiaoheiDesktopPet.Services;
 
 namespace XiaoheiDesktopPet.Tests;
 
-// The coordinator on a desktop whose foreground window the test can reshape.
 internal sealed class GameGuardRig : IDisposable
 {
     private readonly Queue<Action> _uiQueue = new();
