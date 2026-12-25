@@ -1,5 +1,7 @@
+using Microsoft.Win32;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.UI;
 
 namespace XiaoheiDesktopPet;
 
@@ -12,6 +14,16 @@ public static class Program
     [STAThread]
     public static void Main()
     {
+        string dataRoot = DataRoot.Resolve(
+            AppContext.BaseDirectory,
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        // Before any window, hook or tray icon, so a second copy never shows anything.
+        using SingleInstanceLock? instance = SingleInstanceLock.TryAcquire(dataRoot);
+        if (instance == null)
+        {
+            return;
+        }
+
         // Load optional user-defined skins from custom_skins.json next to the .exe
         var customSkins = SkinLoader.LoadCustomSkins();
         if (customSkins.Count > 0 && PetSkin.BuiltInSkins is List<PetSkin> mutableSkins)
@@ -25,32 +37,43 @@ public static class Program
         };
 
         var keyboard = new GlobalKeyboardHook();
+        var audio = new AudioPlayer(new WaveOutOutput(), TimeProvider.System);
+        audio.Start();
         MainWindow? desktopStage = null;
         var coordinator = new RuntimeCoordinator(
             keyboard,
+            new Win32ForegroundApp(),
+            new Win32FocusSource(),
             new WpfFrameClock(),
             SpritePackLoader.Manager,
+            new SettingsStore(dataRoot, new TimerDebounceScheduler()),
+            new ProgressStore(dataRoot, new TimerDebounceScheduler()),
+            TimeProvider.System,
+            new SoundSynthesizer(audio),
             action => app.Dispatcher.BeginInvoke(action),
             app.Shutdown,
-            runtime => desktopStage = new MainWindow(runtime.World),
-            // Not null: the coordinator creates the stage before the tray icon.
-            runtime => CreateTrayIcon(runtime, desktopStage!, keyboard));
+            runtime => desktopStage = new MainWindow(runtime.World, runtime.Settings, runtime.OpenSettings),
+            // The window is missing after a launch in Anti-Cheat Safe Mode, where the tray disables what needs it.
+            runtime => CreateTrayIcon(runtime, () => desktopStage?.OpenBubbleMenu()),
+            runtime => new SettingsWindowHost(runtime));
 
         coordinator.Start();
+        instance.OnSecondLaunch(coordinator.BringForward);
+        // Windows logging off ends the app without the tray's Exit item.
+        app.SessionEnding += (_, _) => coordinator.Stop();
+        // .NET keeps the time zone it first read, so days would turn at the old midnight after a zone change.
+        SystemEvents.TimeChanged += (_, _) => TimeZoneInfo.ClearCachedData();
+        SystemEvents.SessionSwitch += (_, _) => coordinator.ResetInput();
         app.Run();
     }
 
-    private static TrayIconService CreateTrayIcon(RuntimeCoordinator runtime, MainWindow desktopStage, IKeyboardInput keyboard)
+    private static TrayIconService CreateTrayIcon(RuntimeCoordinator runtime, Action openBubbleMenu)
     {
         return new TrayIconService(
             runtime.World,
-            keyboard,
-            desktopStage.OpenBubbleMenu,
-            () => desktopStage.MenuStyle,
-            desktopStage.SetMenuStyle,
-            () => desktopStage.SpanAllScreens,
-            desktopStage.SetSpanAllScreens,
-            desktopStage.SetWalkInsideTaskbar,
+            runtime.Settings,
+            openBubbleMenu,
+            runtime.OpenSettings,
             runtime.ToggleStageVisibility,
             runtime.Exit,
             runtime.LaunchPetStudio);

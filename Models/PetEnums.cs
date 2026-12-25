@@ -50,8 +50,7 @@ public enum SoundTheme
 {
     SoftPop,
     Marimba,
-    CatChirp,
-    Muted
+    CatChirp
 }
 
 /// <summary>

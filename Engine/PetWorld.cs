@@ -44,7 +44,7 @@ public sealed class PetWorld
     public IReadOnlyList<Particle> Particles => _particles;
     public PetEntity MainCat { get; private set; } = null!;
 
-    public SoundSynthesizer Sound { get; } = new();
+    public SoundSynthesizer Sound { get; init; } = new();
 
     // Stage dimensions in WPF DIPs
     public double StageWidth { get; private set; } = 1280;
@@ -53,13 +53,14 @@ public sealed class PetWorld
     private IReadOnlyList<MonitorFloorBand> _monitorBands = Array.Empty<MonitorFloorBand>();
 
     // Appearance & configuration
-    public int CurrentSkinIndex { get; private set; }
+    public int CurrentSkinIndex { get; internal set; }
     public PetSkin CurrentSkin => SpritePackLoader.GetSkinAt(CurrentSkinIndex);
     public FormationMode CurrentFormation { get; private set; } = FormationMode.TowerStack;
     public int MiniBlobCount => _pets.Count(p => p.Kind == PetKind.MiniBlob);
 
     // Interactive state
     public Point CursorPos { get; set; }
+    public bool IsEyeCovered { get; set; }
     public bool SlingshotModeArmed { get; set; }
     public PetEntity? ActivePet { get; private set; }
     public bool IsSlingshotAiming { get; private set; }
@@ -69,14 +70,13 @@ public sealed class PetWorld
     // Bowling stats
     public int BowlingPinsTotal { get; private set; }
     public int BowlingPinsKnocked { get; private set; }
-
     public event Action? StateChanged;
 
-    public PetWorld()
+    public PetWorld(int miniCount = PetSettings.DefaultMiniCount)
     {
         _walkController = new TaskbarWalkController(_rng);
         _walkSheetConfigProvider = static skinId => SpritePackLoader.GetPack(skinId)?.Animation?.WalkSheet;
-        InitializeEntities(miniCount: 6);
+        InitializeEntities(miniCount);
     }
 
     public void SetWalkSheetConfigProvider(Func<string, WalkSheetConfig?>? provider)
@@ -206,7 +206,7 @@ public sealed class PetWorld
 
     public void SetMiniBlobCount(int targetCount)
     {
-        targetCount = Math.Clamp(targetCount, 3, 12);
+        targetCount = Math.Clamp(targetCount, PetSettings.MinMiniCount, PetSettings.MaxMiniCount);
         var minis = _pets.Where(p => p.Kind == PetKind.MiniBlob).ToList();
 
         while (minis.Count < targetCount)
@@ -301,8 +301,8 @@ public sealed class PetWorld
                     minis[i].Vx = 0;
                     minis[i].Vy = 0;
                     minis[i].TriggerSquash(1.22, 0.78);
-                    Sound.PlayStackPop(i);
                 }
+                Sound.PlayStackPop(minis.Count - 1); // One per blob, all at once, would clip.
                 SpawnFloatingText(MainCat.X, MainCat.HeadTopY - minis.Count * 24 - 18, "Xếp tháp!", Color.FromRgb(215, 118, 45));
                 break;
 

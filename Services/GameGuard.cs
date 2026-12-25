@@ -1,0 +1,147 @@
+using XiaoheiDesktopPet.Models;
+
+namespace XiaoheiDesktopPet.Services;
+
+public sealed class GameGuard
+{
+    private const double LookIntervalSeconds = 0.15;
+    private const double ReleaseDelaySeconds = 1.5;
+    private const double GuardedFrameSeconds = 1.0 / 30;
+    // A frame due this soon is drawn now, so timer jitter does not cost a whole display refresh.
+    private const double FrameSlackSeconds = 0.004;
+
+    private static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal)
+    {
+        "Progman",
+        "WorkerW",
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        // Start, Search, the notification center and the lock screen.
+        "Windows.UI.Core.CoreWindow",
+        // Task switcher and task view.
+        "XamlExplorerHostIslandWindow",
+        "MultitaskingViewFrame",
+        "TaskSwitcherWnd",
+        "ForegroundStaging"
+    };
+
+    private readonly IForegroundAppSource _foreground;
+    private readonly Func<bool> _isEnabled;
+    private IDesktopStage? _stage;
+    private bool _isRunning;
+    private double _lastLookSeconds;
+    private double _lastFullscreenSeconds;
+    private double _nextFrameSeconds;
+
+    public bool IsOn { get; private set; }
+    public bool IsStageCovered { get; private set; }
+
+    public GameGuard(IForegroundAppSource foreground, Func<bool> isEnabled)
+    {
+        _foreground = foreground;
+        _isEnabled = isEnabled;
+    }
+
+    public void Start(IDesktopStage? stage, double now)
+    {
+        _stage = stage;
+        _isRunning = true;
+        Refresh(now);
+    }
+
+    public void Stop()
+    {
+        _isRunning = false;
+        IsOn = false;
+        IsStageCovered = false;
+    }
+
+    // Looks again on a timer too: going fullscreen in place (F11, a video) raises no foreground event.
+    public void Tick(double now)
+    {
+        if (now - _lastLookSeconds > LookIntervalSeconds)
+        {
+            Refresh(now);
+        }
+    }
+
+    public void Refresh(double now)
+    {
+        if (!_isRunning)
+        {
+            return;
+        }
+
+        _lastLookSeconds = now;
+        UpdateIsOn(now);
+        IsStageCovered = false;
+        if (_stage is not { IsVisible: true })
+        {
+            return;
+        }
+
+        if (IsOn)
+        {
+            IsStageCovered = IsCovered(_stage.ReadCover());
+        }
+        else
+        {
+            _stage.KeepOnTop();
+        }
+    }
+
+    // Paced by a running schedule, so a 75 or 144 Hz display still averages 30.
+    public bool IsFrameDue(double now)
+    {
+        if (!IsOn)
+        {
+            return true;
+        }
+
+        if (now < (_nextFrameSeconds - FrameSlackSeconds))
+        {
+            return false;
+        }
+
+        _nextFrameSeconds += GuardedFrameSeconds;
+        if (_nextFrameSeconds <= now)
+        {
+            _nextFrameSeconds = now + GuardedFrameSeconds;
+        }
+
+        return true;
+    }
+
+    // On at once, so nothing is raised over a game; off only after a while, so a short switch away changes nothing.
+    private void UpdateIsOn(double now)
+    {
+        if (!_isEnabled())
+        {
+            IsOn = false;
+        }
+        else if (IsFullscreen(_foreground.Shape(_foreground.Window)))
+        {
+            IsOn = true;
+            _lastFullscreenSeconds = now;
+        }
+        else if (now - _lastFullscreenSeconds >= ReleaseDelaySeconds)
+        {
+            IsOn = false;
+        }
+    }
+
+    // A maximized window covers the screen too when the taskbar hides itself; its frame tells it apart.
+    private static bool IsFullscreen(WindowShape window)
+        => IsApplication(window) && !(window.IsMaximized && window.HasFrame) && Covers(window, window.Monitor);
+
+    private static bool IsApplication(WindowShape window)
+        => !window.IsOwnProcess && !ShellClasses.Contains(window.ClassName ?? string.Empty);
+
+    private static bool Covers(WindowShape window, Rect monitor) => (monitor.Width > 0) && window.Bounds.Contains(monitor);
+
+    private static bool IsCovered(StageCover cover)
+    {
+        return (cover.Monitors.Count > 0) && cover.Monitors.All(monitor => cover.WindowsAbove.Any(
+            window => IsApplication(window) && !window.IsSeeThrough && Covers(window, monitor)));
+    }
+}

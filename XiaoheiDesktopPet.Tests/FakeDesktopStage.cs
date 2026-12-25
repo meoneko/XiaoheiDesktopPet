@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
+using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
 namespace XiaoheiDesktopPet.Tests;
@@ -9,8 +10,25 @@ internal sealed class FakeDesktopStage : IDesktopStage
 {
     private Action? _onReady;
 
+    public event Action? OrderDisturbed;
+
+    public StageCover Cover { get; set; } = new(Array.Empty<Rect>(), Array.Empty<WindowShape>());
+    public int CoverReadCount { get; private set; }
     public bool IsVisible { get; private set; }
-    public Point CursorPosition { get; set; }
+    private Point _cursorPosition;
+
+    public Point CursorPosition
+    {
+        get
+        {
+            CursorReadCount++;
+            return _cursorPosition;
+        }
+        set => _cursorPosition = value;
+    }
+
+    public int CursorReadCount { get; private set; }
+    public int OpenCount { get; private set; }
     public bool FailOnShow { get; set; }
     public bool DeferReady { get; set; }
     public int CloseCount { get; private set; }
@@ -20,6 +38,7 @@ internal sealed class FakeDesktopStage : IDesktopStage
 
     public void Open(Action onReady)
     {
+        OpenCount++;
         _onReady = onReady;
         Show();
         if (!DeferReady)
@@ -48,7 +67,15 @@ internal sealed class FakeDesktopStage : IDesktopStage
         IsVisible = false;
     }
 
+    public void DisturbOrder() => OrderDisturbed?.Invoke();
+
     public void KeepOnTop() => KeepOnTopCount++;
+
+    public StageCover ReadCover()
+    {
+        CoverReadCount++;
+        return Cover;
+    }
 
     public void HandlePolledInput(Point cursor) => PolledCursors.Add(cursor);
 

@@ -18,7 +18,7 @@ Thú cưng màn hình Windows lấy cảm hứng từ **Mèo Tiểu Hắc & đà
   - 🎨 **Đổi skin ›** (7 skin dựng sẵn: *Tiểu Hắc, Mochi Trắng, Mèo Cam Mướp, Tam Thể, Xám Anh, Sakura, Matcha*)
 - **Tương tác chuột & bàn phím + âm thanh nhẹ**:
   - Mắt pet tự liếc theo con trỏ chuột toàn màn hình.
-  - Phản ứng nảy nhẹ + bọt phím + âm thanh tổng hợp nhẹ nhàng (*Soft Pop / Marimba / Cat Chirp / Mute*) khi bạn gõ phím ở bất kỳ ứng dụng nào.
+  - Phản ứng nảy nhẹ + bọt phím + âm thanh tổng hợp nhẹ nhàng (*Soft Pop / Marimba / Cat Chirp*) khi bạn gõ phím ở bất kỳ ứng dụng nào. Trong Cài đặt, gõ phím, hiệu ứng và cảnh báo có âm lượng và nút tắt tiếng riêng.
 - **System Tray Icon**: Chuột phải biểu tượng mèo ở khay hệ thống (góc dưới phải Windows) để bật/tắt tiếng, đổi skin, chỉnh số lượng pet, ẩn/hiện hoặc thoát.
 
 ---
@@ -61,7 +61,7 @@ dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --
 | `Controls/PetStageCanvas.cs` | Canvas WPF với `HitTestCore` thông minh giúp vùng trống click xuyên qua 100%. |
 | `UI/BubbleMenuPanel.cs` | Menu bong bóng pastel nổi giống ảnh mẫu. |
 | `Services/GlobalKeyboardHook.cs` | Hook bàn phím `WH_KEYBOARD_LL` để pet nhảy theo nhịp gõ phím (không lưu phím). |
-| `Services/SoundSynthesizer.cs` | Tự tổng hợp âm thanh WAV trong bộ nhớ (không cần file `.wav` ngoài). |
+| `Services/SoundSynthesizer.cs` | Chọn âm thanh và kênh (gõ phím, hiệu ứng, cảnh báo); `SoundWaves.cs` tự tổng hợp mẫu âm trong bộ nhớ, `AudioPlayer.cs` trộn và phát qua `waveOut`. |
 | `Services/TrayIconService.cs` | Biểu tượng & menu chuột phải ở Windows System Tray. |
 | `Services/SkinLoader.cs` | Tự nạp thêm skin từ file `custom_skins.json` đặt cạnh `.exe` nếu có. |
 

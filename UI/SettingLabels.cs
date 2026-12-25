@@ -1,0 +1,87 @@
+using XiaoheiDesktopPet.Services;
+
+namespace XiaoheiDesktopPet.UI;
+
+public static class SettingLabels
+{
+    public const string Settings = "Cài đặt";
+    public const string Skin = "Đổi Skin / Màu lông";
+    public const string MiniCount = "Số lượng bé nhỏ (3–12)";
+    public const string Sound = "Âm thanh";
+    public const string TraySound = "Âm thanh gõ phím & hiệu ứng";
+    public const string SoundTheme = "Bộ âm gõ phím";
+    public const string TypingChannel = "gõ phím";
+    public const string EffectsChannel = "hiệu ứng";
+    public const string AlertChannel = "cảnh báo";
+    public const string TestAlert = "Nghe thử";
+    public const string TestAlertName = "Nghe thử âm cảnh báo";
+    public const string AlertIsMuted = "Cảnh báo đang tắt tiếng nên không nghe thử được.";
+    public const string AlertVolumeIsZero = "Âm lượng cảnh báo đang là 0% nên không nghe thử được.";
+    public const string SoftPop = "Soft Pop (Êm tai)";
+    public const string Marimba = "Marimba (Nhẹ nhàng)";
+    public const string CatChirp = "Cat Chirp (Meow nhẹ)";
+    public const string MuteTypingAndEffects = "Tắt tiếng gõ phím & hiệu ứng";
+    public const string KeyboardReaction = "Phản ứng khi gõ phím";
+    public const string ManualShield = "Che mắt mèo (lá chắn riêng tư)";
+    public const string ShieldByHand = "Đang che mắt: bạn đã bật lá chắn";
+    public const string ShieldByApp = "Đang che mắt: ứng dụng được bảo vệ";
+    public const string ShieldByPassword = "Đang che mắt: ô mật khẩu";
+    public const string Privacy = "Riêng tư khi gõ phím";
+    public const string ProtectedApps = "Ứng dụng được bảo vệ (che mắt)";
+    public const string TerminalApps = "Terminal (gõ ẩn danh)";
+    public const string PasswordStyleOnlyApps = "Office và đồ họa (chỉ kiểm tra kiểu mật khẩu của Windows)";
+    public const string MenuStyle = "Kiểu menu bong bóng";
+    public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";
+    public const string RadialCatWheel = "Vòng tròn game (Radial Cat Wheel)";
+    public const string ScreenSpan = "Màn hình hiển thị";
+    public const string AllScreens = "Tất cả màn hình (Chạy xuyên màn)";
+    public const string PrimaryScreen = "Chỉ màn hình chính";
+    public const string TaskbarPosition = "Vị trí trên thanh Taskbar";
+    public const string InsideTaskbar = "Ngồi ngay trên thanh Taskbar (Taskbar Pet)";
+    public const string AboveTaskbar = "Đứng mép trên thanh Taskbar";
+
+    public const string Typing = "Số lần gõ phím";
+    public const string GameGuard = "Game Guard (khi mở toàn màn hình)";
+    public const string GameGuardSwitch = "Giảm còn 30 FPS và không tự đẩy lên trên khi có ứng dụng toàn màn hình";
+
+    public const string SafeMode = "Chế độ an toàn Anti-Cheat";
+    public const string SafeModeSwitch = "Bật: ẩn mèo và ngừng đọc bàn phím, chuột";
+    public const string SafeModeCaveat =
+        "Chế độ này chỉ làm giảm khả năng xung đột, không bảo đảm tương thích với bất kỳ phần mềm anti-cheat nào.";
+    public const string SafeModeNote =
+        "Bật trước khi vào game có anti-cheat nghiêm ngặt. Chỉ bạn bật và tắt được, ở đây hoặc từ biểu tượng ở " +
+        "khay hệ thống. " + SafeModeCaveat;
+    public const string SafeModeHidesPet =
+        "Chế độ an toàn Anti-Cheat đang bật nên mèo ở ẩn. Tắt chế độ trong menu của biểu tượng ở khay hệ thống " +
+        "để gọi mèo về.";
+    public const string SafeModeNotSaved =
+        "Không lưu được Chế độ an toàn Anti-Cheat: lần mở sau có thể không còn bật. Hãy kiểm tra trước khi vào game.";
+
+    private const string ProgressFile = "Tệp tiến độ (số lần gõ phím)";
+
+    public static string MiniCountValue(int count) => $"{count} bé";
+
+    public static string MuteChannel(string channel) => $"Tắt tiếng {channel}";
+
+    public static string VolumeOfChannel(string channel) => $"Âm lượng {channel}";
+
+    public static string? ProgressLoadNotice(FileLoadOutcome outcome) => outcome switch
+    {
+        FileLoadOutcome.RestoredFromBackup => $"{ProgressFile} bị lỗi. Đã khôi phục từ bản sao lưu.",
+        FileLoadOutcome.LostWithoutBackup => $"{ProgressFile} bị lỗi, không có bản sao lưu. Đếm lại từ 0.",
+        FileLoadOutcome.NewerVersion => $"{ProgressFile} do phiên bản mới hơn tạo ra. Số đếm lần này không được lưu.",
+        FileLoadOutcome.Inaccessible => $"Không mở được {ProgressFile.ToLowerInvariant()}. Số đếm lần này không được lưu.",
+        _ => null
+    };
+
+    public static string? LoadNotice(FileLoadOutcome outcome) => outcome switch
+    {
+        FileLoadOutcome.RestoredFromBackup => "Tệp cài đặt bị lỗi. Đã khôi phục từ bản sao lưu.",
+        FileLoadOutcome.LostWithoutBackup =>
+            "Tệp cài đặt bị lỗi và không có bản sao lưu. Đang dùng cài đặt mặc định.",
+        FileLoadOutcome.NewerVersion =>
+            "Tệp cài đặt do phiên bản mới hơn tạo ra. Thay đổi lần này sẽ không được lưu.",
+        FileLoadOutcome.Inaccessible => "Không mở được tệp cài đặt. Thay đổi lần này sẽ không được lưu.",
+        _ => null
+    };
+}

@@ -11,6 +11,7 @@ public sealed class FrozenRenderPaletteCache
 {
     private const int SlingshotPowerBucketCount = 16;
     private const int MaxCachedColorBrushes = 64;
+    private const double DarkBodyLuminance = 110;
 
     private readonly SlingshotPowerVisuals[] _slingshotPowerBuckets;
     private readonly Dictionary<Color, SolidColorBrush> _colorBrushes = new();
@@ -38,6 +39,9 @@ public sealed class FrozenRenderPaletteCache
     public Pen TailPen { get; private set; }
     public Pen TailOutlinePen { get; private set; }
     public Pen PawHighlightPen { get; private set; }
+    public Brush PawBrush { get; private set; } = Brushes.DimGray;
+    public Pen PawPen { get; private set; } = new();
+    public Pen MiniPawPen { get; private set; } = new();
     public Pen MainStripePen { get; private set; }
     public Pen MiniStripePen { get; private set; }
 
@@ -234,12 +238,20 @@ public sealed class FrozenRenderPaletteCache
         MiniOutlinePen = FreezePen(new Pen(outlineBrush, 1.6) { LineJoin = PenLineJoin.Round });
 
         double lum = (0.299 * skin.BodyColor.R) + (0.587 * skin.BodyColor.G) + (0.114 * skin.BodyColor.B);
-        Color closedEyeColor = lum < 110 ? Colors.White : skin.PupilColor;
+        Color closedEyeColor = lum < DarkBodyLuminance ? Colors.White : skin.PupilColor;
         ClosedEyePen = FreezePen(new Pen(Freeze(new SolidColorBrush(closedEyeColor)), 2.3)
         {
             StartLineCap = PenLineCap.Round,
             EndLineCap = PenLineCap.Round
         });
+
+        PawBrush = Freeze(new SolidColorBrush(skin.BodyHighlightColor));
+        // A dark paw on a dark face needs a light rim to be seen.
+        SolidColorBrush rimBrush = lum < DarkBodyLuminance
+            ? Freeze(new SolidColorBrush(Between(skin.BodyHighlightColor, skin.InnerEarColor)))
+            : outlineBrush;
+        PawPen = CreateRoundPen(rimBrush, 1.6);
+        MiniPawPen = CreateRoundPen(rimBrush, 1.0);
 
         TailPen = CreateRoundPen(BodyBrush, 8.5);
         TailOutlinePen = CreateRoundPen(outlineBrush, 11.5);
@@ -276,6 +288,9 @@ public sealed class FrozenRenderPaletteCache
             return fallback;
         }
     }
+
+    private static Color Between(Color first, Color second) => Color.FromRgb(
+        (byte)((first.R + second.R) / 2), (byte)((first.G + second.G) / 2), (byte)((first.B + second.B) / 2));
 
     private static SolidColorBrush Freeze(SolidColorBrush brush)
     {

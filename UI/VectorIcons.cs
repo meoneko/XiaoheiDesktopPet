@@ -37,4 +37,6 @@ public static class VectorIcons
     public const string IconLeaf = "M5,19 C5,10 10,5 20,4 C20,14 15,19 5,19 Z M5,19 L13,11";
     public const string IconSpeaker = "M3,9 L7,9 L12,5 L12,19 L7,15 L3,15 Z M15.5,9 A4,4 0 0 1 15.5,15 M18,6 A8,8 0 0 1 18,18";
     public const string IconKeyboard = "M3,6 L21,6 L21,18 L3,18 Z M7,10 L7.1,10 M12,10 L12.1,10 M17,10 L17.1,10 M8,14 L16,14";
+    public const string IconSettings = "M4,7 L20,7 M9,4 L9,10 M4,17 L20,17 M15,14 L15,20";
+    public const string IconWarning = "M12,3 L22,20 L2,20 Z M12,10 L12,14 M12,17 L12.1,17";
 }

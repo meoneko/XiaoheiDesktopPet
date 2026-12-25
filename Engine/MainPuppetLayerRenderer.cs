@@ -16,14 +16,19 @@ public static class MainPuppetLayerRenderer
         PetRigPose pose,
         CharacterSpritePack pack,
         FrozenRenderPaletteCache palette,
-        bool flipX)
+        bool flipX,
+        bool coverEyes = false)
     {
         BitmapSource? headBitmap = pack.MainHead ?? pack.MainHeadCore;
         if (!pack.HasMainPuppet || (pack.MainBody == null) || (headBitmap == null))
         {
             if (pack.MainIdle != null)
             {
-                DrawSpriteAnchoredBottomCenter(dc, pack.MainIdle, pet.BaseRadius * 2.55, flipX);
+                Rect area = DrawSpriteAnchoredBottomCenter(dc, pack.MainIdle, pet.BaseRadius * 2.55, flipX);
+                if (coverEyes)
+                {
+                    EyeCoverRenderer.DrawOnSprite(dc, palette, pack.Rig, area, flipX, isMini: false);
+                }
             }
 
             return;
@@ -106,6 +111,18 @@ public static class MainPuppetLayerRenderer
             pet.SurprisedTimer > 0.05,
             isMini: false);
 
+        if (coverEyes)
+        {
+            EyeCoverRenderer.Draw(
+                dc,
+                palette,
+                new Point(left + (w * rig.MainLeftEyeX), top + (h * rig.MainLeftEyeY)),
+                new Point(left + (w * rig.MainRightEyeX), top + (h * rig.MainRightEyeY)),
+                w * rig.MainEyeRx,
+                h * rig.MainEyeRy,
+                isMini: false);
+        }
+
         dc.Pop();
         dc.Pop();
 
@@ -128,7 +145,7 @@ public static class MainPuppetLayerRenderer
         dc.Pop();
     }
 
-    private static void DrawSpriteAnchoredBottomCenter(DrawingContext dc, BitmapSource sprite, double targetHeight, bool flipX)
+    internal static Rect DrawSpriteAnchoredBottomCenter(DrawingContext dc, BitmapSource sprite, double targetHeight, bool flipX)
     {
         double aspect = sprite.PixelWidth / (double)Math.Max(1, sprite.PixelHeight);
         double w = targetHeight * aspect;
@@ -139,11 +156,14 @@ public static class MainPuppetLayerRenderer
             dc.PushTransform(new ScaleTransform(-1.0, 1.0));
         }
 
-        dc.DrawImage(sprite, new Rect(-w * 0.5, -h + 2.0, w, h));
+        var area = new Rect(-w * 0.5, -h + 2.0, w, h);
+        dc.DrawImage(sprite, area);
 
         if (flipX)
         {
             dc.Pop();
         }
+
+        return area;
     }
 }

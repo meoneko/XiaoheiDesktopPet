@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Interop;
 using Microsoft.Win32;
 using XiaoheiDesktopPet.Controls;
 using XiaoheiDesktopPet.Engine;
@@ -16,20 +17,17 @@ namespace XiaoheiDesktopPet;
 public sealed class MainWindow : Window, IDesktopStage
 {
     private readonly PetWorld _world;
+    private readonly SettingsStore _settings;
     private readonly PetStageCanvas _stage;
     private readonly BubbleMenuPanel _bubbleMenu;
 
-    private bool _walkInsideTaskbar = true; // True = true Taskbar Pet sitting directly ON the taskbar!
-    private bool _spanAllScreens = true;    // True = span across all connected monitors!
     private bool _wasLeftMouseDownOutside;
     private Point _pointerDownPos;
     private bool _pointerMovedBeyondThreshold;
     private bool _isClosingForExit;
+    private Action? _orderDisturbed;
 
-    public BubbleMenuStyle MenuStyle => _bubbleMenu.MenuStyle;
-    public bool SpanAllScreens => _spanAllScreens;
-
-    public MainWindow(PetWorld world)
+    public MainWindow(PetWorld world, SettingsStore settings, Action openSettings)
     {
         Title = "Xiaohei Desktop Pet";
         WindowStyle = WindowStyle.None;
@@ -41,11 +39,11 @@ public sealed class MainWindow : Window, IDesktopStage
         ShowActivated = false;
 
         _world = world;
+        _settings = settings;
         _stage = new PetStageCanvas(_world);
-        _bubbleMenu = new BubbleMenuPanel(
-            _world,
-            () => _walkInsideTaskbar,
-            SetWalkInsideTaskbar);
+        _bubbleMenu = new BubbleMenuPanel(_world, settings);
+        _bubbleMenu.SettingsRequested += openSettings;
+        settings.Changed += OnSettingsChanged;
 
         var root = new Grid { Background = null };
         root.Children.Add(_stage);
@@ -58,7 +56,7 @@ public sealed class MainWindow : Window, IDesktopStage
         _stage.MouseRightButtonUp += OnStageMouseRightButtonUp;
 
         Loaded += OnWindowLoaded;
-        Deactivated += (_, _) => Win32Interop.EnsureAboveTaskbar(this);
+        Deactivated += (_, _) => _orderDisturbed?.Invoke();
         Closing += OnWindowClosing;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
@@ -88,7 +86,11 @@ public sealed class MainWindow : Window, IDesktopStage
         _bubbleMenu.ShowNear(new Point(_world.MainCat.X, _world.MainCat.CenterY), ActualWidth, ActualHeight);
     }
 
-    public void SetMenuStyle(BubbleMenuStyle style) => _bubbleMenu.SetMenuStyle(style);
+    event Action? IDesktopStage.OrderDisturbed
+    {
+        add => _orderDisturbed += value;
+        remove => _orderDisturbed -= value;
+    }
 
     bool IDesktopStage.IsVisible => Visibility == Visibility.Visible;
 
@@ -102,8 +104,8 @@ public sealed class MainWindow : Window, IDesktopStage
 
     void IDesktopStage.Show()
     {
+        SyncToPrimaryScreen();
         Show();
-        Win32Interop.EnsureAboveTaskbar(this);
     }
 
     void IDesktopStage.Hide()
@@ -120,6 +122,9 @@ public sealed class MainWindow : Window, IDesktopStage
 
     void IDesktopStage.KeepOnTop() => Win32Interop.EnsureAboveTaskbar(this);
 
+    StageCover IDesktopStage.ReadCover()
+        => Win32Screen.CoverAbove(new WindowInteropHelper(this).Handle, _settings.Current.SpanAllScreens);
+
     void IDesktopStage.Redraw() => _stage.InvalidateVisual();
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
@@ -127,29 +132,38 @@ public sealed class MainWindow : Window, IDesktopStage
         Dispatcher.BeginInvoke(SyncToPrimaryScreen);
     }
 
-    public void SetWalkInsideTaskbar(bool insideTaskbar)
+    private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
-        _walkInsideTaskbar = insideTaskbar;
-        SyncToPrimaryScreen();
+        if (current.WalkInsideTaskbar != previous.WalkInsideTaskbar)
+        {
+            string label = current.WalkInsideTaskbar ? "Ngồi trên thanh Taskbar!" : "Đứng mép trên Taskbar!";
+            ApplyPlacement(label, Color.FromRgb(42, 112, 168));
+        }
 
-        string label = insideTaskbar ? "Ngồi trên thanh Taskbar!" : "Đứng mép trên Taskbar!";
-        _world.SpawnFloatingText(_world.MainCat.X, _world.MainCat.HeadTopY - 22, label, Color.FromRgb(42, 112, 168));
-        _world.Sound.PlayPoke();
+        if (current.SpanAllScreens != previous.SpanAllScreens)
+        {
+            string label = current.SpanAllScreens ? "Chạy trên tất cả màn hình!" : "Chỉ chạy màn hình chính!";
+            ApplyPlacement(label, Color.FromRgb(56, 132, 198));
+        }
     }
 
-    public void SetSpanAllScreens(bool spanAllScreens)
+    private void ApplyPlacement(string label, Color color)
     {
-        _spanAllScreens = spanAllScreens;
         SyncToPrimaryScreen();
-
-        string label = spanAllScreens ? "Chạy trên tất cả màn hình!" : "Chỉ chạy màn hình chính!";
-        _world.SpawnFloatingText(_world.MainCat.X, _world.MainCat.HeadTopY - 22, label, Color.FromRgb(56, 132, 198));
+        _world.SpawnFloatingText(_world.MainCat.X, _world.MainCat.HeadTopY - 22, label, color);
         _world.Sound.PlayPoke();
     }
 
     private void SyncToPrimaryScreen()
     {
-        if (_spanAllScreens)
+        PetSettings settings = _settings.Current;
+        // Reads the taskbar and the monitors, which waits in Anti-Cheat Safe Mode until the pet is shown again.
+        if (settings.AntiCheatSafeMode)
+        {
+            return;
+        }
+
+        if (settings.SpanAllScreens)
         {
             Left = SystemParameters.VirtualScreenLeft;
             Top = SystemParameters.VirtualScreenTop;
@@ -164,7 +178,8 @@ public sealed class MainWindow : Window, IDesktopStage
             Height = SystemParameters.PrimaryScreenHeight;
         }
 
-        var (bands, primaryFloorY) = Win32Interop.GetMonitorFloorBandsInWindowDips(this, _walkInsideTaskbar, _spanAllScreens);
+        var (bands, primaryFloorY) = Win32Interop.GetMonitorFloorBandsInWindowDips(
+            this, settings.WalkInsideTaskbar, settings.SpanAllScreens);
         _world.UpdateStageBounds(Width, Height, primaryFloorY, bands);
     }
 
