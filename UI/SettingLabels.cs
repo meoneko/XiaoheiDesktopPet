@@ -1,0 +1,38 @@
+using XiaoheiDesktopPet.Services;
+
+namespace XiaoheiDesktopPet.UI;
+
+public static class SettingLabels
+{
+    public const string Settings = "Cài đặt";
+    public const string Skin = "Đổi Skin / Màu lông";
+    public const string MiniCount = "Số lượng bé nhỏ (3–12)";
+    public const string Sound = "Âm thanh gõ phím & hiệu ứng";
+    public const string SoftPop = "Soft Pop (Êm tai)";
+    public const string Marimba = "Marimba (Nhẹ nhàng)";
+    public const string CatChirp = "Cat Chirp (Meow nhẹ)";
+    public const string Mute = "Tắt tiếng (Mute)";
+    public const string KeyboardReaction = "Phản ứng khi gõ phím";
+    public const string MenuStyle = "Kiểu menu bong bóng";
+    public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";
+    public const string RadialCatWheel = "Vòng tròn game (Radial Cat Wheel)";
+    public const string ScreenSpan = "Màn hình hiển thị";
+    public const string AllScreens = "Tất cả màn hình (Chạy xuyên màn)";
+    public const string PrimaryScreen = "Chỉ màn hình chính";
+    public const string TaskbarPosition = "Vị trí trên thanh Taskbar";
+    public const string InsideTaskbar = "Ngồi ngay trên thanh Taskbar (Taskbar Pet)";
+    public const string AboveTaskbar = "Đứng mép trên thanh Taskbar";
+
+    public static string MiniCountValue(int count) => $"{count} bé";
+
+    public static string? LoadNotice(FileLoadOutcome outcome) => outcome switch
+    {
+        FileLoadOutcome.RestoredFromBackup => "Tệp cài đặt bị lỗi. Đã khôi phục từ bản sao lưu.",
+        FileLoadOutcome.LostWithoutBackup =>
+            "Tệp cài đặt bị lỗi và không có bản sao lưu. Đang dùng cài đặt mặc định.",
+        FileLoadOutcome.NewerVersion =>
+            "Tệp cài đặt do phiên bản mới hơn tạo ra. Thay đổi lần này sẽ không được lưu.",
+        FileLoadOutcome.Inaccessible => "Không mở được tệp cài đặt. Thay đổi lần này sẽ không được lưu.",
+        _ => null
+    };
+}

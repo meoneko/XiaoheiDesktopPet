@@ -25,7 +25,7 @@ public sealed class MainWindow : Window, IDesktopStage
     private bool _pointerMovedBeyondThreshold;
     private bool _isClosingForExit;
 
-    public MainWindow(PetWorld world, SettingsStore settings)
+    public MainWindow(PetWorld world, SettingsStore settings, Action openSettings)
     {
         Title = "Xiaohei Desktop Pet";
         WindowStyle = WindowStyle.None;
@@ -40,6 +40,7 @@ public sealed class MainWindow : Window, IDesktopStage
         _settings = settings;
         _stage = new PetStageCanvas(_world);
         _bubbleMenu = new BubbleMenuPanel(_world, settings);
+        _bubbleMenu.SettingsRequested += openSettings;
         settings.Changed += OnSettingsChanged;
 
         var root = new Grid { Background = null };

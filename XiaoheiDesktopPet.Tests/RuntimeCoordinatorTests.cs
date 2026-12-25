@@ -18,6 +18,7 @@ public sealed class RuntimeCoordinatorTests : IDisposable
     private readonly FakePackWatcher _packs = new();
     private readonly FakeDesktopStage _stage = new();
     private readonly FakeTrayIcon _tray = new();
+    private readonly FakeSettingsWindow _settingsWindow = new();
     private readonly Queue<Action> _uiQueue = new();
     private readonly TemporaryDirectory _dataRoot = new();
     private int _shutdownCount;
@@ -324,6 +325,49 @@ public sealed class RuntimeCoordinatorTests : IDisposable
         Assert.Single(coordinator.World.Particles, particle => particle.Kind == ParticleKind.FloatingText);
     }
 
+    [Fact]
+    public void The_settings_window_opens_on_the_ui_thread_also_while_the_pet_is_hidden()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+        coordinator.ToggleStageVisibility();
+        RunUiQueue();
+
+        coordinator.OpenSettings();
+
+        Assert.Equal(0, _settingsWindow.OpenCount);
+        RunUiQueue();
+        Assert.Equal(1, _settingsWindow.OpenCount);
+        Assert.False(_stage.IsVisible);
+    }
+
+    [Fact]
+    public void Exit_closes_the_settings_window_and_it_cannot_be_opened_afterwards()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+
+        coordinator.Exit();
+        coordinator.OpenSettings();
+        RunUiQueue();
+
+        Assert.Equal(1, _settingsWindow.CloseCount);
+        Assert.Equal(0, _settingsWindow.OpenCount);
+    }
+
+    [Fact]
+    public void Skin_lists_hear_of_pack_changes_once_the_pet_has_picked_its_skin()
+    {
+        SaveSettings(settings => settings with { SkinId = "calico" });
+        RuntimeCoordinator coordinator = StartCoordinator();
+        coordinator.World.SelectSkin(0);
+        string? shownWhenHeard = null;
+        coordinator.SkinsChanged += () => shownWhenHeard = coordinator.World.CurrentSkin.Id;
+
+        _packs.RaiseAvailablePacksChanged();
+        RunUiQueue();
+
+        Assert.Equal("calico", shownWhenHeard);
+    }
+
     private SettingsStore OpenStore() => new(_dataRoot.Path, new ManualDebounceScheduler());
 
     private void SaveSettings(Func<PetSettings, PetSettings> change)
@@ -353,7 +397,8 @@ public sealed class RuntimeCoordinatorTests : IDisposable
             _uiQueue.Enqueue,
             () => _shutdownCount++,
             createStage,
-            createTray ?? (_ => _tray));
+            createTray ?? (_ => _tray),
+            _ => _settingsWindow);
         return coordinator;
     }
 

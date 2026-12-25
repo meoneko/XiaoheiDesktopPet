@@ -1,6 +1,7 @@
 using System.IO;
 using XiaoheiDesktopPet.Engine;
 using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.UI;
 
 namespace XiaoheiDesktopPet.Services;
 
@@ -15,10 +16,12 @@ public sealed class RuntimeCoordinator
     private readonly Action _shutdownApplication;
     private readonly Func<RuntimeCoordinator, IDesktopStage>? _createStage;
     private readonly Func<RuntimeCoordinator, ITrayIcon> _createTrayIcon;
+    private readonly Func<RuntimeCoordinator, ISettingsWindow> _createSettingsWindow;
     private readonly PetStudioLauncher _studioLauncher = new();
 
     private IDesktopStage? _stage;
     private ITrayIcon? _trayIcon;
+    private ISettingsWindow? _settingsWindow;
     private double _lastFrameSeconds;
     private double _lastKeepOnTopSeconds;
     private bool _isStopped;
@@ -26,6 +29,8 @@ public sealed class RuntimeCoordinator
     public PetWorld World { get; }
     public SettingsStore Settings { get; }
     public StageMode StageMode { get; } = StageMode.DesktopOnly;
+
+    public event Action? SkinsChanged;
 
     public RuntimeCoordinator(
         IKeyboardInput keyboard,
@@ -35,7 +40,8 @@ public sealed class RuntimeCoordinator
         Action<Action> postToUiThread,
         Action shutdownApplication,
         Func<RuntimeCoordinator, IDesktopStage>? createStage,
-        Func<RuntimeCoordinator, ITrayIcon> createTrayIcon)
+        Func<RuntimeCoordinator, ITrayIcon> createTrayIcon,
+        Func<RuntimeCoordinator, ISettingsWindow> createSettingsWindow)
     {
         _keyboard = keyboard;
         _clock = clock;
@@ -44,6 +50,7 @@ public sealed class RuntimeCoordinator
         _shutdownApplication = shutdownApplication;
         _createStage = createStage;
         _createTrayIcon = createTrayIcon;
+        _createSettingsWindow = createSettingsWindow;
 
         Settings = settings;
         World = new PetWorld(settings.Current.MiniCount) { CurrentSkinIndex = SkinIndexOf(settings.Current.SkinId) };
@@ -57,6 +64,7 @@ public sealed class RuntimeCoordinator
         StopOnFailure(() =>
         {
             _stage = _createStage?.Invoke(this);
+            _settingsWindow = _createSettingsWindow(this);
             _trayIcon = _createTrayIcon(this);
             ShowSettingsNotice(_trayIcon);
             if (_stage == null)
@@ -87,6 +95,7 @@ public sealed class RuntimeCoordinator
         _packWatcher.StopWatching();
         _keyboard.KeyPressed -= OnKeyPressed;
         _keyboard.Dispose();
+        _settingsWindow?.Close();
         _trayIcon?.Dispose();
         _stage?.Close();
     }
@@ -121,6 +130,17 @@ public sealed class RuntimeCoordinator
             else
             {
                 _stage.Show();
+            }
+        });
+    }
+
+    public void OpenSettings()
+    {
+        _postToUiThread(() =>
+        {
+            if (!_isStopped)
+            {
+                _settingsWindow?.Open();
             }
         });
     }
@@ -192,17 +212,7 @@ public sealed class RuntimeCoordinator
 
     private void ShowSettingsNotice(ITrayIcon trayIcon)
     {
-        string? notice = Settings.LoadOutcome switch
-        {
-            FileLoadOutcome.RestoredFromBackup => "Tệp cài đặt bị lỗi. Đã khôi phục từ bản sao lưu.",
-            FileLoadOutcome.LostWithoutBackup =>
-                "Tệp cài đặt bị lỗi và không có bản sao lưu. Đang dùng cài đặt mặc định.",
-            FileLoadOutcome.NewerVersion =>
-                "Tệp cài đặt do phiên bản mới hơn tạo ra. Thay đổi lần này sẽ không được lưu.",
-            FileLoadOutcome.Inaccessible => "Không mở được tệp cài đặt. Thay đổi lần này sẽ không được lưu.",
-            _ => null
-        };
-
+        string? notice = SettingLabels.LoadNotice(Settings.LoadOutcome);
         if (notice != null)
         {
             trayIcon.ShowNotice(notice);
@@ -288,6 +298,7 @@ public sealed class RuntimeCoordinator
         {
             SpritePackLoader.RefreshSkins();
             World.CurrentSkinIndex = SkinIndexOf(Settings.Current.SkinId);
+            SkinsChanged?.Invoke();
         });
     }
 

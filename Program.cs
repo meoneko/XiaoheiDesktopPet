@@ -1,5 +1,6 @@
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.UI;
 
 namespace XiaoheiDesktopPet;
 
@@ -43,9 +44,10 @@ public static class Program
             new SettingsStore(dataRoot, new TimerDebounceScheduler()),
             action => app.Dispatcher.BeginInvoke(action),
             app.Shutdown,
-            runtime => desktopStage = new MainWindow(runtime.World, runtime.Settings),
+            runtime => desktopStage = new MainWindow(runtime.World, runtime.Settings, runtime.OpenSettings),
             // Not null: the coordinator creates the stage before the tray icon.
-            runtime => CreateTrayIcon(runtime, desktopStage!));
+            runtime => CreateTrayIcon(runtime, desktopStage!),
+            runtime => new SettingsWindowHost(runtime));
 
         coordinator.Start();
         instance.OnSecondLaunch(coordinator.BringForward);
@@ -60,6 +62,7 @@ public static class Program
             runtime.World,
             runtime.Settings,
             desktopStage.OpenBubbleMenu,
+            runtime.OpenSettings,
             runtime.ToggleStageVisibility,
             runtime.Exit,
             runtime.LaunchPetStudio);

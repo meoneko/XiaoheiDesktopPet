@@ -1,0 +1,49 @@
+using XiaoheiDesktopPet.Services;
+
+namespace XiaoheiDesktopPet.UI;
+
+public sealed class SettingsWindowHost : ISettingsWindow
+{
+    private readonly RuntimeCoordinator _runtime;
+    private SettingsWindow? _window;
+
+    public SettingsWindowHost(RuntimeCoordinator runtime)
+    {
+        _runtime = runtime;
+    }
+
+    public void Open()
+    {
+        if (_window == null)
+        {
+            _window = CreateWindow();
+            _window.Show();
+        }
+        else if (_window.WindowState == WindowState.Minimized)
+        {
+            SystemCommands.RestoreWindow(_window);
+        }
+
+        _window.Activate();
+    }
+
+    public void Close() => _window?.Close();
+
+    private SettingsWindow CreateWindow()
+    {
+        var model = new SettingsViewModel(
+            _runtime.Settings,
+            () => SpritePackLoader.Skins,
+            () => _runtime.World.CurrentSkin,
+            new SystemProcessStarter());
+        var window = new SettingsWindow(model);
+        _runtime.SkinsChanged += model.RefreshSkins;
+        window.Closed += (_, _) =>
+        {
+            _runtime.SkinsChanged -= model.RefreshSkins;
+            model.Dispose();
+            _window = null;
+        };
+        return window;
+    }
+}
