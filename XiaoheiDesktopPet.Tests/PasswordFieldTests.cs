@@ -342,6 +342,29 @@ public sealed class PasswordFieldTests : IDisposable
         Assert.False(coordinator.World.IsEyeCovered);
     }
 
+    [Theory]
+    [InlineData(Tab)]
+    [InlineData(Enter)]
+    public void A_password_field_that_cannot_be_read_again_after_a_key_keeps_the_shield(int key)
+    {
+        RuntimeCoordinator coordinator = Start();
+        Focus(FakeFocusSource.PasswordBox);
+        _focus.AnswersAtOnce = false;
+
+        Type(key);
+        Wait(PasswordFieldWatch.SettleDelay);
+        Wait(PasswordFieldWatch.CheckLimit + TimeSpan.FromSeconds(1));
+        _clock.Tick(1);
+        RunUiQueue();
+        Assert.True(coordinator.World.IsEyeCovered);
+        _focus.FailLast();
+        RunUiQueue();
+        _clock.Tick(1);
+        RunUiQueue();
+
+        Assert.Equal(InputLevel.Shield, coordinator.InputLevel);
+    }
+
     [Fact]
     public void A_held_key_that_moves_focus_from_field_to_field_counts_once()
     {
@@ -389,7 +412,6 @@ public sealed class PasswordFieldTests : IDisposable
         RunUiQueue();
     }
 
-    // A frame some time later, as the pet's own loop runs.
     private void Wait(TimeSpan duration)
     {
         _time.Advance(duration);

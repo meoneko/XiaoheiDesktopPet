@@ -67,6 +67,9 @@ internal sealed class FakeFocusSource : IFocusSource
 
     public void AnswerLast(bool? isPassword) => Answer(_checks.Count - 1, isPassword);
 
+    // As a failed read of a browser or WPF field: not even which field it was.
+    public void FailLast() => _checks[^1].Answer(new FieldAnswer(null, null));
+
     public void Start() => StartCount++;
 
     public void Stop() => StopCount++;

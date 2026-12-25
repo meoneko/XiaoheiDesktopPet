@@ -68,7 +68,7 @@ public sealed class Win32FocusSource : IFocusSource
 
     private void Run(BlockingCollection<Request> requests)
     {
-        using UiaClient? client = Connect();
+        using UiaClient? client = Connect(requests);
         foreach (Request queued in requests.GetConsumingEnumerable())
         {
             Request latest = queued;
@@ -88,13 +88,20 @@ public sealed class Win32FocusSource : IFocusSource
 
     // Without focus events an earlier answer would outlive its field, so then UI Automation is not used at all:
     // only the Win32 style check is left, and every other field stays unchecked.
-    private UiaClient? Connect()
+    private UiaClient? Connect(BlockingCollection<Request> requests)
     {
         UiaClient? client = null;
         try
         {
             client = new UiaClient(CallTimeout);
-            client.WatchFocus(() => Moved?.Invoke());
+            // A thread still inside a call when Stop returned must not report into a later run.
+            client.WatchFocus(() =>
+            {
+                if (!requests.IsAddingCompleted)
+                {
+                    Moved?.Invoke();
+                }
+            });
             return client;
         }
         catch (Exception)
@@ -144,7 +151,10 @@ public sealed class Win32FocusSource : IFocusSource
 
         if ((client != null) && client.TryReadFocused(out bool isPassword, out string? element))
         {
-            return new FieldAnswer(isPassword, identity ?? element);
+            // Focus can move during the call, and then this would describe one control with another's answer.
+            return FocusedControl(request.Window) == control
+                ? new FieldAnswer(isPassword, identity ?? element)
+                : new FieldAnswer(null, null);
         }
 
         return new FieldAnswer(null, identity);

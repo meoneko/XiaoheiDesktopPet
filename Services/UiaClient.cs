@@ -7,6 +7,7 @@ namespace XiaoheiDesktopPet.Services;
 public sealed class UiaClient : IDisposable
 {
     private static readonly Guid CUIAutomation8 = new("e22ad333-b25f-460c-83d0-0581107395c9");
+    private static readonly Guid AutomationWithTimeouts = new("34723aff-0c9d-49d0-9896-7ab52df8cd8a");
 
     // Positions in the COM method tables of UIAutomationClient.h, after the three of IUnknown.
     private const int GetFocusedElementSlot = 8;
@@ -22,26 +23,35 @@ public sealed class UiaClient : IDisposable
 
     private readonly object _automation;
     private readonly IntPtr _pointer;
-    private FocusHandler? _handler;
     private IntPtr _handlerPointer;
 
     public UiaClient(TimeSpan timeout)
     {
+        // Neither is null: a class that cannot be created throws.
         var type = Type.GetTypeFromCLSID(CUIAutomation8, throwOnError: true)!;
-        // Never null: a class that cannot be created throws.
         _automation = Activator.CreateInstance(type)!;
-        _pointer = Marshal.GetIUnknownForObject(_automation);
+        IntPtr unknown = Marshal.GetIUnknownForObject(_automation);
+        try
+        {
+            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(unknown, in AutomationWithTimeouts, out _pointer));
+        }
+        finally
+        {
+            Marshal.Release(unknown);
+        }
+
         uint milliseconds = (uint)timeout.TotalMilliseconds;
-        Method<SetNumber>(_pointer, SetConnectionTimeoutSlot)(_pointer, milliseconds);
-        Method<SetNumber>(_pointer, SetTransactionTimeoutSlot)(_pointer, milliseconds);
+        Marshal.ThrowExceptionForHR(Method<SetNumber>(_pointer, SetConnectionTimeoutSlot)(_pointer, milliseconds));
+        Marshal.ThrowExceptionForHR(Method<SetNumber>(_pointer, SetTransactionTimeoutSlot)(_pointer, milliseconds));
     }
 
-    // Reads only whether the focused element is a password field, and the number that tells it apart.
+    // Nothing else about the element is read: its value or its name could hold the secret.
     public bool TryReadFocused(out bool isPassword, out string? identity)
     {
         isPassword = false;
         identity = null;
-        if (Method<GetPointer>(_pointer, GetFocusedElementSlot)(_pointer, out IntPtr element) < 0 || element == IntPtr.Zero)
+        int result = Method<GetPointer>(_pointer, GetFocusedElementSlot)(_pointer, out IntPtr element);
+        if ((result < 0) || (element == IntPtr.Zero))
         {
             return false;
         }
@@ -57,12 +67,12 @@ public sealed class UiaClient : IDisposable
             // A window or pane is the app not having said which field has focus: a browser answers this
             // about its whole page until it has built its accessibility tree.
             if (!isPassword
-                && (Method<GetNumber>(element, ControlTypeSlot)(element, out int controlType) < 0
-                    || controlType is WindowControlType or PaneControlType))
+                && ((Method<GetNumber>(element, ControlTypeSlot)(element, out int controlType) < 0)
+                    || (controlType is WindowControlType or PaneControlType)))
             {
                 return false;
             }
-            if (Method<GetNumbers>(element, GetRuntimeIdSlot)(element, out int[]? id) >= 0 && id != null)
+            if ((Method<GetNumbers>(element, GetRuntimeIdSlot)(element, out int[]? id) >= 0) && (id != null))
             {
                 identity = string.Join('.', id);
             }
@@ -77,8 +87,8 @@ public sealed class UiaClient : IDisposable
 
     public void WatchFocus(Action moved)
     {
-        _handler = new FocusHandler(moved);
-        _handlerPointer = Marshal.GetComInterfaceForObject<FocusHandler, IFocusChangedHandler>(_handler);
+        _handlerPointer = Marshal.GetComInterfaceForObject<UiaFocusHandler, IUiaFocusChangedHandler>(
+            new UiaFocusHandler(moved));
         Marshal.ThrowExceptionForHR(
             Method<AddHandler>(_pointer, AddFocusHandlerSlot)(_pointer, IntPtr.Zero, _handlerPointer));
     }
@@ -108,35 +118,10 @@ public sealed class UiaClient : IDisposable
 
     private delegate int GetPointer(IntPtr self, out IntPtr value);
 
-    private delegate int GetNumbers(IntPtr self, [MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)] out int[]? value);
+    private delegate int GetNumbers(
+        IntPtr self, [MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)] out int[]? value);
 
     private delegate int AddHandler(IntPtr self, IntPtr cacheRequest, IntPtr handler);
 
     private delegate int RemoveHandler(IntPtr self, IntPtr handler);
-
-    [ComVisible(true)]
-    [Guid("c270f6b5-5c69-4290-9745-7a7f97169468")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    public interface IFocusChangedHandler
-    {
-        [PreserveSig]
-        int HandleFocusChangedEvent(IntPtr sender);
-    }
-
-    [ComVisible(true)]
-    public sealed class FocusHandler : IFocusChangedHandler
-    {
-        private readonly Action _moved;
-
-        public FocusHandler(Action moved)
-        {
-            _moved = moved;
-        }
-
-        public int HandleFocusChangedEvent(IntPtr sender)
-        {
-            _moved();
-            return 0;
-        }
-    }
 }

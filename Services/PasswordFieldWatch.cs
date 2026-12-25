@@ -2,10 +2,11 @@ using XiaoheiDesktopPet.Models;
 
 namespace XiaoheiDesktopPet.Services;
 
-// Knows whether the focused field is a password field. Every member is safe from any thread, and none waits on an app.
+// Every member is safe from any thread, and none waits on an app.
 public sealed class PasswordFieldWatch
 {
-    public static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(2);
+    // Longer than a check queued behind one into a hung app, whose calls are cut off after a second each.
+    public static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(5);
     // How long an app gets to move focus after Tab or Enter before the field is asked again.
     public static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(200);
     private const int MaxRememberedFields = 64;
@@ -27,6 +28,7 @@ public sealed class PasswordFieldWatch
     private bool _isRunning;
     private bool _isPending;
     private bool _isHolding;
+    private bool _keepsShield;
 
     public event Action? Changed;
 
@@ -51,7 +53,6 @@ public sealed class PasswordFieldWatch
         Recheck();
     }
 
-    // Afterwards the source is not called again until Start.
     public void Stop()
     {
         lock (_gate)
@@ -67,7 +68,6 @@ public sealed class PasswordFieldWatch
         _source.Stop();
     }
 
-    // The state of the field that has focus in this window, as far as is known right now.
     public FieldState StateFor(nint window)
     {
         lock (_gate)
@@ -75,14 +75,16 @@ public sealed class PasswordFieldWatch
             // Focus can be elsewhere before the event that says so has arrived.
             if (_isRunning && ((window != _window) || (_source.FocusedControl(window) != _control)))
             {
-                Ask(window);
+                Ask(window, isSameField: false);
             }
 
             return Current();
         }
     }
 
-    public void Recheck()
+    public void Recheck() => AskAgain(isSameField: false);
+
+    private void AskAgain(bool isSameField)
     {
         FieldState before;
         FieldState after;
@@ -94,7 +96,7 @@ public sealed class PasswordFieldWatch
             }
 
             before = Current();
-            Ask(_foreground.Window);
+            Ask(_foreground.Window, isSameField);
             after = Current();
         }
 
@@ -132,25 +134,31 @@ public sealed class PasswordFieldWatch
             }
         }
 
-        Recheck();
+        // No app has said that focus moved, so this is still taken for the same field.
+        AskAgain(isSameField: true);
     }
 
     // Until the next answer, focus may not have left a password field at all, so its shield is held.
     private void Invalidate()
     {
         _isHolding = Current() == FieldState.Password;
+        _keepsShield = false;
         _generation++;
         _askedAt = _time.GetTimestamp();
         _isPending = true;
         _state = FieldState.Unchecked;
     }
 
-    private void Ask(nint window)
+    private void Ask(nint window, bool isSameField)
     {
+        nint control = _source.FocusedControl(window);
+        isSameField &= (window == _window) && (control == _control);
         Invalidate();
+        // A password field asked about again keeps its shield unless the app says it is something else now.
+        _keepsShield = isSameField && _isHolding;
         _movingSince = null;
         _window = window;
-        _control = _source.FocusedControl(window);
+        _control = control;
         bool styleOnly = _styleOnlyApps().Contains(_foreground.Describe(window).ProcessName);
         int generation = _generation;
         _source.Check(window, styleOnly, answer => Answered(generation, answer));
@@ -175,6 +183,11 @@ public sealed class PasswordFieldWatch
                 _state = Judge(answer);
             }
 
+            if (_keepsShield && (_state == FieldState.Unchecked))
+            {
+                _state = FieldState.Password;
+            }
+
             after = Current();
         }
 
@@ -182,7 +195,10 @@ public sealed class PasswordFieldWatch
     }
 
     private FieldState Current()
-        => _isPending && _isHolding && (_time.GetElapsedTime(_askedAt) <= CheckLimit) ? FieldState.Password : _state;
+    {
+        bool isHeld = _isPending && _isHolding && (_keepsShield || (_time.GetElapsedTime(_askedAt) <= CheckLimit));
+        return isHeld ? FieldState.Password : _state;
+    }
 
     // A field once seen as a password stays one: "show password" turns the same field into plain text.
     private FieldState Judge(FieldAnswer answer)
