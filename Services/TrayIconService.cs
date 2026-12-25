@@ -11,18 +11,15 @@ namespace XiaoheiDesktopPet.Services;
 /// Windows System Tray icon and context menu for quick control of taskbar stance,
 /// bubble menu, skins, sound, keyboard reactions, formations, pet count, and exiting cleanly.
 /// </summary>
-public sealed class TrayIconService : IDisposable
+public sealed class TrayIconService : ITrayIcon
 {
+    private const int NoticeMilliseconds = 8000;
+
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _contextMenu;
     private readonly PetWorld _world;
-    private readonly IKeyboardInput _keyboard;
+    private readonly SettingsStore _settings;
     private readonly Action _openBubbleMenu;
-    private readonly Func<BubbleMenuStyle> _getMenuStyle;
-    private readonly Action<BubbleMenuStyle> _setMenuStyle;
-    private readonly Func<bool> _getSpanAllScreens;
-    private readonly Action<bool> _setSpanAllScreens;
-    private readonly Action<bool> _setWalkInsideTaskbar;
     private readonly Action _toggleVisibility;
     private readonly Action _exitApp;
     private readonly Action? _openPetStudio;
@@ -31,31 +28,22 @@ public sealed class TrayIconService : IDisposable
     private WinForms.ToolStripMenuItem? _allScreensMenuItem;
     private WinForms.ToolStripMenuItem? _primaryScreenMenuItem;
     private WinForms.ToolStripMenuItem? _skinsMenuItem;
+    private WinForms.ToolStripMenuItem? _keyboardMenuItem;
     private bool _disposed;
 
     public bool IsMenuOpen => _contextMenu.Visible;
 
     public TrayIconService(
         PetWorld world,
-        IKeyboardInput keyboard,
+        SettingsStore settings,
         Action openBubbleMenu,
-        Func<BubbleMenuStyle> getMenuStyle,
-        Action<BubbleMenuStyle> setMenuStyle,
-        Func<bool> getSpanAllScreens,
-        Action<bool> setSpanAllScreens,
-        Action<bool> setWalkInsideTaskbar,
         Action toggleVisibility,
         Action exitApp,
         Action? openPetStudio = null)
     {
         _world = world;
-        _keyboard = keyboard;
+        _settings = settings;
         _openBubbleMenu = openBubbleMenu;
-        _getMenuStyle = getMenuStyle;
-        _setMenuStyle = setMenuStyle;
-        _getSpanAllScreens = getSpanAllScreens;
-        _setSpanAllScreens = setSpanAllScreens;
-        _setWalkInsideTaskbar = setWalkInsideTaskbar;
         _toggleVisibility = toggleVisibility;
         _exitApp = exitApp;
         _openPetStudio = openPetStudio;
@@ -79,6 +67,11 @@ public sealed class TrayIconService : IDisposable
         _notifyIcon.DoubleClick += (_, _) => _toggleVisibility();
     }
 
+    public void ShowNotice(string message)
+    {
+        _notifyIcon.ShowBalloonTip(NoticeMilliseconds, "Xiaohei Desktop Pet", message, WinForms.ToolTipIcon.Warning);
+    }
+
     private WinForms.ContextMenuStrip BuildContextMenu()
     {
         // Without its own column a tick is hidden behind the item's icon.
@@ -88,16 +81,17 @@ public sealed class TrayIconService : IDisposable
 
         // Bubble menu layout style switcher
         var menuStyleItem = new WinForms.ToolStripMenuItem("Kiểu menu bong bóng") { Tag = IconWheel };
-        _nekoCardMenuItem = new WinForms.ToolStripMenuItem("Thẻ kính mờ (Neko Glass Card)", null, (_, _) => RunUi(() => _setMenuStyle(BubbleMenuStyle.NekoGlassCard)));
-        _radialWheelMenuItem = new WinForms.ToolStripMenuItem("Vòng tròn game (Radial Cat Wheel)", null, (_, _) => RunUi(() => _setMenuStyle(BubbleMenuStyle.RadialCatWheel)));
+        _nekoCardMenuItem = SettingItem("Thẻ kính mờ (Neko Glass Card)", s => s with { MenuStyle = BubbleMenuStyle.NekoGlassCard });
+        _radialWheelMenuItem = SettingItem(
+            "Vòng tròn game (Radial Cat Wheel)", s => s with { MenuStyle = BubbleMenuStyle.RadialCatWheel });
         menuStyleItem.DropDownItems.Add(_nekoCardMenuItem);
         menuStyleItem.DropDownItems.Add(_radialWheelMenuItem);
         menu.Items.Add(menuStyleItem);
 
         // Multi-monitor span mode
         var monitorItem = new WinForms.ToolStripMenuItem("Màn hình hiển thị") { Tag = IconMonitor };
-        _allScreensMenuItem = new WinForms.ToolStripMenuItem("Tất cả màn hình (Chạy xuyên màn)", null, (_, _) => RunUi(() => _setSpanAllScreens(true)));
-        _primaryScreenMenuItem = new WinForms.ToolStripMenuItem("Chỉ màn hình chính", null, (_, _) => RunUi(() => _setSpanAllScreens(false)));
+        _allScreensMenuItem = SettingItem("Tất cả màn hình (Chạy xuyên màn)", s => s with { SpanAllScreens = true });
+        _primaryScreenMenuItem = SettingItem("Chỉ màn hình chính", s => s with { SpanAllScreens = false });
         monitorItem.DropDownItems.Add(_allScreensMenuItem);
         monitorItem.DropDownItems.Add(_primaryScreenMenuItem);
         menu.Items.Add(monitorItem);
@@ -108,8 +102,10 @@ public sealed class TrayIconService : IDisposable
 
         // Taskbar placement mode
         var taskbarModeItem = new WinForms.ToolStripMenuItem("Vị trí trên thanh Taskbar") { Tag = IconPin };
-        taskbarModeItem.DropDownItems.Add("Ngồi ngay trên thanh Taskbar (Taskbar Pet)", null, (_, _) => RunUi(() => _setWalkInsideTaskbar(true)));
-        taskbarModeItem.DropDownItems.Add("Đứng mép trên thanh Taskbar", null, (_, _) => RunUi(() => _setWalkInsideTaskbar(false)));
+        taskbarModeItem.DropDownItems.Add(
+            SettingItem("Ngồi ngay trên thanh Taskbar (Taskbar Pet)", s => s with { WalkInsideTaskbar = true }));
+        taskbarModeItem.DropDownItems.Add(
+            SettingItem("Đứng mép trên thanh Taskbar", s => s with { WalkInsideTaskbar = false }));
         menu.Items.Add(taskbarModeItem);
 
         // Tricks & Formations
@@ -136,30 +132,32 @@ public sealed class TrayIconService : IDisposable
 
         // Pet Count (3 - 12)
         var countItem = new WinForms.ToolStripMenuItem("Số lượng bé nhỏ (3–12)") { Tag = IconPaw };
-        for (int c = 3; c <= 12; c++)
+        for (int c = PetSettings.MinMiniCount; c <= PetSettings.MaxMiniCount; c++)
         {
             int count = c;
-            countItem.DropDownItems.Add($"{count} bé", null, (_, _) => RunUi(() => _world.SetMiniBlobCount(count)));
+            countItem.DropDownItems.Add(SettingItem($"{count} bé", s => s with { MiniCount = count }));
         }
         menu.Items.Add(countItem);
 
         // Sound Theme
         var soundItem = new WinForms.ToolStripMenuItem("Âm thanh gõ phím && hiệu ứng") { Tag = IconSpeaker };
-        soundItem.DropDownItems.Add("Soft Pop (Êm tai)", null, (_, _) => { _world.Sound.Enabled = true; _world.Sound.Theme = SoundTheme.SoftPop; });
-        soundItem.DropDownItems.Add("Marimba (Nhẹ nhàng)", null, (_, _) => { _world.Sound.Enabled = true; _world.Sound.Theme = SoundTheme.Marimba; });
-        soundItem.DropDownItems.Add("Cat Chirp (Meow nhẹ)", null, (_, _) => { _world.Sound.Enabled = true; _world.Sound.Theme = SoundTheme.CatChirp; });
-        soundItem.DropDownItems.Add("Tắt tiếng (Mute)", null, (_, _) => { _world.Sound.Enabled = false; _world.Sound.Theme = SoundTheme.Muted; });
+        soundItem.DropDownItems.Add(
+            SettingItem("Soft Pop (Êm tai)", s => s with { SoundTheme = SoundTheme.SoftPop, Muted = false }));
+        soundItem.DropDownItems.Add(
+            SettingItem("Marimba (Nhẹ nhàng)", s => s with { SoundTheme = SoundTheme.Marimba, Muted = false }));
+        soundItem.DropDownItems.Add(
+            SettingItem("Cat Chirp (Meow nhẹ)", s => s with { SoundTheme = SoundTheme.CatChirp, Muted = false }));
+        soundItem.DropDownItems.Add(SettingItem("Tắt tiếng (Mute)", s => s with { Muted = true }));
         menu.Items.Add(soundItem);
 
         // Keyboard reaction toggle
-        var kbToggle = new WinForms.ToolStripMenuItem("Phản ứng khi gõ phím")
+        _keyboardMenuItem = new WinForms.ToolStripMenuItem("Phản ứng khi gõ phím", null, (_, _) => RunUi(
+            () => _settings.Update(s => s with { KeyboardReaction = !s.KeyboardReaction })))
         {
             Tag = IconKeyboard,
-            Checked = true,
-            CheckOnClick = true
+            Checked = _settings.Current.KeyboardReaction
         };
-        kbToggle.CheckedChanged += (_, _) => _keyboard.IsEnabled = kbToggle.Checked;
-        menu.Items.Add(kbToggle);
+        menu.Items.Add(_keyboardMenuItem);
 
         menu.Items.Add(new WinForms.ToolStripSeparator());
         if (_openPetStudio != null)
@@ -177,21 +175,21 @@ public sealed class TrayIconService : IDisposable
 
     private void SyncMenuChecks()
     {
-        var current = _getMenuStyle();
-        if (_nekoCardMenuItem != null)
-            _nekoCardMenuItem.Checked = current == BubbleMenuStyle.NekoGlassCard;
-        if (_radialWheelMenuItem != null)
-            _radialWheelMenuItem.Checked = current == BubbleMenuStyle.RadialCatWheel;
-
-        bool spanAll = _getSpanAllScreens();
-        if (_allScreensMenuItem != null)
-            _allScreensMenuItem.Checked = spanAll;
-        if (_primaryScreenMenuItem != null)
-        {
-            _primaryScreenMenuItem.Checked = !spanAll;
-        }
-
+        PetSettings settings = _settings.Current;
+        SetChecked(_nekoCardMenuItem, settings.MenuStyle == BubbleMenuStyle.NekoGlassCard);
+        SetChecked(_radialWheelMenuItem, settings.MenuStyle == BubbleMenuStyle.RadialCatWheel);
+        SetChecked(_allScreensMenuItem, settings.SpanAllScreens);
+        SetChecked(_primaryScreenMenuItem, !settings.SpanAllScreens);
+        SetChecked(_keyboardMenuItem, settings.KeyboardReaction);
         RebuildSkinsSubMenu();
+    }
+
+    private static void SetChecked(WinForms.ToolStripMenuItem? item, bool isChecked)
+    {
+        if (item != null)
+        {
+            item.Checked = isChecked;
+        }
     }
 
     private void RebuildSkinsSubMenu()
@@ -207,14 +205,19 @@ public sealed class TrayIconService : IDisposable
         IReadOnlyList<PetSkin> skins = SpritePackLoader.Skins;
         for (int i = 0; i < skins.Count; i++)
         {
-            int idx = i;
             PetSkin skin = skins[i];
-            var item = new WinForms.ToolStripMenuItem(skin.Name, null, (_, _) => RunUi(() => _world.SelectSkin(idx)))
+            void Select() => _settings.Update(s => s with { SkinId = skin.Id });
+            var item = new WinForms.ToolStripMenuItem(skin.Name, null, (_, _) => RunUi(Select))
             {
-                Checked = idx == _world.CurrentSkinIndex
+                Checked = i == _world.CurrentSkinIndex
             };
             _skinsMenuItem.DropDownItems.Add(item);
         }
+    }
+
+    private WinForms.ToolStripMenuItem SettingItem(string text, Func<PetSettings, PetSettings> change)
+    {
+        return new WinForms.ToolStripMenuItem(text, null, (_, _) => RunUi(() => _settings.Update(change)));
     }
 
     private static void RunUi(Action action)

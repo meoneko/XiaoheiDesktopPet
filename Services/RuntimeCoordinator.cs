@@ -14,26 +14,28 @@ public sealed class RuntimeCoordinator
     private readonly Action<Action> _postToUiThread;
     private readonly Action _shutdownApplication;
     private readonly Func<RuntimeCoordinator, IDesktopStage>? _createStage;
-    private readonly Func<RuntimeCoordinator, IDisposable> _createTrayIcon;
+    private readonly Func<RuntimeCoordinator, ITrayIcon> _createTrayIcon;
     private readonly PetStudioLauncher _studioLauncher = new();
 
     private IDesktopStage? _stage;
-    private IDisposable? _trayIcon;
+    private ITrayIcon? _trayIcon;
     private double _lastFrameSeconds;
     private double _lastKeepOnTopSeconds;
     private bool _isStopped;
 
-    public PetWorld World { get; } = new();
+    public PetWorld World { get; }
+    public SettingsStore Settings { get; }
     public StageMode StageMode { get; } = StageMode.DesktopOnly;
 
     public RuntimeCoordinator(
         IKeyboardInput keyboard,
         IFrameClock clock,
         ICharacterPackWatcher packWatcher,
+        SettingsStore settings,
         Action<Action> postToUiThread,
         Action shutdownApplication,
         Func<RuntimeCoordinator, IDesktopStage>? createStage,
-        Func<RuntimeCoordinator, IDisposable> createTrayIcon)
+        Func<RuntimeCoordinator, ITrayIcon> createTrayIcon)
     {
         _keyboard = keyboard;
         _clock = clock;
@@ -42,6 +44,12 @@ public sealed class RuntimeCoordinator
         _shutdownApplication = shutdownApplication;
         _createStage = createStage;
         _createTrayIcon = createTrayIcon;
+
+        Settings = settings;
+        World = new PetWorld(settings.Current.MiniCount) { CurrentSkinIndex = SkinIndexOf(settings.Current.SkinId) };
+        ApplyInputAndSound(settings.Current);
+        // Subscribed before any stage or menu, so they redraw from an already updated world.
+        settings.Changed += OnSettingsChanged;
     }
 
     public void Start()
@@ -50,6 +58,7 @@ public sealed class RuntimeCoordinator
         {
             _stage = _createStage?.Invoke(this);
             _trayIcon = _createTrayIcon(this);
+            ShowSettingsNotice(_trayIcon);
             if (_stage == null)
             {
                 StartServices();
@@ -70,6 +79,8 @@ public sealed class RuntimeCoordinator
         }
 
         _isStopped = true;
+        Settings.Changed -= OnSettingsChanged;
+        Settings.Dispose();
         _clock.Dispose();
         _packWatcher.AvailablePacksChanged -= OnAvailablePacksChanged;
         _packWatcher.ActivePackReloaded -= OnActivePackReloaded;
@@ -114,6 +125,21 @@ public sealed class RuntimeCoordinator
         });
     }
 
+    public void BringForward()
+    {
+        _postToUiThread(() =>
+        {
+            if (_isStopped)
+            {
+                return;
+            }
+
+            _stage?.Show();
+            World.SpawnFloatingText(
+                World.MainCat.X, World.MainCat.HeadTopY - 22, "Mình đang ở đây!", Color.FromRgb(56, 132, 198));
+        });
+    }
+
     public void LaunchPetStudio()
     {
         string activePackDir = Path.Combine(
@@ -125,6 +151,62 @@ public sealed class RuntimeCoordinator
             : (result.ErrorMessage ?? "Không thể mở XiaoheiPetStudio.");
         Color color = result.Succeeded ? Color.FromRgb(56, 132, 198) : Color.FromRgb(198, 64, 82);
         World.SpawnFloatingText(World.MainCat.X, World.MainCat.HeadTopY - 22, message, color);
+    }
+
+    private void OnSettingsChanged(PetSettings previous, PetSettings current)
+    {
+        if (current.SkinId != previous.SkinId)
+        {
+            World.SelectSkin(SkinIndexOf(current.SkinId));
+        }
+
+        if (current.MiniCount != previous.MiniCount)
+        {
+            World.SetMiniBlobCount(current.MiniCount);
+        }
+
+        ApplyInputAndSound(current);
+    }
+
+    private void ApplyInputAndSound(PetSettings settings)
+    {
+        _keyboard.IsEnabled = settings.KeyboardReaction;
+        World.Sound.Theme = settings.SoundTheme;
+        World.Sound.Enabled = !settings.Muted;
+    }
+
+    // A skin that is gone shows the default; the saved id is kept, so it returns with its pack.
+    private static int SkinIndexOf(string skinId)
+    {
+        IReadOnlyList<PetSkin> skins = SpritePackLoader.Skins;
+        for (int index = 0; index < skins.Count; index++)
+        {
+            if (string.Equals(skins[index].Id, skinId, StringComparison.OrdinalIgnoreCase))
+            {
+                return index;
+            }
+        }
+
+        return 0;
+    }
+
+    private void ShowSettingsNotice(ITrayIcon trayIcon)
+    {
+        string? notice = Settings.LoadOutcome switch
+        {
+            FileLoadOutcome.RestoredFromBackup => "Tệp cài đặt bị lỗi. Đã khôi phục từ bản sao lưu.",
+            FileLoadOutcome.LostWithoutBackup =>
+                "Tệp cài đặt bị lỗi và không có bản sao lưu. Đang dùng cài đặt mặc định.",
+            FileLoadOutcome.NewerVersion =>
+                "Tệp cài đặt do phiên bản mới hơn tạo ra. Thay đổi lần này sẽ không được lưu.",
+            FileLoadOutcome.Inaccessible => "Không mở được tệp cài đặt. Thay đổi lần này sẽ không được lưu.",
+            _ => null
+        };
+
+        if (notice != null)
+        {
+            trayIcon.ShowNotice(notice);
+        }
     }
 
     private void StopOnFailure(Action step)
@@ -202,7 +284,11 @@ public sealed class RuntimeCoordinator
 
     private void OnAvailablePacksChanged(object? sender, EventArgs e)
     {
-        _postToUiThread(SpritePackLoader.RefreshSkins);
+        _postToUiThread(() =>
+        {
+            SpritePackLoader.RefreshSkins();
+            World.CurrentSkinIndex = SkinIndexOf(Settings.Current.SkinId);
+        });
     }
 
     private void OnActivePackReloaded(object? sender, CharacterPackReloadedEventArgs e)

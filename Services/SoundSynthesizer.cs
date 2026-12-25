@@ -48,8 +48,10 @@ public sealed class SoundSynthesizer
 
     public void PlayKeyTap()
     {
-        if (!Enabled || Theme == SoundTheme.Muted)
+        if (!Enabled)
+        {
             return;
+        }
 
         byte[][] bank = Theme switch
         {
@@ -70,15 +72,19 @@ public sealed class SoundSynthesizer
 
     public void PlayStackPop(int index)
     {
-        if (!Enabled || Theme == SoundTheme.Muted)
+        if (!Enabled)
+        {
             return;
+        }
         PlayBuffer(_stackChimes[Math.Clamp(index, 0, _stackChimes.Length - 1)]);
     }
 
     private void PlayIfEnabled(byte[] wav)
     {
-        if (!Enabled || Theme == SoundTheme.Muted)
+        if (!Enabled)
+        {
             return;
+        }
         PlayBuffer(wav);
     }
 

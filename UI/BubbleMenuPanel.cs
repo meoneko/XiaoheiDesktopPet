@@ -4,6 +4,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using XiaoheiDesktopPet.Engine;
 using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.Services;
 using static XiaoheiDesktopPet.UI.VectorIcons;
 
 namespace XiaoheiDesktopPet.UI;
@@ -21,13 +22,11 @@ public sealed class BubbleMenuPanel : Canvas
     private enum WheelSubArc { None, Tricks, Squad, Skins }
 
     private readonly PetWorld _world;
-    private readonly Func<bool> _getWalkInsideTaskbar;
-    private readonly Action<bool> _setWalkInsideTaskbar;
+    private readonly SettingsStore _settings;
 
     private FrameworkElement? _activeContainer;
     private FrameworkElement? _radialSubBar;
 
-    private BubbleMenuStyle _menuStyle = BubbleMenuStyle.NekoGlassCard;
     private CardTab _cardTab = CardTab.Tricks;
     private WheelSubArc _wheelSubArc = WheelSubArc.None;
 
@@ -37,10 +36,8 @@ public sealed class BubbleMenuPanel : Canvas
     private bool _isOpen;
 
     public bool IsMenuOpen => _isOpen;
-    public BubbleMenuStyle MenuStyle => _menuStyle;
 
     public event Action? CloseRequested;
-    public event Action<BubbleMenuStyle>? MenuStyleChanged;
 
     // Palette constants (frosted dark obsidian glass — crisp on both dark and light wallpapers)
     private static readonly Color GlassBg = Color.FromArgb(236, 22, 25, 36);
@@ -51,39 +48,53 @@ public sealed class BubbleMenuPanel : Canvas
     private static readonly Color TextPrimary = Color.FromRgb(243, 246, 252);
     private static readonly Color TextMuted = Color.FromRgb(154, 165, 186);
 
-    public BubbleMenuPanel(
-        PetWorld world,
-        Func<bool> getWalkInsideTaskbar,
-        Action<bool> setWalkInsideTaskbar)
+    public BubbleMenuPanel(PetWorld world, SettingsStore settings)
     {
         _world = world;
-        _getWalkInsideTaskbar = getWalkInsideTaskbar;
-        _setWalkInsideTaskbar = setWalkInsideTaskbar;
+        _settings = settings;
+        settings.Changed += OnSettingsChanged;
 
         Visibility = Visibility.Collapsed;
         Background = null; // Empty canvas pixels remain 100% click-through
     }
 
-    public void SetMenuStyle(BubbleMenuStyle style)
+    private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
-        if (_menuStyle == style)
-            return;
-
-        _menuStyle = style;
-        _wheelSubArc = WheelSubArc.None;
-        MenuStyleChanged?.Invoke(style);
+        bool styleChanged = current.MenuStyle != previous.MenuStyle;
+        if (styleChanged)
+        {
+            _wheelSubArc = WheelSubArc.None;
+        }
 
         if (_isOpen)
         {
-            RebuildMenu(animate: true);
+            RebuildMenu(animate: styleChanged);
         }
     }
 
     public void ToggleMenuStyle()
     {
-        SetMenuStyle(_menuStyle == BubbleMenuStyle.NekoGlassCard
-            ? BubbleMenuStyle.RadialCatWheel
-            : BubbleMenuStyle.NekoGlassCard);
+        _settings.Update(settings => settings with
+        {
+            MenuStyle = settings.MenuStyle == BubbleMenuStyle.NekoGlassCard
+                ? BubbleMenuStyle.RadialCatWheel
+                : BubbleMenuStyle.NekoGlassCard
+        });
+    }
+
+    private void ToggleTaskbarPosition()
+    {
+        _settings.Update(settings => settings with { WalkInsideTaskbar = !settings.WalkInsideTaskbar });
+    }
+
+    private void ChangeMiniCount(int step)
+    {
+        _settings.Update(settings => settings with { MiniCount = settings.MiniCount + step });
+    }
+
+    private void SelectSkin(PetSkin skin)
+    {
+        _settings.Update(settings => settings with { SkinId = skin.Id });
     }
 
     public void ShowNear(Point petAnchor, double stageWidth, double stageHeight)
@@ -147,10 +158,14 @@ public sealed class BubbleMenuPanel : Canvas
         _activeContainer = null;
         _radialSubBar = null;
 
-        if (_menuStyle == BubbleMenuStyle.NekoGlassCard)
+        if (_settings.Current.MenuStyle == BubbleMenuStyle.NekoGlassCard)
+        {
             BuildNekoGlassCard(animate);
+        }
         else
+        {
             BuildRadialCatWheel(animate);
+        }
     }
 
     // =========================================================================
@@ -159,7 +174,7 @@ public sealed class BubbleMenuPanel : Canvas
     private void BuildNekoGlassCard(bool animate)
     {
         var skin = _world.CurrentSkin;
-        bool insideTaskbar = _getWalkInsideTaskbar();
+        bool insideTaskbar = _settings.Current.WalkInsideTaskbar;
 
         var bodyStack = new StackPanel
         {
@@ -242,11 +257,7 @@ public sealed class BubbleMenuPanel : Canvas
             IconPin,
             insideTaskbar ? "Taskbar" : "Mép trên",
             "Đổi vị trí đứng trên / mép trên Taskbar",
-            () =>
-            {
-                _setWalkInsideTaskbar(!insideTaskbar);
-                RebuildMenu(animate: false);
-            }));
+            ToggleTaskbarPosition));
 
         // Switch to Radial Cat Wheel button
         headerActions.Children.Add(CreateCompactHeaderPill(
@@ -417,11 +428,7 @@ public sealed class BubbleMenuPanel : Canvas
             });
 
             var stepBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            stepBtns.Children.Add(CreateStepperButton("−", () =>
-            {
-                _world.SetMiniBlobCount(_world.MiniBlobCount - 1);
-                RebuildMenu(animate: false);
-            }));
+            stepBtns.Children.Add(CreateStepperButton("−", () => ChangeMiniCount(-1)));
             stepBtns.Children.Add(new TextBlock
             {
                 Text = _world.MiniBlobCount.ToString(),
@@ -433,11 +440,7 @@ public sealed class BubbleMenuPanel : Canvas
                 TextAlignment = TextAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             });
-            stepBtns.Children.Add(CreateStepperButton("+", () =>
-            {
-                _world.SetMiniBlobCount(_world.MiniBlobCount + 1);
-                RebuildMenu(animate: false);
-            }));
+            stepBtns.Children.Add(CreateStepperButton("+", () => ChangeMiniCount(1)));
             Grid.SetColumn(stepBtns, 1);
             stepGrid.Children.Add(stepBtns);
 
@@ -480,11 +483,7 @@ public sealed class BubbleMenuPanel : Canvas
         {
             int idx = i;
             var s = Services.SpritePackLoader.Skins[i];
-            swatches.Children.Add(CreateSkinSwatchDot(s, idx == _world.CurrentSkinIndex, () =>
-            {
-                _world.SelectSkin(idx);
-                RebuildMenu(animate: false);
-            }));
+            swatches.Children.Add(CreateSkinSwatchDot(s, idx == _world.CurrentSkinIndex, () => SelectSkin(s)));
         }
 
         Grid.SetColumn(swatches, 1);
@@ -694,7 +693,7 @@ public sealed class BubbleMenuPanel : Canvas
                 row.Children.Add(CreateRadialSubPill(null, "Quỹ đạo", _world.CurrentFormation == FormationMode.OrbitRing, () => { _world.SetFormation(FormationMode.OrbitRing); HideMenu(); }));
                 row.Children.Add(CreateRadialSubPill(null, "Tự do", _world.CurrentFormation == FormationMode.FreeRoam, () => { _world.SetFormation(FormationMode.FreeRoam); HideMenu(); }));
                 row.Children.Add(CreateVerticalDivider());
-                row.Children.Add(CreateStepperButton("−", () => { _world.SetMiniBlobCount(_world.MiniBlobCount - 1); RebuildMenu(animate: false); }));
+                row.Children.Add(CreateStepperButton("−", () => ChangeMiniCount(-1)));
                 row.Children.Add(new TextBlock
                 {
                     Text = _world.MiniBlobCount.ToString(),
@@ -706,14 +705,11 @@ public sealed class BubbleMenuPanel : Canvas
                     TextAlignment = TextAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 });
-                row.Children.Add(CreateStepperButton("+", () => { _world.SetMiniBlobCount(_world.MiniBlobCount + 1); RebuildMenu(animate: false); }));
+                row.Children.Add(CreateStepperButton("+", () => ChangeMiniCount(1)));
                 row.Children.Add(CreateVerticalDivider());
-                bool insideTaskbar = _getWalkInsideTaskbar();
-                row.Children.Add(CreateRadialSubPill(IconPin, insideTaskbar ? "Mép trên" : "Trên Taskbar", false, () =>
-                {
-                    _setWalkInsideTaskbar(!insideTaskbar);
-                    RebuildMenu(animate: false);
-                }));
+                bool insideTaskbar = _settings.Current.WalkInsideTaskbar;
+                row.Children.Add(CreateRadialSubPill(
+                    IconPin, insideTaskbar ? "Mép trên" : "Trên Taskbar", false, ToggleTaskbarPosition));
                 break;
 
             case WheelSubArc.Skins:
@@ -721,11 +717,8 @@ public sealed class BubbleMenuPanel : Canvas
                 {
                     int idx = i;
                     var s = Services.SpritePackLoader.Skins[i];
-                    row.Children.Add(CreateSkinSwatchDot(s, idx == _world.CurrentSkinIndex, () =>
-                    {
-                        _world.SelectSkin(idx);
-                        RebuildMenu(animate: false);
-                    }, size: 22));
+                    row.Children.Add(CreateSkinSwatchDot(
+                        s, idx == _world.CurrentSkinIndex, () => SelectSkin(s), size: 22));
                 }
                 break;
         }

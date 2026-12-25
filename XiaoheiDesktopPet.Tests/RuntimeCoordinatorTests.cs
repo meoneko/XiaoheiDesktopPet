@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using XiaoheiDesktopPet.Models;
@@ -8,7 +9,7 @@ using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;
 
-public sealed class RuntimeCoordinatorTests
+public sealed class RuntimeCoordinatorTests : IDisposable
 {
     private const double FrameSeconds = 0.030;
 
@@ -18,7 +19,10 @@ public sealed class RuntimeCoordinatorTests
     private readonly FakeDesktopStage _stage = new();
     private readonly FakeTrayIcon _tray = new();
     private readonly Queue<Action> _uiQueue = new();
+    private readonly TemporaryDirectory _dataRoot = new();
     private int _shutdownCount;
+
+    public void Dispose() => _dataRoot.Dispose();
 
     [Fact]
     public void Start_opens_the_desktop_only_stage_and_starts_input_and_pack_watching()
@@ -203,6 +207,131 @@ public sealed class RuntimeCoordinatorTests
         Assert.Equal(1, _stage.RedrawCount);
     }
 
+    [Fact]
+    public void Saved_preferences_are_restored_to_the_pet_at_launch_without_effects()
+    {
+        SaveSettings(settings => settings with
+        {
+            SkinId = "calico",
+            MiniCount = 10,
+            SoundTheme = SoundTheme.CatChirp,
+            KeyboardReaction = false
+        });
+
+        RuntimeCoordinator coordinator = StartCoordinator();
+
+        Assert.Equal("calico", coordinator.World.CurrentSkin.Id);
+        Assert.Equal(10, coordinator.World.MiniBlobCount);
+        Assert.Equal(SoundTheme.CatChirp, coordinator.World.Sound.Theme);
+        Assert.False(coordinator.World.Sound.Enabled);
+        Assert.False(_keyboard.IsEnabled);
+        Assert.Empty(coordinator.World.Particles);
+    }
+
+    [Fact]
+    public void A_changed_setting_reaches_the_pet_at_once()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+
+        coordinator.Settings.Update(settings => settings with
+        {
+            SkinId = "mochi",
+            MiniCount = 4,
+            SoundTheme = SoundTheme.Marimba,
+            KeyboardReaction = false
+        });
+
+        Assert.Equal("mochi", coordinator.World.CurrentSkin.Id);
+        Assert.Equal(4, coordinator.World.MiniBlobCount);
+        Assert.Equal(SoundTheme.Marimba, coordinator.World.Sound.Theme);
+        Assert.False(_keyboard.IsEnabled);
+    }
+
+    [Fact]
+    public void A_remembered_skin_that_is_gone_shows_the_default_and_stays_saved()
+    {
+        SaveSettings(settings => settings with { SkinId = "removed-pack" });
+        RuntimeCoordinator coordinator = StartCoordinator();
+        _packs.RaiseAvailablePacksChanged();
+        RunUiQueue();
+
+        coordinator.Settings.Update(settings => settings with { MiniCount = 8 });
+        coordinator.Exit();
+        RunUiQueue();
+
+        Assert.Equal(PetSettings.DefaultSkinId, coordinator.World.CurrentSkin.Id);
+        Assert.Equal("removed-pack", OpenStore().Current.SkinId);
+    }
+
+    [Fact]
+    public void Exit_flushes_changes_that_were_still_waiting_to_be_written()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+        coordinator.Settings.Update(settings => settings with { SpanAllScreens = false });
+        Assert.False(File.Exists(_dataRoot.File("settings.json")));
+
+        coordinator.Exit();
+        RunUiQueue();
+
+        Assert.False(OpenStore().Current.SpanAllScreens);
+    }
+
+    [Theory]
+    [InlineData("{ broken", "Đã khôi phục từ bản sao lưu")]
+    [InlineData("{ \"schemaVersion\": 99 }", "phiên bản mới hơn")]
+    public void A_settings_file_problem_shows_a_short_notice(string content, string expected)
+    {
+        File.WriteAllText(_dataRoot.File("settings.json.bak"), "{ \"schemaVersion\": 1 }");
+        File.WriteAllText(_dataRoot.File("settings.json"), content);
+
+        StartCoordinator();
+
+        Assert.Contains(expected, Assert.Single(_tray.Notices));
+    }
+
+    [Fact]
+    public void Losing_the_settings_without_a_backup_is_reported()
+    {
+        File.WriteAllText(_dataRoot.File("settings.json"), "{ broken");
+
+        StartCoordinator();
+
+        Assert.Contains("mặc định", Assert.Single(_tray.Notices));
+    }
+
+    [Fact]
+    public void A_healthy_launch_shows_no_notice()
+    {
+        SaveSettings(settings => settings with { MiniCount = 5 });
+
+        StartCoordinator();
+
+        Assert.Empty(_tray.Notices);
+    }
+
+    [Fact]
+    public void A_second_launch_brings_a_hidden_pet_back()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+        coordinator.ToggleStageVisibility();
+        RunUiQueue();
+
+        coordinator.BringForward();
+
+        Assert.False(_stage.IsVisible);
+        RunUiQueue();
+        Assert.True(_stage.IsVisible);
+        Assert.Single(coordinator.World.Particles, particle => particle.Kind == ParticleKind.FloatingText);
+    }
+
+    private SettingsStore OpenStore() => new(_dataRoot.Path, new ManualDebounceScheduler());
+
+    private void SaveSettings(Func<PetSettings, PetSettings> change)
+    {
+        using SettingsStore store = OpenStore();
+        store.Update(settings => change(settings) with { Muted = true });
+    }
+
     private RuntimeCoordinator StartCoordinator()
     {
         RuntimeCoordinator coordinator = CreateCoordinator(_ => _stage);
@@ -212,17 +341,19 @@ public sealed class RuntimeCoordinatorTests
 
     private RuntimeCoordinator CreateCoordinator(
         Func<RuntimeCoordinator, IDesktopStage>? createStage,
-        Func<RuntimeCoordinator, IDisposable>? createTray = null)
+        Func<RuntimeCoordinator, ITrayIcon>? createTray = null)
     {
+        SettingsStore settings = OpenStore();
+        settings.Update(current => current with { Muted = true });
         var coordinator = new RuntimeCoordinator(
             _keyboard,
             _clock,
             _packs,
+            settings,
             _uiQueue.Enqueue,
             () => _shutdownCount++,
             createStage,
             createTray ?? (_ => _tray));
-        coordinator.World.Sound.Enabled = false;
         return coordinator;
     }
 

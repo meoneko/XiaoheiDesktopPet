@@ -53,7 +53,7 @@ public sealed class PetWorld
     private IReadOnlyList<MonitorFloorBand> _monitorBands = Array.Empty<MonitorFloorBand>();
 
     // Appearance & configuration
-    public int CurrentSkinIndex { get; private set; }
+    public int CurrentSkinIndex { get; internal set; }
     public PetSkin CurrentSkin => SpritePackLoader.GetSkinAt(CurrentSkinIndex);
     public FormationMode CurrentFormation { get; private set; } = FormationMode.TowerStack;
     public int MiniBlobCount => _pets.Count(p => p.Kind == PetKind.MiniBlob);
@@ -72,11 +72,11 @@ public sealed class PetWorld
 
     public event Action? StateChanged;
 
-    public PetWorld()
+    public PetWorld(int miniCount = PetSettings.DefaultMiniCount)
     {
         _walkController = new TaskbarWalkController(_rng);
         _walkSheetConfigProvider = static skinId => SpritePackLoader.GetPack(skinId)?.Animation?.WalkSheet;
-        InitializeEntities(miniCount: 6);
+        InitializeEntities(miniCount);
     }
 
     public void SetWalkSheetConfigProvider(Func<string, WalkSheetConfig?>? provider)
@@ -206,7 +206,7 @@ public sealed class PetWorld
 
     public void SetMiniBlobCount(int targetCount)
     {
-        targetCount = Math.Clamp(targetCount, 3, 12);
+        targetCount = Math.Clamp(targetCount, PetSettings.MinMiniCount, PetSettings.MaxMiniCount);
         var minis = _pets.Where(p => p.Kind == PetKind.MiniBlob).ToList();
 
         while (minis.Count < targetCount)

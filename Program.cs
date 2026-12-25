@@ -12,6 +12,16 @@ public static class Program
     [STAThread]
     public static void Main()
     {
+        string dataRoot = DataRoot.Resolve(
+            AppContext.BaseDirectory,
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        // Before any window, hook or tray icon, so a second copy never shows anything.
+        using SingleInstanceLock? instance = SingleInstanceLock.TryAcquire(dataRoot);
+        if (instance == null)
+        {
+            return;
+        }
+
         // Load optional user-defined skins from custom_skins.json next to the .exe
         var customSkins = SkinLoader.LoadCustomSkins();
         if (customSkins.Count > 0 && PetSkin.BuiltInSkins is List<PetSkin> mutableSkins)
@@ -30,27 +40,26 @@ public static class Program
             keyboard,
             new WpfFrameClock(),
             SpritePackLoader.Manager,
+            new SettingsStore(dataRoot, new TimerDebounceScheduler()),
             action => app.Dispatcher.BeginInvoke(action),
             app.Shutdown,
-            runtime => desktopStage = new MainWindow(runtime.World),
+            runtime => desktopStage = new MainWindow(runtime.World, runtime.Settings),
             // Not null: the coordinator creates the stage before the tray icon.
-            runtime => CreateTrayIcon(runtime, desktopStage!, keyboard));
+            runtime => CreateTrayIcon(runtime, desktopStage!));
 
         coordinator.Start();
+        instance.OnSecondLaunch(coordinator.BringForward);
+        // Windows logging off ends the app without the tray's Exit item.
+        app.SessionEnding += (_, _) => coordinator.Stop();
         app.Run();
     }
 
-    private static TrayIconService CreateTrayIcon(RuntimeCoordinator runtime, MainWindow desktopStage, IKeyboardInput keyboard)
+    private static TrayIconService CreateTrayIcon(RuntimeCoordinator runtime, MainWindow desktopStage)
     {
         return new TrayIconService(
             runtime.World,
-            keyboard,
+            runtime.Settings,
             desktopStage.OpenBubbleMenu,
-            () => desktopStage.MenuStyle,
-            desktopStage.SetMenuStyle,
-            () => desktopStage.SpanAllScreens,
-            desktopStage.SetSpanAllScreens,
-            desktopStage.SetWalkInsideTaskbar,
             runtime.ToggleStageVisibility,
             runtime.Exit,
             runtime.LaunchPetStudio);

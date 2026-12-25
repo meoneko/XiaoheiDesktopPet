@@ -1,0 +1,102 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using XiaoheiDesktopPet.Models;
+
+namespace XiaoheiDesktopPet.Services;
+
+public sealed class SettingsStore : IDisposable
+{
+    private const int SchemaVersion = 1;
+    private const string FileName = "settings.json";
+
+    private readonly PortableJsonFile _file;
+
+    public string DataRoot { get; }
+    public FileLoadOutcome LoadOutcome { get; }
+    public PetSettings Current { get; private set; }
+
+    public event Action<PetSettings, PetSettings>? Changed;
+
+    public SettingsStore(string dataRoot, IDebounceScheduler scheduler)
+    {
+        DataRoot = dataRoot;
+        _file = new PortableJsonFile(Path.Combine(dataRoot, FileName), SchemaVersion, scheduler);
+        LoadOutcome = _file.Load(out JsonObject? document);
+        Current = document == null ? new PetSettings() : FromDocument(document);
+    }
+
+    public void Update(Func<PetSettings, PetSettings> change)
+    {
+        PetSettings previous = Current;
+        PetSettings next = Normalize(change(previous));
+        if (next == previous)
+        {
+            return;
+        }
+
+        Current = next;
+        _file.Save(ToDocument(next));
+        Changed?.Invoke(previous, next);
+    }
+
+    public void Dispose() => _file.Dispose();
+
+    private static PetSettings Normalize(PetSettings settings) => settings with
+    {
+        SkinId = string.IsNullOrWhiteSpace(settings.SkinId) ? PetSettings.DefaultSkinId : settings.SkinId,
+        MiniCount = Math.Clamp(settings.MiniCount, PetSettings.MinMiniCount, PetSettings.MaxMiniCount)
+    };
+
+    private static JsonObject ToDocument(PetSettings settings) => new()
+    {
+        [Key(nameof(PetSettings.SkinId))] = settings.SkinId,
+        [Key(nameof(PetSettings.MiniCount))] = settings.MiniCount,
+        [Key(nameof(PetSettings.SoundTheme))] = settings.SoundTheme.ToString(),
+        [Key(nameof(PetSettings.Muted))] = settings.Muted,
+        [Key(nameof(PetSettings.KeyboardReaction))] = settings.KeyboardReaction,
+        [Key(nameof(PetSettings.MenuStyle))] = settings.MenuStyle.ToString(),
+        [Key(nameof(PetSettings.SpanAllScreens))] = settings.SpanAllScreens,
+        [Key(nameof(PetSettings.WalkInsideTaskbar))] = settings.WalkInsideTaskbar
+    };
+
+    private static PetSettings FromDocument(JsonObject document)
+    {
+        var defaults = new PetSettings();
+        return Normalize(new PetSettings
+        {
+            SkinId = Value(document, nameof(PetSettings.SkinId), defaults.SkinId),
+            MiniCount = Value(document, nameof(PetSettings.MiniCount), defaults.MiniCount),
+            SoundTheme = EnumValue(document, nameof(PetSettings.SoundTheme), defaults.SoundTheme),
+            Muted = Value(document, nameof(PetSettings.Muted), defaults.Muted),
+            KeyboardReaction = Value(document, nameof(PetSettings.KeyboardReaction), defaults.KeyboardReaction),
+            MenuStyle = EnumValue(document, nameof(PetSettings.MenuStyle), defaults.MenuStyle),
+            SpanAllScreens = Value(document, nameof(PetSettings.SpanAllScreens), defaults.SpanAllScreens),
+            WalkInsideTaskbar = Value(document, nameof(PetSettings.WalkInsideTaskbar), defaults.WalkInsideTaskbar)
+        });
+    }
+
+    private static T Value<T>(JsonObject document, string property, T fallback)
+    {
+        try
+        {
+            return document[Key(property)] is JsonValue node && node.TryGetValue(out T? value) && (value != null)
+                ? value
+                : fallback;
+        }
+        catch (InvalidOperationException)
+        {
+            // Text holding half of a surrogate pair parses but cannot be read.
+            return fallback;
+        }
+    }
+
+    private static TEnum EnumValue<TEnum>(JsonObject document, string property, TEnum fallback)
+        where TEnum : struct, Enum
+    {
+        string name = Value(document, property, string.Empty);
+        return Enum.TryParse(name, out TEnum value) && Enum.IsDefined(value) ? value : fallback;
+    }
+
+    private static string Key(string property) => JsonNamingPolicy.CamelCase.ConvertName(property);
+}
