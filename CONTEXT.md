@@ -70,3 +70,57 @@ _Avoid_: Debug grid, ruler image
 The saved output bundle of a single preview or optimization run within a Studio Project, holding its Contact Sheet, Diagnostic Overlay, animated preview, and metrics report.
 _Avoid_: Temp output, preview cache
 
+### Runtime Stages & Companion
+
+**Desktop Stage**:
+The full-screen roaming overlay where characters walk, stack, and interact with physics along the taskbar.
+_Avoid_: 2D mode, main window, taskbar overlay
+
+**Desk Stage**:
+The optional on-desk scene where a seated pet reacts to live typing, pointer movement, and offline mini-games.
+_Avoid_: 3D mode, KuroCat window, typing popup
+
+**Stage Mode**:
+The user-selected combination of active stages—Desktop Only, Desk Only, or Dual Stage.
+_Avoid_: View mode, render mode
+
+**Companion Session**:
+A live AI coding agent task reported to the pet and displayed as a stacked status indicator without obstructing the character.
+_Avoid_: Agent bubble, MCP job, AI task
+
+**Hook Relay**:
+The short-lived messenger an AI coding agent launches to report a status change to its Companion Session, never able to delay or answer the agent.
+_Avoid_: Hook server, HTTP hook, webhook
+
+**Privacy Shield**:
+The best-effort safeguard that suppresses keystroke reactions and makes the pet cover its eyes while a password input is focused, a protected app is active, or the user turns it on by hand.
+_Avoid_: Password mode, key blocker
+
+**Anonymous Typing**:
+The reaction style in which the pet responds to typing rhythm without revealing which key was pressed.
+_Avoid_: Masked keys, hidden keys, partial privacy
+
+**Game Guard**:
+The automatic safeguard that lowers animation cadence and stops the pet from raising itself while any fullscreen app is in front.
+_Avoid_: Game mode, performance mode
+
+**Anti-Cheat Safe Mode**:
+The state the user turns on by hand in which the pet hides and stops observing all keyboard and mouse input until turned off.
+_Avoid_: Anti-cheat bypass, hook toggle, automatic game detection
+
+**Host Bridge**:
+The bidirectional message contract connecting the runtime core to the Desk Stage.
+_Avoid_: Tauri shim, IPC wrapper
+
+**Desk Activity**:
+An optional offline interactive mini-game or toy the user opens inside the Desk Stage—sailboat fishing, piano, cat café, or teaser wand. Knitting is not one: it is an optional idle behavior of the seated pet.
+_Avoid_: Mini-game plugin, 3D skill
+
+**Settings Store**:
+The single persisted configuration record owned by the runtime core and synchronized to all active stages.
+_Avoid_: Config file, web prefs
+
+**Progress Store**:
+The persisted player data record—typing counts, Desk Activity inventory, aquarium fish, piano history, and wardrobe unlocks—owned by the runtime core.
+_Avoid_: Save file, web localStorage, activity cache
+

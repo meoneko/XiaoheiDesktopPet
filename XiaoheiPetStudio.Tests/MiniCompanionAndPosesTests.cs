@@ -82,7 +82,7 @@ public sealed class MiniCompanionAndPosesTests : IDisposable
             string path = Path.Combine(result.CharacterDirectory, fileName);
             Assert.True(File.Exists(path), $"Missing {fileName}");
 
-            using SKBitmap decoded = SKBitmap.Decode(path);
+            using SKBitmap decoded = SKBitmap.Decode(File.ReadAllBytes(path));
             Assert.Equal(0, decoded.GetPixel(0, 0).Alpha);
             Assert.Equal(255, decoded.GetPixel(decoded.Width / 2, decoded.Height / 2).Alpha);
         }

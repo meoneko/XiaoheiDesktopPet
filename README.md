@@ -1,6 +1,6 @@
-# 🐾 Xiaohei Desktop Pet (C# / .NET 8 WPF)
+# 🐾 Xiaohei Desktop Pet (C# / .NET 10 WPF)
 
-Thú cưng màn hình Windows lấy cảm hứng từ **Mèo Tiểu Hắc & đàn Hắc Hưu**, viết hoàn toàn bằng **C# (.NET 8 WPF)** — không cần thư viện ngoài, trong suốt click-through trên nền desktop & thanh Taskbar, dễ đọc và dễ tùy chỉnh codebase.
+Thú cưng màn hình Windows lấy cảm hứng từ **Mèo Tiểu Hắc & đàn Hắc Hưu**, viết hoàn toàn bằng **C# (.NET 10 WPF)** — không cần thư viện ngoài, trong suốt click-through trên nền desktop & thanh Taskbar, dễ đọc và dễ tùy chỉnh codebase.
 
 ---
 
@@ -26,7 +26,7 @@ Thú cưng màn hình Windows lấy cảm hứng từ **Mèo Tiểu Hắc & đà
 ## 🚀 Cách chạy & đóng gói `.exe` trên Windows
 
 ### 1. Chạy trực tiếp để code & debug
-Cài [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (hoặc mở trong Visual Studio 2022 / VS Code / Rider):
+Cài [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (hoặc mở trong Visual Studio 2026 / VS Code / Rider):
 
 ```powershell
 cd XiaoheiDesktopPet
@@ -36,11 +36,17 @@ dotnet run
 ### 2. Đóng gói thành 1 file `.exe` duy nhất (chạy máy Windows nào cũng được)
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+dotnet publish XiaoheiDesktopPet.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
 File `.exe` sẽ nằm tại:
-`bin/Release/net8.0-windows/win-x64/publish/XiaoheiDesktopPet.exe`
+`bin/Release/net10.0-windows/win-x64/publish/XiaoheiDesktopPet.exe`
+
+Để mở được XiaoheiPetStudio từ menu của pet, đóng gói thêm Studio vào cùng thư mục đó:
+
+```powershell
+dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o bin/Release/net10.0-windows/win-x64/publish
+```
 
 ---
 

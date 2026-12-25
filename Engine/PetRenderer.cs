@@ -771,7 +771,7 @@ public sealed class PetRenderer
                     break;
 
                 case ParticleKind.KeyPop:
-                    DrawTextLabel(dc, p.Text, p.X, p.Y, 12, Color.FromRgb(62, 54, 72), dpiScale, withPill: true, pillColor: Color.FromArgb(225, 255, 245, 248));
+                    PawIcon.DrawBadge(dc, p.X, p.Y, _palette);
                     break;
 
                 case ParticleKind.FloatingText:

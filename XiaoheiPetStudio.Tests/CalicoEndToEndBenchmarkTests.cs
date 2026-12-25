@@ -479,7 +479,7 @@ public sealed class CalicoEndToEndBenchmarkTests : IDisposable
         double rx,
         double ry)
     {
-        using SKBitmap? bitmap = SKBitmap.Decode(pngPath);
+        using SKBitmap? bitmap = SKBitmap.Decode(File.ReadAllBytes(pngPath));
         Assert.NotNull(bitmap);
 
         AssertSingleSocketClean(bitmap, leftEyeX, leftEyeY, rx, ry, pngPath, "left");

@@ -285,7 +285,7 @@ public sealed class WalkCycleBakerTests
             Assert.True(File.Exists(walkSheetPath));
             Assert.True(File.Exists(animJsonPath));
 
-            using SKBitmap exportedSheet = SKBitmap.Decode(walkSheetPath);
+            using SKBitmap exportedSheet = SKBitmap.Decode(File.ReadAllBytes(walkSheetPath));
             Assert.NotNull(exportedSheet);
             Assert.Equal(12 * 110, exportedSheet.Width);
             Assert.Equal(90, exportedSheet.Height);

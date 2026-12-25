@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using XiaoheiDesktopPet.Engine;
 using XiaoheiDesktopPet.Models;
+using static XiaoheiDesktopPet.UI.VectorIcons;
 using WinForms = System.Windows.Forms;
 
 namespace XiaoheiDesktopPet.Services;
@@ -15,7 +16,7 @@ public sealed class TrayIconService : IDisposable
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _contextMenu;
     private readonly PetWorld _world;
-    private readonly GlobalKeyboardHook _keyboardHook;
+    private readonly IKeyboardInput _keyboard;
     private readonly Action _openBubbleMenu;
     private readonly Func<BubbleMenuStyle> _getMenuStyle;
     private readonly Action<BubbleMenuStyle> _setMenuStyle;
@@ -36,7 +37,7 @@ public sealed class TrayIconService : IDisposable
 
     public TrayIconService(
         PetWorld world,
-        GlobalKeyboardHook keyboardHook,
+        IKeyboardInput keyboard,
         Action openBubbleMenu,
         Func<BubbleMenuStyle> getMenuStyle,
         Action<BubbleMenuStyle> setMenuStyle,
@@ -48,7 +49,7 @@ public sealed class TrayIconService : IDisposable
         Action? openPetStudio = null)
     {
         _world = world;
-        _keyboardHook = keyboardHook;
+        _keyboard = keyboard;
         _openBubbleMenu = openBubbleMenu;
         _getMenuStyle = getMenuStyle;
         _setMenuStyle = setMenuStyle;
@@ -60,7 +61,12 @@ public sealed class TrayIconService : IDisposable
         _openPetStudio = openPetStudio;
 
         _contextMenu = BuildContextMenu();
-        _contextMenu.Opening += (_, _) => SyncMenuChecks();
+        TrayMenuIcons.Apply(_contextMenu);
+        _contextMenu.Opening += (_, _) =>
+        {
+            SyncMenuChecks();
+            TrayMenuIcons.Apply(_contextMenu);
+        };
 
         _notifyIcon = new WinForms.NotifyIcon
         {
@@ -75,12 +81,13 @@ public sealed class TrayIconService : IDisposable
 
     private WinForms.ContextMenuStrip BuildContextMenu()
     {
-        var menu = new WinForms.ContextMenuStrip();
+        // Without its own column a tick is hidden behind the item's icon.
+        var menu = new WinForms.ContextMenuStrip { ShowCheckMargin = true };
 
-        menu.Items.Add("💬 Mở menu bong bóng", null, (_, _) => RunUi(_openBubbleMenu));
+        menu.Items.Add("Mở menu bong bóng", null, (_, _) => RunUi(_openBubbleMenu)).Tag = IconCard;
 
         // Bubble menu layout style switcher
-        var menuStyleItem = new WinForms.ToolStripMenuItem("🎛️ Kiểu menu bong bóng");
+        var menuStyleItem = new WinForms.ToolStripMenuItem("Kiểu menu bong bóng") { Tag = IconWheel };
         _nekoCardMenuItem = new WinForms.ToolStripMenuItem("Thẻ kính mờ (Neko Glass Card)", null, (_, _) => RunUi(() => _setMenuStyle(BubbleMenuStyle.NekoGlassCard)));
         _radialWheelMenuItem = new WinForms.ToolStripMenuItem("Vòng tròn game (Radial Cat Wheel)", null, (_, _) => RunUi(() => _setMenuStyle(BubbleMenuStyle.RadialCatWheel)));
         menuStyleItem.DropDownItems.Add(_nekoCardMenuItem);
@@ -88,7 +95,7 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(menuStyleItem);
 
         // Multi-monitor span mode
-        var monitorItem = new WinForms.ToolStripMenuItem("🖥️ Màn hình hiển thị");
+        var monitorItem = new WinForms.ToolStripMenuItem("Màn hình hiển thị") { Tag = IconMonitor };
         _allScreensMenuItem = new WinForms.ToolStripMenuItem("Tất cả màn hình (Chạy xuyên màn)", null, (_, _) => RunUi(() => _setSpanAllScreens(true)));
         _primaryScreenMenuItem = new WinForms.ToolStripMenuItem("Chỉ màn hình chính", null, (_, _) => RunUi(() => _setSpanAllScreens(false)));
         monitorItem.DropDownItems.Add(_allScreensMenuItem);
@@ -100,30 +107,35 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(new WinForms.ToolStripSeparator());
 
         // Taskbar placement mode
-        var taskbarModeItem = new WinForms.ToolStripMenuItem("📌 Vị trí trên thanh Taskbar");
+        var taskbarModeItem = new WinForms.ToolStripMenuItem("Vị trí trên thanh Taskbar") { Tag = IconPin };
         taskbarModeItem.DropDownItems.Add("Ngồi ngay trên thanh Taskbar (Taskbar Pet)", null, (_, _) => RunUi(() => _setWalkInsideTaskbar(true)));
         taskbarModeItem.DropDownItems.Add("Đứng mép trên thanh Taskbar", null, (_, _) => RunUi(() => _setWalkInsideTaskbar(false)));
         menu.Items.Add(taskbarModeItem);
 
         // Tricks & Formations
-        var tricksItem = new WinForms.ToolStripMenuItem("✨ Biến trò / Đội hình");
-        tricksItem.DropDownItems.Add("🗼 Xếp tháp trên đầu", null, (_, _) => RunUi(() => _world.SetFormation(FormationMode.TowerStack)));
-        tricksItem.DropDownItems.Add("🎳 Chơi Bowling", null, (_, _) => RunUi(() => _world.SetFormation(FormationMode.BowlingGame)));
-        tricksItem.DropDownItems.Add("🚶 Xếp hàng diễu hành", null, (_, _) => RunUi(() => _world.SetFormation(FormationMode.ParadeLine)));
-        tricksItem.DropDownItems.Add("🪐 Vòng tròn quỹ đạo", null, (_, _) => RunUi(() => _world.SetFormation(FormationMode.OrbitRing)));
-        tricksItem.DropDownItems.Add("👀 Ló đầu trốn tìm", null, (_, _) => RunUi(() => _world.SetFormation(FormationMode.PeekSquad)));
-        tricksItem.DropDownItems.Add("💥 Hợp thể khổng lồ", null, (_, _) => RunUi(() => _world.SetFormation(FormationMode.MegaMerged)));
-        tricksItem.DropDownItems.Add("🌿 Thả tự do", null, (_, _) => RunUi(() => _world.SetFormation(FormationMode.FreeRoam)));
-        tricksItem.DropDownItems.Add("💤 Ngủ trưa", null, (_, _) => RunUi(() => _world.TriggerNapTime()));
+        var tricksItem = new WinForms.ToolStripMenuItem("Biến trò / Đội hình") { Tag = IconSpark };
+        void AddTrick(string icon, string text, Action trick)
+        {
+            tricksItem.DropDownItems.Add(text, null, (_, _) => RunUi(trick)).Tag = icon;
+        }
+
+        AddTrick(IconTower, "Xếp tháp trên đầu", () => _world.SetFormation(FormationMode.TowerStack));
+        AddTrick(IconBowling, "Chơi Bowling", () => _world.SetFormation(FormationMode.BowlingGame));
+        AddTrick(IconParade, "Xếp hàng diễu hành", () => _world.SetFormation(FormationMode.ParadeLine));
+        AddTrick(IconOrbit, "Vòng tròn quỹ đạo", () => _world.SetFormation(FormationMode.OrbitRing));
+        AddTrick(IconEye, "Ló đầu trốn tìm", () => _world.SetFormation(FormationMode.PeekSquad));
+        AddTrick(IconSpark, "Hợp thể khổng lồ", () => _world.SetFormation(FormationMode.MegaMerged));
+        AddTrick(IconLeaf, "Thả tự do", () => _world.SetFormation(FormationMode.FreeRoam));
+        AddTrick(IconMoon, "Ngủ trưa", () => _world.TriggerNapTime());
         menu.Items.Add(tricksItem);
 
         // Skins (populated dynamically so newly dropped character packs appear without restarting)
-        _skinsMenuItem = new WinForms.ToolStripMenuItem("🎨 Đổi Skin / Màu lông");
+        _skinsMenuItem = new WinForms.ToolStripMenuItem("Đổi Skin / Màu lông") { Tag = IconPalette };
         RebuildSkinsSubMenu();
         menu.Items.Add(_skinsMenuItem);
 
         // Pet Count (3 - 12)
-        var countItem = new WinForms.ToolStripMenuItem("🐾 Số lượng bé nhỏ (3–12)");
+        var countItem = new WinForms.ToolStripMenuItem("Số lượng bé nhỏ (3–12)") { Tag = IconPaw };
         for (int c = 3; c <= 12; c++)
         {
             int count = c;
@@ -132,7 +144,7 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(countItem);
 
         // Sound Theme
-        var soundItem = new WinForms.ToolStripMenuItem("🔊 Âm thanh gõ phím && hiệu ứng");
+        var soundItem = new WinForms.ToolStripMenuItem("Âm thanh gõ phím && hiệu ứng") { Tag = IconSpeaker };
         soundItem.DropDownItems.Add("Soft Pop (Êm tai)", null, (_, _) => { _world.Sound.Enabled = true; _world.Sound.Theme = SoundTheme.SoftPop; });
         soundItem.DropDownItems.Add("Marimba (Nhẹ nhàng)", null, (_, _) => { _world.Sound.Enabled = true; _world.Sound.Theme = SoundTheme.Marimba; });
         soundItem.DropDownItems.Add("Cat Chirp (Meow nhẹ)", null, (_, _) => { _world.Sound.Enabled = true; _world.Sound.Theme = SoundTheme.CatChirp; });
@@ -140,24 +152,25 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(soundItem);
 
         // Keyboard reaction toggle
-        var kbToggle = new WinForms.ToolStripMenuItem("⌨️ Phản ứng khi gõ phím")
+        var kbToggle = new WinForms.ToolStripMenuItem("Phản ứng khi gõ phím")
         {
+            Tag = IconKeyboard,
             Checked = true,
             CheckOnClick = true
         };
-        kbToggle.CheckedChanged += (_, _) => _keyboardHook.IsEnabled = kbToggle.Checked;
+        kbToggle.CheckedChanged += (_, _) => _keyboard.IsEnabled = kbToggle.Checked;
         menu.Items.Add(kbToggle);
 
         menu.Items.Add(new WinForms.ToolStripSeparator());
         if (_openPetStudio != null)
         {
-            menu.Items.Add("🎨 Mở XiaoheiPetStudio", null, (_, _) => RunUi(_openPetStudio));
+            menu.Items.Add("Mở XiaoheiPetStudio", null, (_, _) => RunUi(_openPetStudio)).Tag = IconPalette;
         }
 
-        menu.Items.Add("📣 Gọi tất cả về", null, (_, _) => RunUi(() => _world.RecallAll()));
-        menu.Items.Add("👁️ Ẩn / Hiện thú cưng", null, (_, _) => _toggleVisibility());
+        menu.Items.Add("Gọi tất cả về", null, (_, _) => RunUi(() => _world.RecallAll())).Tag = IconRecall;
+        menu.Items.Add("Ẩn / Hiện thú cưng", null, (_, _) => _toggleVisibility()).Tag = IconEye;
         menu.Items.Add(new WinForms.ToolStripSeparator());
-        menu.Items.Add("✕ Thoát", null, (_, _) => _exitApp());
+        menu.Items.Add("Thoát", null, (_, _) => _exitApp()).Tag = IconClose;
 
         return menu;
     }
@@ -239,6 +252,8 @@ public sealed class TrayIconService : IDisposable
             return;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
+        TrayMenuIcons.Release(_contextMenu);
+        _contextMenu.Dispose();
         _disposed = true;
     }
 }

@@ -243,7 +243,7 @@ public sealed class PetWorld
             pet.HappyTimer = 1.0;
         }
         SpawnBurst(MainCat.X, MainCat.CenterY, ParticleKind.Sparkle, 10, CurrentSkin.InnerEarColor);
-        SpawnFloatingText(MainCat.X, MainCat.HeadTopY - 16, $"🎨 {CurrentSkin.Name}", Color.FromRgb(85, 72, 130));
+        SpawnFloatingText(MainCat.X, MainCat.HeadTopY - 16, CurrentSkin.Name, Color.FromRgb(85, 72, 130));
         Sound.PlayPoke();
         StateChanged?.Invoke();
     }
@@ -348,7 +348,7 @@ public sealed class PetWorld
                     minis[i].PeekProgress = 0.0;
                     minis[i].StateTimer = 18.0;
                 }
-                SpawnFloatingText(MainCat.X, MainCat.HeadTopY - 18, "Trốn tìm 👀", Color.FromRgb(70, 145, 115));
+                SpawnFloatingText(MainCat.X, MainCat.HeadTopY - 18, "Trốn tìm!", Color.FromRgb(70, 145, 115));
                 Sound.PlayPoke();
                 break;
 
@@ -419,7 +419,7 @@ public sealed class PetWorld
             tier++;
         }
 
-        SpawnFloatingText(MainCat.X, MainCat.HeadTopY - 26, "🎳 Kéo Tiểu Hắc để bắn Bowling!", Color.FromRgb(215, 72, 92));
+        SpawnFloatingText(MainCat.X, MainCat.HeadTopY - 26, "Kéo Tiểu Hắc để bắn Bowling!", Color.FromRgb(215, 72, 92));
         Sound.PlayRecall();
     }
 
@@ -493,13 +493,13 @@ public sealed class PetWorld
         SlingshotModeArmed = !SlingshotModeArmed;
         if (SlingshotModeArmed)
         {
-            SpawnFloatingText(MainCat.X, MainCat.HeadTopY - 22, "🏹 Kéo pet bất kỳ để bắn!", Color.FromRgb(220, 76, 98));
+            SpawnFloatingText(MainCat.X, MainCat.HeadTopY - 22, "Kéo pet bất kỳ để bắn!", Color.FromRgb(220, 76, 98));
             Sound.PlayPoke();
         }
         StateChanged?.Invoke();
     }
 
-    public void OnGlobalKeyPressed(string keyLabel)
+    public void OnGlobalKeyPressed()
     {
         if (_worldTime - _lastKeyReactTime < 0.045)
             return;
@@ -529,8 +529,7 @@ public sealed class PetWorld
             Life = 0.65,
             MaxLife = 0.65,
             Size = 14,
-            Color = Color.FromRgb(255, 138, 165),
-            Text = keyLabel
+            Color = Color.FromRgb(255, 138, 165)
         });
 
         Sound.PlayKeyTap();
@@ -1326,7 +1325,7 @@ public sealed class PetWorld
         {
             _bowlingStrikeAnnounced = true;
             SpawnBurst(pin.X, pin.CenterY - 40, ParticleKind.Sparkle, 20, Color.FromRgb(255, 118, 138));
-            SpawnFloatingText(StageWidth * 0.65, FloorY - 140, "🎳 STRIKE!! TUYỆT ĐỈNH!", Color.FromRgb(225, 68, 92));
+            SpawnFloatingText(StageWidth * 0.65, FloorY - 140, "STRIKE!! TUYỆT ĐỈNH!", Color.FromRgb(225, 68, 92));
             Sound.PlayStrike();
         }
     }

@@ -63,8 +63,10 @@ public sealed class ArticulatedPuppetCalibrationAndParityTests : IDisposable
             }
         });
 
-        using SKBitmap exportedHeadCore = SKBitmap.Decode(Path.Combine(result.CharacterDirectory, "main_head_core.png"));
-        using SKBitmap exportedMiniBase = SKBitmap.Decode(Path.Combine(result.CharacterDirectory, "mini_rig_base.png"));
+        using SKBitmap exportedHeadCore = SKBitmap.Decode(
+            File.ReadAllBytes(Path.Combine(result.CharacterDirectory, "main_head_core.png")));
+        using SKBitmap exportedMiniBase = SKBitmap.Decode(
+            File.ReadAllBytes(Path.Combine(result.CharacterDirectory, "mini_rig_base.png")));
 
         SKColor mainEyePixel = exportedHeadCore.GetPixel(
             (int)Math.Round(rig.MainLeftEyeX * exportedHeadCore.Width),

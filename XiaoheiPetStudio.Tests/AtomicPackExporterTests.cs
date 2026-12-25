@@ -85,7 +85,7 @@ public sealed class AtomicPackExporterTests : IDisposable
         Assert.True(File.Exists(rigPath));
         Assert.True(File.Exists(animPath));
 
-        using SKBitmap exportedIdle = SKBitmap.Decode(idlePath);
+        using SKBitmap exportedIdle = SKBitmap.Decode(File.ReadAllBytes(idlePath));
         Assert.NotNull(exportedIdle);
         Assert.Equal(96, exportedIdle.Width);
         Assert.Equal(128, exportedIdle.Height);
@@ -153,7 +153,8 @@ public sealed class AtomicPackExporterTests : IDisposable
         }
 
         // Verify main_idle.png came from the green override rather than the dark raw image.
-        using SKBitmap exportedIdle = SKBitmap.Decode(Path.Combine(result.CharacterDirectory, "main_idle.png"));
+        using SKBitmap exportedIdle = SKBitmap.Decode(
+            File.ReadAllBytes(Path.Combine(result.CharacterDirectory, "main_idle.png")));
         SKColor center = exportedIdle.GetPixel(exportedIdle.Width / 2, exportedIdle.Height / 2);
         Assert.Equal(255, center.Alpha);
         Assert.InRange(center.Green, 165, 195);

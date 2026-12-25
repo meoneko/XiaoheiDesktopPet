@@ -8,7 +8,7 @@ namespace XiaoheiDesktopPet.Services;
 /// cute pet bounce animations and optional typing sound effects while the user works.
 /// Never records, logs, or transmits keystrokes.
 /// </summary>
-public sealed class GlobalKeyboardHook : IDisposable
+public sealed class GlobalKeyboardHook : IKeyboardInput
 {
     private const int WH_KEYBOARD_LL = 13;
     private const int WM_KEYDOWN = 0x0100;
@@ -26,9 +26,9 @@ public sealed class GlobalKeyboardHook : IDisposable
     public bool IsEnabled { get; set; } = true;
 
     /// <summary>
-    /// Fires on the UI dispatcher thread with a short display glyph (e.g., "A", "↵", "␣") when a key is pressed.
+    /// Deliberately carries no key identity, so no subscriber can show or store what was typed.
     /// </summary>
-    public event Action<string>? KeyPressed;
+    public event Action? KeyPressed;
 
     public GlobalKeyboardHook()
     {
@@ -75,8 +75,7 @@ public sealed class GlobalKeyboardHook : IDisposable
                 // (Shift/Ctrl/Alt/Win — e.g. holding Shift for Slingshot or Alt+Tab).
                 if (_pressedKeys.Add(vkCode) && !IsModifierKey(vkCode))
                 {
-                    string label = MapDisplayLabel(vkCode);
-                    KeyPressed?.Invoke(label);
+                    KeyPressed?.Invoke();
                 }
             }
         }
@@ -90,27 +89,6 @@ public sealed class GlobalKeyboardHook : IDisposable
         0xA2 or 0xA3 or                // VK_LCONTROL, VK_RCONTROL
         0xA4 or 0xA5 or                // VK_LMENU, VK_RMENU
         0x5B or 0x5C;                  // VK_LWIN, VK_RWIN
-
-    private static string MapDisplayLabel(int vkCode)
-    {
-        if (vkCode >= 0x41 && vkCode <= 0x5A) // A-Z
-            return ((char)vkCode).ToString();
-        if (vkCode >= 0x30 && vkCode <= 0x39) // 0-9
-            return ((char)vkCode).ToString();
-
-        return vkCode switch
-        {
-            0x20 => "␣", // Space
-            0x0D => "↵", // Enter
-            0x08 => "⌫", // Backspace
-            0x09 => "⇥", // Tab
-            0x25 => "←",
-            0x26 => "↑",
-            0x27 => "→",
-            0x28 => "↓",
-            _ => "♪"
-        };
-    }
 
     public void Dispose()
     {
