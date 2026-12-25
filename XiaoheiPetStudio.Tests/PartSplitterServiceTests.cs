@@ -192,7 +192,8 @@ public sealed class PartSplitterServiceTests : IDisposable
         }
 
         // Verify external override won for main_ear_l.png.
-        using SKBitmap exportedEarLeft = SKBitmap.Decode(Path.Combine(result.CharacterDirectory, "main_ear_l.png"));
+        using SKBitmap exportedEarLeft = SKBitmap.Decode(
+            File.ReadAllBytes(Path.Combine(result.CharacterDirectory, "main_ear_l.png")));
         SKColor earCenter = exportedEarLeft.GetPixel(exportedEarLeft.Width / 2, exportedEarLeft.Height / 2);
         Assert.Equal(255, earCenter.Alpha);
         Assert.InRange(earCenter.Red, 195, 225);
