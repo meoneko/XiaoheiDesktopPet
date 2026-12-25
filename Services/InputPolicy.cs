@@ -4,9 +4,9 @@ namespace XiaoheiDesktopPet.Services;
 
 public static class InputPolicy
 {
-    public static InputLevel Decide(PetSettings settings, ForegroundApp app)
+    public static InputLevel Decide(PetSettings settings, ForegroundApp app, FieldState field)
     {
-        if (settings.ManualShield || settings.ProtectedApps.Contains(app.ProcessName))
+        if (settings.ManualShield || settings.ProtectedApps.Contains(app.ProcessName) || (field == FieldState.Password))
         {
             return InputLevel.Shield;
         }
@@ -17,7 +17,11 @@ public static class InputPolicy
         }
 
         // An app that cannot be identified may be anything, so it never gets the key codes.
-        if ((app.ProcessName == null) || app.IsClassicConsole || settings.TerminalApps.Contains(app.ProcessName))
+        // Only a finished "not a password" answer lets the key codes through.
+        if ((field != FieldState.Plain)
+            || (app.ProcessName == null)
+            || app.IsClassicConsole
+            || settings.TerminalApps.Contains(app.ProcessName))
         {
             return InputLevel.Anonymous;
         }

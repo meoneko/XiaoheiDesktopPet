@@ -308,6 +308,7 @@ public sealed class InputLevelTests : IDisposable
         var coordinator = new RuntimeCoordinator(
             _keyboard,
             _foreground,
+            new FakeFocusSource(),
             _clock,
             new FakePackWatcher(),
             new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler()),

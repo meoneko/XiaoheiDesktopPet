@@ -43,6 +43,7 @@ public static class Program
         var coordinator = new RuntimeCoordinator(
             keyboard,
             new Win32ForegroundApp(),
+            new Win32FocusSource(),
             new WpfFrameClock(),
             SpritePackLoader.Manager,
             new SettingsStore(dataRoot, new TimerDebounceScheduler()),

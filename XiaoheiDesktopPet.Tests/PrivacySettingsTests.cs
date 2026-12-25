@@ -17,7 +17,7 @@ public sealed class PrivacySettingsTests : IDisposable
     public void Dispose() => _dataRoot.Dispose();
 
     [Fact]
-    public void The_switch_and_both_lists_are_written_to_settings_json_and_read_back()
+    public void The_switch_and_the_lists_are_written_to_settings_json_and_read_back()
     {
         using (SettingsStore store = OpenStore())
         {
@@ -25,7 +25,8 @@ public sealed class PrivacySettingsTests : IDisposable
             {
                 ManualShield = true,
                 TerminalApps = new AppList(new[] { "cmd" }),
-                ProtectedApps = new AppList(new[] { "KeePass" })
+                ProtectedApps = new AppList(new[] { "KeePass" }),
+                PasswordStyleOnlyApps = new AppList(new[] { "WINWORD" })
             });
         }
 
@@ -33,11 +34,13 @@ public sealed class PrivacySettingsTests : IDisposable
         Assert.True((bool)saved["manualShield"]!);
         Assert.Equal("cmd", (string)saved["terminalApps"]![0]!);
         Assert.Equal("KeePass", (string)saved["protectedApps"]![0]!);
+        Assert.Equal("WINWORD", (string)saved["passwordStyleOnlyApps"]![0]!);
         Assert.Equal(1, (int)saved["schemaVersion"]!);
         using SettingsStore reopened = OpenStore();
         Assert.True(reopened.Current.ManualShield);
         Assert.Equal(new[] { "cmd" }, reopened.Current.TerminalApps.Names);
         Assert.Equal(new[] { "KeePass" }, reopened.Current.ProtectedApps.Names);
+        Assert.Equal(new[] { "WINWORD" }, reopened.Current.PasswordStyleOnlyApps.Names);
     }
 
     [Fact]
@@ -50,6 +53,7 @@ public sealed class PrivacySettingsTests : IDisposable
         Assert.False(store.Current.ManualShield);
         Assert.Equal(DefaultApps.Terminals, store.Current.TerminalApps);
         Assert.Equal(DefaultApps.Protected, store.Current.ProtectedApps);
+        Assert.Equal(DefaultApps.PasswordStyleOnly, store.Current.PasswordStyleOnlyApps);
     }
 
     [Theory]
@@ -130,10 +134,15 @@ public sealed class PrivacySettingsTests : IDisposable
         protectedApps.Restore();
         Assert.Equal(DefaultApps.Protected.Names, protectedApps.Names);
         Assert.Equal(DefaultApps.Terminals.Names, model.TerminalApps.Names);
+
+        model.PasswordStyleOnlyApps.Add("Visio2.exe");
+        Assert.True(store.Current.PasswordStyleOnlyApps.Contains("visio2"));
+        model.PasswordStyleOnlyApps.Restore();
+        Assert.Equal(DefaultApps.PasswordStyleOnly, store.Current.PasswordStyleOnlyApps);
     }
 
     [Fact]
-    public void The_window_shows_the_switch_and_both_lists_under_screen_reader_names()
+    public void The_window_shows_the_switch_and_the_lists_under_screen_reader_names()
     {
         WithWindow((window, store) =>
         {
@@ -166,6 +175,22 @@ public sealed class PrivacySettingsTests : IDisposable
     }
 
     [Fact]
+    public void The_Office_and_graphics_list_follows_the_two_other_lists()
+    {
+        WithWindow((window, _) =>
+        {
+            string[] lists = SettingsWindowTree.Descendants(window)
+                .OfType<ListBox>()
+                .Select(System.Windows.Automation.AutomationProperties.GetName)
+                .ToArray();
+
+            Assert.Equal(
+                new[] { SettingLabels.ProtectedApps, SettingLabels.TerminalApps, SettingLabels.PasswordStyleOnlyApps },
+                lists);
+        });
+    }
+
+    [Fact]
     public void The_window_says_what_the_shield_cannot_recognize_and_promises_no_guarantee()
     {
         WithWindow((window, _) =>
@@ -175,6 +200,9 @@ public sealed class PrivacySettingsTests : IDisposable
 
             Assert.Contains("VS Code", text);
             Assert.Contains("trình duyệt", text);
+            Assert.Contains("sudo", text);
+            Assert.Contains("ssh", text);
+            Assert.Contains("quyền quản trị", text);
             Assert.Contains("không bảo đảm", text);
         });
     }

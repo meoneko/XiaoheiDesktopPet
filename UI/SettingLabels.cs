@@ -25,9 +25,11 @@ public static class SettingLabels
     public const string ManualShield = "Che mắt mèo (lá chắn riêng tư)";
     public const string ShieldByHand = "Đang che mắt: bạn đã bật lá chắn";
     public const string ShieldByApp = "Đang che mắt: ứng dụng được bảo vệ";
+    public const string ShieldByPassword = "Đang che mắt: ô mật khẩu";
     public const string Privacy = "Riêng tư khi gõ phím";
     public const string ProtectedApps = "Ứng dụng được bảo vệ (che mắt)";
     public const string TerminalApps = "Terminal (gõ ẩn danh)";
+    public const string PasswordStyleOnlyApps = "Office và đồ họa (chỉ kiểm tra kiểu mật khẩu của Windows)";
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";
     public const string RadialCatWheel = "Vòng tròn game (Radial Cat Wheel)";

@@ -23,6 +23,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<SoundChannelSetting> Channels { get; }
     public AppListSetting TerminalApps { get; }
     public AppListSetting ProtectedApps { get; }
+    public AppListSetting PasswordStyleOnlyApps { get; }
 
     public string? AlertTestBlocker => _settings.Current.AlertSound switch
     {
@@ -133,6 +134,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
             () => _settings.Current.ProtectedApps,
             apps => _settings.Update(s => s with { ProtectedApps = apps }),
             DefaultApps.Protected);
+        PasswordStyleOnlyApps = new AppListSetting(
+            SettingLabels.PasswordStyleOnlyApps,
+            () => _settings.Current.PasswordStyleOnlyApps,
+            apps => _settings.Update(s => s with { PasswordStyleOnlyApps = apps }),
+            DefaultApps.PasswordStyleOnly);
 
         _settings.Changed += OnSettingsChanged;
     }
@@ -214,6 +220,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         Announce(nameof(ManualShield));
         TerminalApps.Refresh();
         ProtectedApps.Refresh();
+        PasswordStyleOnlyApps.Refresh();
 
         RefreshChoices(Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions));
     }

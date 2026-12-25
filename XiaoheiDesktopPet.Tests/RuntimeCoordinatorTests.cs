@@ -517,7 +517,9 @@ public sealed class RuntimeCoordinatorTests : IDisposable
     {
         SettingsStore settings = OpenStore();
         var coordinator = new RuntimeCoordinator(
-            _keyboard, new FakeForegroundApp(),
+            _keyboard,
+            new FakeForegroundApp(),
+            new FakeFocusSource { AnswersAtOnce = false },
             _clock,
             _packs,
             settings,

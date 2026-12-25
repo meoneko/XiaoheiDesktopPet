@@ -22,7 +22,7 @@ public sealed class InputPolicyTests
     [InlineData(null, InputLevel.Anonymous)]
     public void The_app_in_front_decides_the_level(string? processName, InputLevel expected)
     {
-        Assert.Equal(expected, InputPolicy.Decide(Lists, new ForegroundApp(processName, IsClassicConsole: false)));
+        Assert.Equal(expected, InputPolicy.Decide(Lists, new ForegroundApp(processName, IsClassicConsole: false), FieldState.Plain));
     }
 
     [Theory]
@@ -30,7 +30,7 @@ public sealed class InputPolicyTests
     [InlineData("KeePassXC", InputLevel.Shield)]
     public void A_classic_console_window_is_a_terminal_whatever_program_runs_in_it(string processName, InputLevel expected)
     {
-        Assert.Equal(expected, InputPolicy.Decide(Lists, new ForegroundApp(processName, IsClassicConsole: true)));
+        Assert.Equal(expected, InputPolicy.Decide(Lists, new ForegroundApp(processName, IsClassicConsole: true), FieldState.Plain));
     }
 
     [Theory]
@@ -42,10 +42,10 @@ public sealed class InputPolicyTests
     {
         PetSettings settings = Lists with { ManualShield = true };
 
-        Assert.Equal(InputLevel.Shield, InputPolicy.Decide(settings, new ForegroundApp(processName, false)));
+        Assert.Equal(InputLevel.Shield, InputPolicy.Decide(settings, new ForegroundApp(processName, false), FieldState.Plain));
         Assert.Equal(
             InputLevel.Shield,
-            InputPolicy.Decide(settings with { KeyboardReaction = false }, new ForegroundApp(processName, false)));
+            InputPolicy.Decide(settings with { KeyboardReaction = false }, new ForegroundApp(processName, false), FieldState.Plain));
     }
 
     [Theory]
@@ -58,6 +58,6 @@ public sealed class InputPolicyTests
     {
         PetSettings settings = Lists with { KeyboardReaction = false };
 
-        Assert.Equal(expected, InputPolicy.Decide(settings, new ForegroundApp(processName, false)));
+        Assert.Equal(expected, InputPolicy.Decide(settings, new ForegroundApp(processName, false), FieldState.Plain));
     }
 }

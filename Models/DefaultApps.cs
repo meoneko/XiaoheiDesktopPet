@@ -14,4 +14,12 @@ public static class DefaultApps
         "KeePass", "KeePassXC", "1Password", "Bitwarden", "ProtonPass", "NordPass", "Enpass",
         "keeperpasswordmanager", "identities", "robotaskbaricon", "LastPass", "pwsafe", "CredentialUIBroker"
     });
+
+    // Asking these through UI Automation can hang them, so only the Win32 password style is checked.
+    public static AppList PasswordStyleOnly { get; } = new(new[]
+    {
+        "WINWORD", "EXCEL", "POWERPNT", "OUTLOOK", "ONENOTE", "MSACCESS", "MSPUB", "VISIO", "WINPROJ",
+        "Photoshop", "Illustrator", "InDesign", "AfterFX", "Adobe Premiere Pro", "Lightroom", "CorelDRW",
+        "gimp-2.10", "gimp-3", "krita", "inkscape", "blender"
+    });
 }

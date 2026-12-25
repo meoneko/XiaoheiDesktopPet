@@ -14,6 +14,7 @@ public sealed class RuntimeCoordinator
 
     private readonly IKeyboardInput _keyboard;
     private readonly IForegroundAppSource _foreground;
+    private readonly PasswordFieldWatch _fields;
     private readonly KeyFilter _filter = new();
     private readonly IFrameClock _clock;
     private readonly ICharacterPackWatcher _packWatcher;
@@ -31,6 +32,7 @@ public sealed class RuntimeCoordinator
     private double _lastKeepOnTopSeconds;
     private double _lastProgressTickSeconds;
     private string? _shieldReason;
+    private nint _levelWindow;
     private bool _isInputStarted;
     private bool _isStopped;
 
@@ -46,6 +48,7 @@ public sealed class RuntimeCoordinator
     public RuntimeCoordinator(
         IKeyboardInput keyboard,
         IForegroundAppSource foreground,
+        IFocusSource focus,
         IFrameClock clock,
         ICharacterPackWatcher packWatcher,
         SettingsStore settings,
@@ -60,6 +63,8 @@ public sealed class RuntimeCoordinator
     {
         _keyboard = keyboard;
         _foreground = foreground;
+        _fields = new PasswordFieldWatch(
+            focus, foreground, () => settings.Current.PasswordStyleOnlyApps, time);
         _clock = clock;
         _packWatcher = packWatcher;
         _postToUiThread = postToUiThread;
@@ -121,6 +126,8 @@ public sealed class RuntimeCoordinator
         _packWatcher.StopWatching();
         _foreground.Changed -= OnForegroundChanged;
         _foreground.Dispose();
+        _fields.Changed -= OnFieldChanged;
+        _fields.Stop();
         _keyboard.Stroked -= OnStroked;
         _keyboard.Dispose();
         World.Sound.Dispose();
@@ -195,6 +202,7 @@ public sealed class RuntimeCoordinator
         _postToUiThread(() =>
         {
             _filter.Reset();
+            _fields.Recheck();
             RefreshInputLevel();
         });
     }
@@ -225,6 +233,11 @@ public sealed class RuntimeCoordinator
         }
 
         World.Sound.Apply(current);
+        if (!current.PasswordStyleOnlyApps.Equals(previous.PasswordStyleOnlyApps))
+        {
+            _fields.Recheck();
+        }
+
         if (current.KeyboardReaction != previous.KeyboardReaction)
         {
             ApplyKeyboardReaction();
@@ -252,7 +265,8 @@ public sealed class RuntimeCoordinator
         }
     }
 
-    private InputLevel LevelFor(nint window) => InputPolicy.Decide(Settings.Current, _foreground.Describe(window));
+    private InputLevel LevelFor(nint window)
+        => InputPolicy.Decide(Settings.Current, _foreground.Describe(window), _fields.StateFor(window));
 
     private void RefreshInputLevel()
     {
@@ -261,13 +275,22 @@ public sealed class RuntimeCoordinator
             return;
         }
 
-        InputLevel level = LevelFor(_foreground.Window);
+        nint window = _foreground.Window;
+        InputLevel level = LevelFor(window);
         if (level != InputLevel)
         {
+            // A field being checked again in the same window says nothing about the keys that are held, and
+            // releasing them would count a held arrow key once for every field it passes.
+            bool isSuppressing = (level >= InputLevel.Off) || (InputLevel >= InputLevel.Off);
+            if (isSuppressing || (window != _levelWindow))
+            {
+                _filter.Reset();
+            }
+
             InputLevel = level;
-            _filter.Reset();
         }
 
+        _levelWindow = window;
         ShowShield();
     }
 
@@ -276,7 +299,7 @@ public sealed class RuntimeCoordinator
         string? reason = null;
         if (InputLevel == InputLevel.Shield)
         {
-            reason = Settings.Current.ManualShield ? SettingLabels.ShieldByHand : SettingLabels.ShieldByApp;
+            reason = ShieldReasonFor(_foreground.Describe(_foreground.Window));
         }
 
         World.IsEyeCovered = reason != null;
@@ -291,6 +314,18 @@ public sealed class RuntimeCoordinator
         {
             World.SpawnFloatingText(World.MainCat.X, World.MainCat.HeadTopY - ShieldTextLift, reason, ShieldTextColor);
         }
+    }
+
+    private string ShieldReasonFor(ForegroundApp app)
+    {
+        if (Settings.Current.ManualShield)
+        {
+            return SettingLabels.ShieldByHand;
+        }
+
+        return Settings.Current.ProtectedApps.Contains(app.ProcessName)
+            ? SettingLabels.ShieldByApp
+            : SettingLabels.ShieldByPassword;
     }
 
     // A skin that is gone shows the default; the saved id is kept, so it returns with its pack.
@@ -346,6 +381,8 @@ public sealed class RuntimeCoordinator
         _isInputStarted = true;
         _foreground.Changed += OnForegroundChanged;
         _foreground.Start();
+        _fields.Changed += OnFieldChanged;
+        _fields.Start();
         _keyboard.Stroked += OnStroked;
         ApplyKeyboardReaction();
         RefreshInputLevel();
@@ -360,6 +397,7 @@ public sealed class RuntimeCoordinator
 
     private void OnFrame()
     {
+        _fields.Tick();
         double now = _clock.ElapsedSeconds;
         if (now - _lastProgressTickSeconds >= ProgressTickIntervalSeconds)
         {
@@ -405,13 +443,26 @@ public sealed class RuntimeCoordinator
 
     private void OnForegroundChanged()
     {
+        _fields.Recheck();
+        _postToUiThread(RefreshInputLevel);
+    }
+
+    private void OnFieldChanged()
+    {
         _postToUiThread(RefreshInputLevel);
     }
 
     // Still on the input's thread, so this is the level at the moment of the press.
     private void OnStroked(KeyStroke stroke)
     {
-        InputLevel atPress = stroke.IsDown ? LevelFor(stroke.Window) : InputLevel.Normal;
+        InputLevel atPress = InputLevel.Normal;
+        if (stroke.IsDown)
+        {
+            atPress = LevelFor(stroke.Window);
+            // After the level: this key still goes to the field that has focus now.
+            _fields.KeyDown(stroke.Key);
+        }
+
         _postToUiThread(() => ReactToKeyPress(stroke, atPress));
     }
 

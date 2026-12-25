@@ -74,7 +74,8 @@ public sealed class SettingsStore : IDisposable
             [Key(nameof(PetSettings.WalkInsideTaskbar))] = settings.WalkInsideTaskbar,
             [Key(nameof(PetSettings.ManualShield))] = settings.ManualShield,
             [Key(nameof(PetSettings.TerminalApps))] = ToArray(settings.TerminalApps),
-            [Key(nameof(PetSettings.ProtectedApps))] = ToArray(settings.ProtectedApps)
+            [Key(nameof(PetSettings.ProtectedApps))] = ToArray(settings.ProtectedApps),
+            [Key(nameof(PetSettings.PasswordStyleOnlyApps))] = ToArray(settings.PasswordStyleOnlyApps)
         };
         WriteLevel(document, TypingKey, settings.TypingSound);
         WriteLevel(document, EffectsKey, settings.EffectsSound);
@@ -113,7 +114,9 @@ public sealed class SettingsStore : IDisposable
             WalkInsideTaskbar = Value(document, nameof(PetSettings.WalkInsideTaskbar), defaults.WalkInsideTaskbar),
             ManualShield = Value(document, nameof(PetSettings.ManualShield), defaults.ManualShield),
             TerminalApps = Apps(document, nameof(PetSettings.TerminalApps), defaults.TerminalApps),
-            ProtectedApps = Apps(document, nameof(PetSettings.ProtectedApps), defaults.ProtectedApps)
+            ProtectedApps = Apps(document, nameof(PetSettings.ProtectedApps), defaults.ProtectedApps),
+            PasswordStyleOnlyApps =
+                Apps(document, nameof(PetSettings.PasswordStyleOnlyApps), defaults.PasswordStyleOnlyApps)
         });
     }
 

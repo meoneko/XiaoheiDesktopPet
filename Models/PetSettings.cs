@@ -20,6 +20,7 @@ public sealed record PetSettings
     public bool ManualShield { get; init; }
     public AppList TerminalApps { get; init; } = DefaultApps.Terminals;
     public AppList ProtectedApps { get; init; } = DefaultApps.Protected;
+    public AppList PasswordStyleOnlyApps { get; init; } = DefaultApps.PasswordStyleOnly;
 
     public bool TypingAndEffectsMuted => TypingSound.Muted && EffectsSound.Muted;
 
