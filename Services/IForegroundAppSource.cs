@@ -14,4 +14,7 @@ public interface IForegroundAppSource : IDisposable
     WindowShape Shape(nint window);
 
     void Start();
+
+    // Can be started again.
+    void Stop();
 }

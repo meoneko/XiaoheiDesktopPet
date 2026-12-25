@@ -102,7 +102,11 @@ public sealed class MainWindow : Window, IDesktopStage
         Show();
     }
 
-    void IDesktopStage.Show() => Show();
+    void IDesktopStage.Show()
+    {
+        SyncToPrimaryScreen();
+        Show();
+    }
 
     void IDesktopStage.Hide()
     {
@@ -153,6 +157,12 @@ public sealed class MainWindow : Window, IDesktopStage
     private void SyncToPrimaryScreen()
     {
         PetSettings settings = _settings.Current;
+        // Reads the taskbar and the monitors, which waits in Anti-Cheat Safe Mode until the pet is shown again.
+        if (settings.AntiCheatSafeMode)
+        {
+            return;
+        }
+
         if (settings.SpanAllScreens)
         {
             Left = SystemParameters.VirtualScreenLeft;

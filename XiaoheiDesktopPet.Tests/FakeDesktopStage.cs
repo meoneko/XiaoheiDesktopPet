@@ -15,7 +15,20 @@ internal sealed class FakeDesktopStage : IDesktopStage
     public StageCover Cover { get; set; } = new(Array.Empty<Rect>(), Array.Empty<WindowShape>());
     public int CoverReadCount { get; private set; }
     public bool IsVisible { get; private set; }
-    public Point CursorPosition { get; set; }
+    private Point _cursorPosition;
+
+    public Point CursorPosition
+    {
+        get
+        {
+            CursorReadCount++;
+            return _cursorPosition;
+        }
+        set => _cursorPosition = value;
+    }
+
+    public int CursorReadCount { get; private set; }
+    public int OpenCount { get; private set; }
     public bool FailOnShow { get; set; }
     public bool DeferReady { get; set; }
     public int CloseCount { get; private set; }
@@ -25,6 +38,7 @@ internal sealed class FakeDesktopStage : IDesktopStage
 
     public void Open(Action onReady)
     {
+        OpenCount++;
         _onReady = onReady;
         Show();
         if (!DeferReady)

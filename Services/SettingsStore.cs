@@ -47,6 +47,8 @@ public sealed class SettingsStore : IDisposable
         Changed?.Invoke(previous, next);
     }
 
+    public bool TrySaveNow() => _file.TryFlush();
+
     public void Dispose() => _file.Dispose();
 
     private static PetSettings Normalize(PetSettings settings) => settings with
@@ -74,6 +76,7 @@ public sealed class SettingsStore : IDisposable
             [Key(nameof(PetSettings.WalkInsideTaskbar))] = settings.WalkInsideTaskbar,
             [Key(nameof(PetSettings.ManualShield))] = settings.ManualShield,
             [Key(nameof(PetSettings.GameGuard))] = settings.GameGuard,
+            [Key(nameof(PetSettings.AntiCheatSafeMode))] = settings.AntiCheatSafeMode,
             [Key(nameof(PetSettings.TerminalApps))] = ToArray(settings.TerminalApps),
             [Key(nameof(PetSettings.ProtectedApps))] = ToArray(settings.ProtectedApps),
             [Key(nameof(PetSettings.PasswordStyleOnlyApps))] = ToArray(settings.PasswordStyleOnlyApps)
@@ -115,6 +118,8 @@ public sealed class SettingsStore : IDisposable
             WalkInsideTaskbar = Value(document, nameof(PetSettings.WalkInsideTaskbar), defaults.WalkInsideTaskbar),
             ManualShield = Value(document, nameof(PetSettings.ManualShield), defaults.ManualShield),
             GameGuard = Value(document, nameof(PetSettings.GameGuard), defaults.GameGuard),
+            AntiCheatSafeMode =
+                Value(document, nameof(PetSettings.AntiCheatSafeMode), defaults.AntiCheatSafeMode),
             TerminalApps = Apps(document, nameof(PetSettings.TerminalApps), defaults.TerminalApps),
             ProtectedApps = Apps(document, nameof(PetSettings.ProtectedApps), defaults.ProtectedApps),
             PasswordStyleOnlyApps =

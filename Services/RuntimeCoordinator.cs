@@ -11,10 +11,7 @@ public sealed class RuntimeCoordinator
     private const double ShieldTextLift = 22;
     private static readonly Color ShieldTextColor = Color.FromRgb(115, 92, 200);
 
-    private readonly IKeyboardInput _keyboard;
-    private readonly IForegroundAppSource _foreground;
-    private readonly PasswordFieldWatch _fields;
-    private readonly KeyFilter _filter = new();
+    private readonly InputWatch _input;
     private readonly GameGuard _guard;
     private readonly IFrameClock _clock;
     private readonly ICharacterPackWatcher _packWatcher;
@@ -30,9 +27,8 @@ public sealed class RuntimeCoordinator
     private ISettingsWindow? _settingsWindow;
     private double _lastFrameSeconds;
     private double _lastProgressTickSeconds;
-    private string? _shieldReason;
-    private nint _levelWindow;
-    private bool _isInputStarted;
+    private bool _areServicesStarted;
+    private bool _showsStageAfterSafeMode;
     private bool _isStopped;
 
     public PetWorld World { get; }
@@ -40,7 +36,7 @@ public sealed class RuntimeCoordinator
     public ProgressStore Progress { get; }
     public TypingProgress Typing { get; }
     public StageMode StageMode { get; } = StageMode.DesktopOnly;
-    public InputLevel InputLevel { get; private set; }
+    public InputLevel InputLevel => _input.Level;
 
     public event Action? SkinsChanged;
 
@@ -60,10 +56,7 @@ public sealed class RuntimeCoordinator
         Func<RuntimeCoordinator, ITrayIcon> createTrayIcon,
         Func<RuntimeCoordinator, ISettingsWindow> createSettingsWindow)
     {
-        _keyboard = keyboard;
-        _foreground = foreground;
-        _fields = new PasswordFieldWatch(
-            focus, foreground, () => settings.Current.PasswordStyleOnlyApps, time);
+        _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread);
         _guard = new GameGuard(foreground, () => settings.Current.GameGuard);
         _clock = clock;
         _packWatcher = packWatcher;
@@ -82,7 +75,10 @@ public sealed class RuntimeCoordinator
             Sound = sound
         };
         World.Sound.Apply(settings.Current);
-        RefreshInputLevel();
+        _input.ShieldChanged += OnShieldChanged;
+        _input.ForegroundChanged += RefreshGuard;
+        _input.KeyTyped += OnKeyTyped;
+        _input.Refresh();
         // Subscribed before any stage or menu, so they redraw from an already updated world.
         settings.Changed += OnSettingsChanged;
     }
@@ -91,19 +87,22 @@ public sealed class RuntimeCoordinator
     {
         StopOnFailure(() =>
         {
-            _stage = _createStage?.Invoke(this);
+            bool isSafeMode = Settings.Current.AntiCheatSafeMode;
+            // In the mode there is no pet to show, so its window is not created until the mode is turned off.
+            IDesktopStage? stage = isSafeMode ? null : CreateStage();
             _settingsWindow = _createSettingsWindow(this);
             _trayIcon = _createTrayIcon(this);
-            _trayIcon.ShowShield(_shieldReason);
+            _trayIcon.ShowShield(_input.ShieldReason);
+            _trayIcon.ShowSafeMode(isSafeMode);
             ShowLoadNotices(_trayIcon);
-            if (_stage == null)
+            if (stage == null)
             {
                 StartServices();
             }
             else
             {
                 // The keyboard hook must wait for the first layout, or Windows can drop it while the UI thread is busy.
-                _stage.Open(() => StopOnFailure(StartServices));
+                stage.Open(() => StopOnFailure(StartServices));
             }
         });
     }
@@ -124,18 +123,13 @@ public sealed class RuntimeCoordinator
         _packWatcher.AvailablePacksChanged -= OnAvailablePacksChanged;
         _packWatcher.ActivePackReloaded -= OnActivePackReloaded;
         _packWatcher.StopWatching();
-        _foreground.Changed -= OnForegroundChanged;
         _guard.Stop();
         if (_stage != null)
         {
             _stage.OrderDisturbed -= RefreshGuard;
         }
 
-        _foreground.Dispose();
-        _fields.Changed -= OnFieldChanged;
-        _fields.Stop();
-        _keyboard.Stroked -= OnStroked;
-        _keyboard.Dispose();
+        _input.Dispose();
         World.Sound.Dispose();
         _settingsWindow?.Close();
         _trayIcon?.Dispose();
@@ -160,18 +154,18 @@ public sealed class RuntimeCoordinator
     {
         _postToUiThread(() =>
         {
-            if (_isStopped || (_stage == null))
+            if (_isStopped)
             {
                 return;
             }
 
-            if (_stage.IsVisible)
+            if (_stage is { IsVisible: true })
             {
                 _stage.Hide();
             }
             else
             {
-                ShowStage();
+                TryShowStage();
             }
         });
     }
@@ -191,12 +185,11 @@ public sealed class RuntimeCoordinator
     {
         _postToUiThread(() =>
         {
-            if (_isStopped)
+            if (_isStopped || !TryShowStage())
             {
                 return;
             }
 
-            ShowStage();
             World.SpawnFloatingText(
                 World.MainCat.X, World.MainCat.HeadTopY - 22, "Mình đang ở đây!", Color.FromRgb(56, 132, 198));
         });
@@ -205,12 +198,7 @@ public sealed class RuntimeCoordinator
     // For Windows lock and unlock: key releases on the lock screen never arrive.
     public void ResetInput()
     {
-        _postToUiThread(() =>
-        {
-            _filter.Reset();
-            _fields.Recheck();
-            RefreshInputLevel();
-        });
+        _postToUiThread(_input.Reset);
     }
 
     public void LaunchPetStudio()
@@ -244,99 +232,85 @@ public sealed class RuntimeCoordinator
             RefreshGuard();
         }
 
-        if (!current.PasswordStyleOnlyApps.Equals(previous.PasswordStyleOnlyApps))
+        if (current.AntiCheatSafeMode != previous.AntiCheatSafeMode)
         {
-            _fields.Recheck();
+            ApplySafeMode(current.AntiCheatSafeMode);
         }
 
-        if (current.KeyboardReaction != previous.KeyboardReaction)
-        {
-            ApplyKeyboardReaction();
-        }
-
-        RefreshInputLevel();
+        _input.Apply(previous, current);
     }
 
-    // Off removes the hook, so nothing is read at all.
-    private void ApplyKeyboardReaction()
+    private void ApplySafeMode(bool isOn)
     {
-        if (!_isInputStarted)
+        // Written at once: after a choice that was lost, the next launch would not be in the state the user left.
+        bool isSaved = Settings.TrySaveNow();
+        _trayIcon?.ShowSafeMode(isOn);
+        if (!isOn)
         {
+            LeaveSafeMode();
             return;
         }
 
-        if (Settings.Current.KeyboardReaction)
+        EnterSafeMode();
+        if (!isSaved)
         {
-            _keyboard.Start();
-        }
-        else
-        {
-            _keyboard.Stop();
-            _filter.Reset();
+            _trayIcon?.ShowNotice(SettingLabels.SafeModeNotSaved);
         }
     }
 
-    private InputLevel LevelFor(nint window)
-        => InputPolicy.Decide(Settings.Current, _foreground.Describe(window), _fields.StateFor(window));
-
-    private void RefreshInputLevel()
+    // Only our own observation stops: nothing here hides the pet from another program.
+    private void EnterSafeMode()
     {
-        if (_isStopped)
+        _guard.Stop();
+        _input.Stop();
+        World.CancelPointerInteraction();
+        _showsStageAfterSafeMode = _stage?.IsVisible ?? false;
+        _stage?.Hide();
+    }
+
+    private void LeaveSafeMode()
+    {
+        if ((_stage == null) && (CreateStage() is IDesktopStage stage))
         {
+            stage.Open(() => StopOnFailure(StartObserving));
             return;
         }
 
-        nint window = _foreground.Window;
-        InputLevel level = LevelFor(window);
-        if (level != InputLevel)
+        if (_showsStageAfterSafeMode)
         {
-            // A field being checked again in the same window says nothing about the keys that are held, and
-            // releasing them would count a held arrow key once for every field it passes.
-            bool isSuppressing = (level >= InputLevel.Off) || (InputLevel >= InputLevel.Off);
-            if (isSuppressing || (window != _levelWindow))
-            {
-                _filter.Reset();
-            }
-
-            InputLevel = level;
+            _stage?.Show();
         }
 
-        _levelWindow = window;
-        ShowShield();
+        StartObserving();
     }
 
-    private void ShowShield()
+    private IDesktopStage? CreateStage()
     {
-        string? reason = null;
-        if (InputLevel == InputLevel.Shield)
+        _stage = _createStage?.Invoke(this);
+        if (_stage != null)
         {
-            reason = ShieldReasonFor(_foreground.Describe(_foreground.Window));
+            _stage.OrderDisturbed += RefreshGuard;
         }
 
+        return _stage;
+    }
+
+    private void OnShieldChanged()
+    {
+        string? reason = _input.ShieldReason;
         World.IsEyeCovered = reason != null;
-        if (reason == _shieldReason)
-        {
-            return;
-        }
-
-        _shieldReason = reason;
         _trayIcon?.ShowShield(reason);
-        if ((reason != null) && _isInputStarted)
+        if ((reason != null) && _input.IsRunning)
         {
             World.SpawnFloatingText(World.MainCat.X, World.MainCat.HeadTopY - ShieldTextLift, reason, ShieldTextColor);
         }
     }
 
-    private string ShieldReasonFor(ForegroundApp app)
+    // Counted here, because the world drops presses that come too close together.
+    private void OnKeyTyped()
     {
-        if (Settings.Current.ManualShield)
-        {
-            return SettingLabels.ShieldByHand;
-        }
-
-        return Settings.Current.ProtectedApps.Contains(app.ProcessName)
-            ? SettingLabels.ShieldByApp
-            : SettingLabels.ShieldByPassword;
+        Typing.CountKey();
+        World.OnGlobalKeyPressed();
     }
 
     // A skin that is gone shows the default; the saved id is kept, so it returns with its pack.
@@ -359,6 +333,7 @@ public sealed class RuntimeCoordinator
     {
         string?[] notices =
         {
+            Settings.Current.AntiCheatSafeMode ? SettingLabels.SafeModeHidesPet : null,
             SettingLabels.LoadNotice(Settings.LoadOutcome),
             SettingLabels.ProgressLoadNotice(Progress.LoadOutcome)
         };
@@ -389,42 +364,41 @@ public sealed class RuntimeCoordinator
             return;
         }
 
-        _isInputStarted = true;
-        _foreground.Changed += OnForegroundChanged;
-        _foreground.Start();
-        _fields.Changed += OnFieldChanged;
-        _fields.Start();
-        _keyboard.Stroked += OnStroked;
-        ApplyKeyboardReaction();
-        RefreshInputLevel();
+        _areServicesStarted = true;
+        StartObserving();
         _packWatcher.AvailablePacksChanged += OnAvailablePacksChanged;
         _packWatcher.ActivePackReloaded += OnActivePackReloaded;
         _packWatcher.StartWatching();
-
         _lastFrameSeconds = _clock.ElapsedSeconds;
-        if (_stage != null)
+        _clock.Start(OnFrame);
+    }
+
+    // Also the way back from Safe Mode, which can be turned on again before a new window is ready.
+    private void StartObserving()
+    {
+        if (_isStopped || !_areServicesStarted || Settings.Current.AntiCheatSafeMode)
         {
-            _stage.OrderDisturbed += RefreshGuard;
+            return;
         }
 
-        _guard.Start(_stage, _lastFrameSeconds);
-        _clock.Start(OnFrame);
+        _input.Start();
+        _guard.Start(_stage, _clock.ElapsedSeconds);
     }
 
     private void OnFrame()
     {
-        _fields.Tick();
+        _input.Tick();
         double now = _clock.ElapsedSeconds;
         if (now - _lastProgressTickSeconds >= ProgressTickIntervalSeconds)
         {
             _lastProgressTickSeconds = now;
             Typing.Tick();
             // A Store app may not be attached to its window yet when the foreground event arrives.
-            RefreshInputLevel();
+            _input.Refresh();
         }
 
         _guard.Tick(now);
-        if (_stage is { IsVisible: false })
+        if (Settings.Current.AntiCheatSafeMode || (_stage is { IsVisible: false }))
         {
             return;
         }
@@ -454,65 +428,20 @@ public sealed class RuntimeCoordinator
         }
     }
 
-    private void ShowStage()
+    private bool TryShowStage()
     {
+        if (Settings.Current.AntiCheatSafeMode)
+        {
+            _trayIcon?.ShowNotice(SettingLabels.SafeModeHidesPet);
+            return false;
+        }
+
         _stage?.Show();
         RefreshGuard();
+        return true;
     }
 
     private void RefreshGuard() => _guard.Refresh(_clock.ElapsedSeconds);
-
-    private void OnForegroundChanged()
-    {
-        _fields.Recheck();
-        _postToUiThread(() =>
-        {
-            RefreshGuard();
-            RefreshInputLevel();
-        });
-    }
-
-    private void OnFieldChanged()
-    {
-        _postToUiThread(RefreshInputLevel);
-    }
-
-    // Still on the input's thread, so this is the level at the moment of the press.
-    private void OnStroked(KeyStroke stroke)
-    {
-        InputLevel atPress = InputLevel.Normal;
-        if (stroke.IsDown)
-        {
-            atPress = LevelFor(stroke.Window);
-            // After the level: this key still goes to the field that has focus now.
-            _fields.KeyDown(stroke.Key);
-        }
-
-        _postToUiThread(() => ReactToKeyPress(stroke, atPress));
-    }
-
-    private void ReactToKeyPress(KeyStroke stroke, InputLevel atPress)
-    {
-        if (_isStopped)
-        {
-            return;
-        }
-
-        if (stroke.IsDown)
-        {
-            RefreshInputLevel();
-        }
-
-        InputLevel level = (InputLevel)Math.Max((int)atPress, (int)InputLevel);
-        if (_filter.Press(stroke, level) == null)
-        {
-            return;
-        }
-
-        // Counted here, because the world drops presses that come too close together.
-        Typing.CountKey();
-        World.OnGlobalKeyPressed();
-    }
 
     private void OnAvailablePacksChanged(object? sender, EventArgs e)
     {

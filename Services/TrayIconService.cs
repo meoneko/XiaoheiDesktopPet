@@ -1,5 +1,4 @@
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using XiaoheiDesktopPet.Engine;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.UI;
@@ -16,6 +15,7 @@ public sealed class TrayIconService : ITrayIcon
 {
     private const int NoticeMilliseconds = 8000;
     private const string Tooltip = "Xiaohei Desktop Pet (Chuột phải mèo để mở menu)";
+    private const string SafeModeTooltip = "Xiaohei Desktop Pet - " + SettingLabels.SafeMode + " đang bật";
 
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _contextMenu;
@@ -27,6 +27,12 @@ public sealed class TrayIconService : ITrayIcon
     private readonly Action _exitApp;
     private readonly Action? _openPetStudio;
     private readonly List<(WinForms.ToolStripMenuItem Item, Func<PetSettings, bool> IsChosen)> _settingItems = new();
+    // These need a pet on screen.
+    private readonly List<WinForms.ToolStripItem> _petItems = new();
+    private readonly Icon _petIcon = CreateIcon(isSafeMode: false);
+    private readonly Icon _safeModeIcon = CreateIcon(isSafeMode: true);
+    private string? _shieldReason;
+    private bool _isSafeMode;
     private WinForms.ToolStripMenuItem? _skinsMenuItem;
     private bool _disposed;
 
@@ -59,7 +65,7 @@ public sealed class TrayIconService : ITrayIcon
 
         _notifyIcon = new WinForms.NotifyIcon
         {
-            Icon = CreateCuteCatTrayIcon(),
+            Icon = _petIcon,
             Text = Tooltip,
             Visible = true,
             ContextMenuStrip = _contextMenu
@@ -75,7 +81,26 @@ public sealed class TrayIconService : ITrayIcon
 
     public void ShowShield(string? reason)
     {
-        _notifyIcon.Text = reason == null ? Tooltip : $"Xiaohei Desktop Pet - {reason}";
+        _shieldReason = reason;
+        ShowTooltip();
+    }
+
+    public void ShowSafeMode(bool isOn)
+    {
+        _isSafeMode = isOn;
+        _notifyIcon.Icon = isOn ? _safeModeIcon : _petIcon;
+        ShowTooltip();
+    }
+
+    private void ShowTooltip()
+    {
+        if (_isSafeMode)
+        {
+            _notifyIcon.Text = SafeModeTooltip;
+            return;
+        }
+
+        _notifyIcon.Text = _shieldReason == null ? Tooltip : $"Xiaohei Desktop Pet - {_shieldReason}";
     }
 
     private WinForms.ContextMenuStrip BuildContextMenu()
@@ -83,7 +108,10 @@ public sealed class TrayIconService : ITrayIcon
         // Without its own column a tick is hidden behind the item's icon.
         var menu = new WinForms.ContextMenuStrip { ShowCheckMargin = true };
 
-        menu.Items.Add("Mở menu bong bóng", null, (_, _) => RunUi(_openBubbleMenu)).Tag = IconCard;
+        WinForms.ToolStripItem bubbleMenuItem =
+            menu.Items.Add("Mở menu bong bóng", null, (_, _) => RunUi(_openBubbleMenu));
+        bubbleMenuItem.Tag = IconCard;
+        _petItems.Add(bubbleMenuItem);
         menu.Items.Add(SettingLabels.Settings, null, (_, _) => _openSettings()).Tag = IconSettings;
 
         // Bubble menu layout style switcher
@@ -132,6 +160,7 @@ public sealed class TrayIconService : ITrayIcon
         AddTrick(IconLeaf, "Thả tự do", () => _world.SetFormation(FormationMode.FreeRoam));
         AddTrick(IconMoon, "Ngủ trưa", () => _world.TriggerNapTime());
         menu.Items.Add(tricksItem);
+        _petItems.Add(tricksItem);
 
         // Skins (populated dynamically so newly dropped character packs appear without restarting)
         _skinsMenuItem = new WinForms.ToolStripMenuItem(SettingLabels.Skin) { Tag = IconPalette };
@@ -174,14 +203,28 @@ public sealed class TrayIconService : ITrayIcon
         shieldItem.Tag = IconEye;
         menu.Items.Add(shieldItem);
 
+        WinForms.ToolStripMenuItem safeModeItem = SettingItem(
+            SettingLabels.SafeMode,
+            s => s.AntiCheatSafeMode,
+            s => s with { AntiCheatSafeMode = !s.AntiCheatSafeMode });
+        safeModeItem.Tag = IconWarning;
+        safeModeItem.ToolTipText = SettingLabels.SafeModeCaveat;
+        menu.Items.Add(safeModeItem);
+
         menu.Items.Add(new WinForms.ToolStripSeparator());
         if (_openPetStudio != null)
         {
             menu.Items.Add("Mở XiaoheiPetStudio", null, (_, _) => RunUi(_openPetStudio)).Tag = IconPalette;
         }
 
-        menu.Items.Add("Gọi tất cả về", null, (_, _) => RunUi(() => _world.RecallAll())).Tag = IconRecall;
-        menu.Items.Add("Ẩn / Hiện thú cưng", null, (_, _) => _toggleVisibility()).Tag = IconEye;
+        WinForms.ToolStripItem recallItem =
+            menu.Items.Add("Gọi tất cả về", null, (_, _) => RunUi(() => _world.RecallAll()));
+        recallItem.Tag = IconRecall;
+        WinForms.ToolStripItem visibilityItem =
+            menu.Items.Add("Ẩn / Hiện thú cưng", null, (_, _) => _toggleVisibility());
+        visibilityItem.Tag = IconEye;
+        _petItems.Add(recallItem);
+        _petItems.Add(visibilityItem);
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add("Thoát", null, (_, _) => _exitApp()).Tag = IconClose;
 
@@ -195,6 +238,11 @@ public sealed class TrayIconService : ITrayIcon
         foreach ((WinForms.ToolStripMenuItem item, Func<PetSettings, bool> isChosen) in _settingItems)
         {
             item.Checked = isChosen(settings);
+        }
+
+        foreach (WinForms.ToolStripItem item in _petItems)
+        {
+            item.Enabled = !settings.AntiCheatSafeMode;
         }
 
         RebuildSkinsSubMenu();
@@ -245,28 +293,11 @@ public sealed class TrayIconService : ITrayIcon
         Application.Current?.Dispatcher.BeginInvoke(action);
     }
 
-    private static Icon CreateCuteCatTrayIcon()
+    // Made once each: FromHandle does not own the handle, so one per switch would leak it.
+    private static Icon CreateIcon(bool isSafeMode)
     {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(System.Drawing.Color.Transparent);
-
-            using var dark = new SolidBrush(System.Drawing.Color.FromArgb(26, 24, 30));
-            using var white = new SolidBrush(System.Drawing.Color.White);
-
-            g.FillPolygon(dark, new[] { new PointF(4, 14), new PointF(7, 3), new PointF(14, 10) });
-            g.FillPolygon(dark, new[] { new PointF(28, 14), new PointF(25, 3), new PointF(18, 10) });
-            g.FillEllipse(dark, 3, 7, 26, 22);
-            g.FillEllipse(white, 7, 13, 8, 10);
-            g.FillEllipse(white, 17, 13, 8, 10);
-            g.FillEllipse(dark, 9, 15, 5, 7);
-            g.FillEllipse(dark, 19, 15, 5, 7);
-        }
-
-        IntPtr hIcon = bmp.GetHicon();
-        return Icon.FromHandle(hIcon);
+        using Bitmap picture = TrayCatIcon.Draw(isSafeMode);
+        return Icon.FromHandle(picture.GetHicon());
     }
 
     public void Dispose()

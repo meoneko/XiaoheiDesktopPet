@@ -16,7 +16,20 @@ internal sealed class FakeForegroundApp : IForegroundAppSource
 
     private readonly Dictionary<nint, WindowShape> _shapes = new();
 
-    public nint Window { get; private set; } = FirstWindow;
+    private nint _window = FirstWindow;
+
+    public nint Window
+    {
+        get
+        {
+            ReadCount++;
+            return _window;
+        }
+    }
+
+    public int ReadCount { get; private set; }
+    public int StopCount { get; private set; }
+    public bool IsWatched => Changed != null;
     public int StartCount { get; private set; }
     public int DisposeCount { get; private set; }
 
@@ -31,20 +44,30 @@ internal sealed class FakeForegroundApp : IForegroundAppSource
 
     public void BringToFront(nint window)
     {
-        Window = window;
+        _window = window;
         Changed?.Invoke();
     }
 
     // Windows can report the new window late: it is already in front, but no event has arrived.
-    public void SwitchSilently(nint window) => Window = window;
+    public void SwitchSilently(nint window) => _window = window;
 
-    public ForegroundApp Describe(nint window) => _windows.GetValueOrDefault(window);
+    public ForegroundApp Describe(nint window)
+    {
+        ReadCount++;
+        return _windows.GetValueOrDefault(window);
+    }
 
     public void Resize(nint window, WindowShape shape) => _shapes[window] = shape;
 
-    public WindowShape Shape(nint window) => _shapes.GetValueOrDefault(window);
+    public WindowShape Shape(nint window)
+    {
+        ReadCount++;
+        return _shapes.GetValueOrDefault(window);
+    }
 
     public void Start() => StartCount++;
+
+    public void Stop() => StopCount++;
 
     public void Dispose() => DisposeCount++;
 }

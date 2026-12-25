@@ -6,4 +6,6 @@ public interface ITrayIcon : IDisposable
 
     // Null while the Privacy Shield is down.
     void ShowShield(string? reason);
+
+    void ShowSafeMode(bool isOn);
 }

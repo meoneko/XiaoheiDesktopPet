@@ -97,7 +97,10 @@ public sealed class PortableJsonFile : IDisposable
         _scheduler.Schedule(WriteDelay, Flush);
     }
 
-    public void Flush()
+    public void Flush() => TryFlush();
+
+    // False while the latest document is not on disk.
+    public bool TryFlush()
     {
         lock (_gate)
         {
@@ -105,6 +108,8 @@ public sealed class PortableJsonFile : IDisposable
             {
                 _pending = null;
             }
+
+            return !_isReadOnly && (_pending == null);
         }
     }
 

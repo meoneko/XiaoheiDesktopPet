@@ -62,6 +62,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         set => _settings.Update(settings => settings with { GameGuard = value });
     }
 
+    public bool AntiCheatSafeMode
+    {
+        get => _settings.Current.AntiCheatSafeMode;
+        set => _settings.Update(settings => settings with { AntiCheatSafeMode = value });
+    }
+
     public string DataRoot => _settings.DataRoot;
 
     public string? SaveWarning => _settings.LoadOutcome is FileLoadOutcome.NewerVersion or FileLoadOutcome.Inaccessible
@@ -225,6 +231,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         Announce(nameof(KeyboardReaction));
         Announce(nameof(ManualShield));
         Announce(nameof(GameGuard));
+        Announce(nameof(AntiCheatSafeMode));
         TerminalApps.Refresh();
         ProtectedApps.Refresh();
         PasswordStyleOnlyApps.Refresh();

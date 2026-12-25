@@ -53,8 +53,8 @@ public static class Program
             action => app.Dispatcher.BeginInvoke(action),
             app.Shutdown,
             runtime => desktopStage = new MainWindow(runtime.World, runtime.Settings, runtime.OpenSettings),
-            // Not null: the coordinator creates the stage before the tray icon.
-            runtime => CreateTrayIcon(runtime, desktopStage!),
+            // The window is missing after a launch in Anti-Cheat Safe Mode, where the tray disables what needs it.
+            runtime => CreateTrayIcon(runtime, () => desktopStage?.OpenBubbleMenu()),
             runtime => new SettingsWindowHost(runtime));
 
         coordinator.Start();
@@ -67,12 +67,12 @@ public static class Program
         app.Run();
     }
 
-    private static TrayIconService CreateTrayIcon(RuntimeCoordinator runtime, MainWindow desktopStage)
+    private static TrayIconService CreateTrayIcon(RuntimeCoordinator runtime, Action openBubbleMenu)
     {
         return new TrayIconService(
             runtime.World,
             runtime.Settings,
-            desktopStage.OpenBubbleMenu,
+            openBubbleMenu,
             runtime.OpenSettings,
             runtime.ToggleStageVisibility,
             runtime.Exit,

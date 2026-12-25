@@ -89,6 +89,11 @@ public sealed class SettingsWindow : Window
             sections,
             SettingLabels.GameGuard,
             BuildCheckBox(SettingLabels.GameGuardSwitch, _model, nameof(SettingsViewModel.GameGuard)));
+        AddSection(
+            sections,
+            SettingLabels.SafeMode,
+            BuildCheckBox(SettingLabels.SafeModeSwitch, _model, nameof(SettingsViewModel.AntiCheatSafeMode)),
+            BuildNote(SettingLabels.SafeModeNote));
         AddSection(sections, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));
         AddSection(sections, SettingLabels.ScreenSpan, BuildChoices(_model.ScreenSpans));
         AddSection(sections, SettingLabels.TaskbarPosition, BuildChoices(_model.TaskbarPositions));
@@ -100,6 +105,13 @@ public sealed class SettingsWindow : Window
         sections.Children.Add(close);
         return sections;
     }
+
+    internal static TextBlock BuildNote(string text) => new()
+    {
+        Text = text,
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(0, 0, 0, Gap)
+    };
 
     private static void AddSection(Panel sections, string title, params UIElement[] content)
     {

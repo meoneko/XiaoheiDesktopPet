@@ -63,7 +63,7 @@ public sealed class Win32ForegroundApp : IForegroundAppSource
 
     public WindowShape Shape(nint window) => Win32Screen.ShapeOf(window);
 
-    public void Dispose()
+    public void Stop()
     {
         if (_eventHook != IntPtr.Zero)
         {
@@ -71,6 +71,8 @@ public sealed class Win32ForegroundApp : IForegroundAppSource
             _eventHook = IntPtr.Zero;
         }
     }
+
+    public void Dispose() => Stop();
 
     // The limited query also works on apps that run as administrator.
     private static string? ProcessName(uint processId)

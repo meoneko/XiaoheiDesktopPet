@@ -44,6 +44,19 @@ public static class SettingLabels
     public const string GameGuard = "Game Guard (khi mở toàn màn hình)";
     public const string GameGuardSwitch = "Giảm còn 30 FPS và không tự đẩy lên trên khi có ứng dụng toàn màn hình";
 
+    public const string SafeMode = "Chế độ an toàn Anti-Cheat";
+    public const string SafeModeSwitch = "Bật: ẩn mèo và ngừng đọc bàn phím, chuột";
+    public const string SafeModeCaveat =
+        "Chế độ này chỉ làm giảm khả năng xung đột, không bảo đảm tương thích với bất kỳ phần mềm anti-cheat nào.";
+    public const string SafeModeNote =
+        "Bật trước khi vào game có anti-cheat nghiêm ngặt. Chỉ bạn bật và tắt được, ở đây hoặc từ biểu tượng ở " +
+        "khay hệ thống. " + SafeModeCaveat;
+    public const string SafeModeHidesPet =
+        "Chế độ an toàn Anti-Cheat đang bật nên mèo ở ẩn. Tắt chế độ trong menu của biểu tượng ở khay hệ thống " +
+        "để gọi mèo về.";
+    public const string SafeModeNotSaved =
+        "Không lưu được Chế độ an toàn Anti-Cheat: lần mở sau có thể không còn bật. Hãy kiểm tra trước khi vào game.";
+
     private const string ProgressFile = "Tệp tiến độ (số lần gõ phím)";
 
     public static string MiniCountValue(int count) => $"{count} bé";

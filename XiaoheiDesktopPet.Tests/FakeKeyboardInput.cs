@@ -9,6 +9,7 @@ internal sealed class FakeKeyboardInput : IKeyboardInput
     public const int LetterA = 0x41;
 
     public bool IsHooked { get; private set; }
+    public bool IsSubscribed => Stroked != null;
     public bool FailOnStart { get; set; }
     public int StartCount { get; private set; }
     public int DisposeCount { get; private set; }

@@ -12,6 +12,7 @@ public sealed class PrivacySectionView : StackPanel
         "Mèo tự che mắt khi bạn ở ô mật khẩu, cho đến khi bạn rời ô đó; ô chưa kiểm tra xong thì mèo gõ ẩn danh. " +
         "Việc nhận ra chỉ là cố gắng tốt nhất. Không nhận ra được: lời nhắc mật khẩu của sudo hoặc ssh trong " +
         "terminal; ứng dụng chạy bằng quyền quản trị; ô nhập do ứng dụng tự vẽ mà không báo cho Windows. " +
+        "Ứng dụng \"hiện mật khẩu\" bằng cách đổi sang một ô khác có thể làm mèo bỏ che mắt khi mật khẩu đang hiện. " +
         "Khi cần chắc chắn, hãy bật công tắc che mắt.";
     private const string PasswordStyleOnlyNote =
         "Hỏi sâu vào các ứng dụng này có thể làm chúng treo, nên mèo chỉ nhận ra ô mật khẩu chuẩn của Windows. " +
@@ -28,17 +29,10 @@ public sealed class PrivacySectionView : StackPanel
     {
         Children.Add(SettingsWindow.BuildCheckBox(
             SettingLabels.ManualShield, model, nameof(SettingsViewModel.ManualShield)));
-        Children.Add(BuildNote(ShieldNote));
-        Children.Add(BuildNote(PasswordNote));
+        Children.Add(SettingsWindow.BuildNote(ShieldNote));
+        Children.Add(SettingsWindow.BuildNote(PasswordNote));
         Children.Add(new AppListView(model.ProtectedApps, ProtectedNote));
         Children.Add(new AppListView(model.TerminalApps, TerminalNote));
         Children.Add(new AppListView(model.PasswordStyleOnlyApps, PasswordStyleOnlyNote));
     }
-
-    private static TextBlock BuildNote(string text) => new()
-    {
-        Text = text,
-        TextWrapping = TextWrapping.Wrap,
-        Margin = new Thickness(0, 0, 0, SettingsWindow.Gap)
-    };
 }

@@ -26,6 +26,7 @@ internal sealed class FakeFocusSource : IFocusSource
     public event Action? Moved;
 
     public bool IsWatched => Moved != null;
+    public int ControlReadCount { get; private set; }
 
     public void MoveTo(int field)
     {
@@ -43,7 +44,11 @@ internal sealed class FakeFocusSource : IFocusSource
     // As in a browser page or a WPF window, where every field shares one control of Windows.
     public void MoveWithinControlSilently(int field) => _field = field;
 
-    public nint FocusedControl(nint window) => _control;
+    public nint FocusedControl(nint window)
+    {
+        ControlReadCount++;
+        return _control;
+    }
 
     public void Check(nint window, bool styleOnly, Action<FieldAnswer> answer)
     {

@@ -19,6 +19,7 @@ public sealed record PetSettings
     public bool WalkInsideTaskbar { get; init; } = true;
     public bool ManualShield { get; init; }
     public bool GameGuard { get; init; } = true;
+    public bool AntiCheatSafeMode { get; init; }
     public AppList TerminalApps { get; init; } = DefaultApps.Terminals;
     public AppList ProtectedApps { get; init; } = DefaultApps.Protected;
     public AppList PasswordStyleOnlyApps { get; init; } = DefaultApps.PasswordStyleOnly;
