@@ -73,6 +73,7 @@ public sealed class SettingsStore : IDisposable
             [Key(nameof(PetSettings.SpanAllScreens))] = settings.SpanAllScreens,
             [Key(nameof(PetSettings.WalkInsideTaskbar))] = settings.WalkInsideTaskbar,
             [Key(nameof(PetSettings.ManualShield))] = settings.ManualShield,
+            [Key(nameof(PetSettings.GameGuard))] = settings.GameGuard,
             [Key(nameof(PetSettings.TerminalApps))] = ToArray(settings.TerminalApps),
             [Key(nameof(PetSettings.ProtectedApps))] = ToArray(settings.ProtectedApps),
             [Key(nameof(PetSettings.PasswordStyleOnlyApps))] = ToArray(settings.PasswordStyleOnlyApps)
@@ -113,6 +114,7 @@ public sealed class SettingsStore : IDisposable
             SpanAllScreens = Value(document, nameof(PetSettings.SpanAllScreens), defaults.SpanAllScreens),
             WalkInsideTaskbar = Value(document, nameof(PetSettings.WalkInsideTaskbar), defaults.WalkInsideTaskbar),
             ManualShield = Value(document, nameof(PetSettings.ManualShield), defaults.ManualShield),
+            GameGuard = Value(document, nameof(PetSettings.GameGuard), defaults.GameGuard),
             TerminalApps = Apps(document, nameof(PetSettings.TerminalApps), defaults.TerminalApps),
             ProtectedApps = Apps(document, nameof(PetSettings.ProtectedApps), defaults.ProtectedApps),
             PasswordStyleOnlyApps =

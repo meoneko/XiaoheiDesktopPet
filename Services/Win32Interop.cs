@@ -50,7 +50,7 @@ public static class Win32Interop
     }
 
     [DllImport("user32.dll", SetLastError = true)]
-    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+    internal static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
@@ -63,24 +63,24 @@ public static class Win32Interop
     private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);
 
     [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr GetTopWindow(IntPtr hWnd);
+    internal static extern IntPtr GetTopWindow(IntPtr hWnd);
 
     [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+    internal static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool IsWindowVisible(IntPtr hWnd);
+    internal static extern bool IsWindowVisible(IntPtr hWnd);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+    internal static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    internal static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -90,8 +90,8 @@ public static class Win32Interop
     private static extern short GetAsyncKeyState(int vKey);
 
     /// <summary>
-    /// Configures the WPF overlay window so it stays hidden from Alt+Tab,
-    /// sits above the Windows Taskbar, and never steals keyboard focus from user apps.
+    /// Configures the WPF overlay window so it stays hidden from Alt+Tab
+    /// and never steals keyboard focus from user apps.
     /// </summary>
     public static void ConfigureDesktopOverlayWindow(Window window)
     {
@@ -102,8 +102,6 @@ public static class Win32Interop
         int exStyle = GetWindowLong(handle, GWL_EXSTYLE);
         exStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
         SetWindowLong(handle, GWL_EXSTYLE, exStyle);
-
-        EnsureAboveTaskbar(window);
     }
 
     /// <summary>
@@ -168,12 +166,15 @@ public static class Win32Interop
         return lowestMenu;
     }
 
+    internal static bool IsCloaked(IntPtr hwnd)
+        => DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
+
     private static bool IsVisiblePopupMenu(IntPtr hwnd, StringBuilder classBuf)
     {
         if (!IsWindowVisible(hwnd))
             return false;
 
-        if (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+        if (IsCloaked(hwnd))
             return false;
 
         if (!GetWindowRect(hwnd, out RECT r) || r.Right - r.Left <= 4 || r.Bottom - r.Top <= 4)

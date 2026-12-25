@@ -7,8 +7,9 @@ namespace XiaoheiDesktopPet.Services;
 
 public sealed class RuntimeCoordinator
 {
-    private const double KeepOnTopIntervalSeconds = 0.15;
     private const double ProgressTickIntervalSeconds = 1;
+    private const double LongestStepSeconds = 0.017;
+    private const double LongestCatchUpSeconds = 0.1;
     private const double ShieldTextLift = 22;
     private static readonly Color ShieldTextColor = Color.FromRgb(115, 92, 200);
 
@@ -16,6 +17,7 @@ public sealed class RuntimeCoordinator
     private readonly IForegroundAppSource _foreground;
     private readonly PasswordFieldWatch _fields;
     private readonly KeyFilter _filter = new();
+    private readonly GameGuard _guard;
     private readonly IFrameClock _clock;
     private readonly ICharacterPackWatcher _packWatcher;
     private readonly Action<Action> _postToUiThread;
@@ -29,7 +31,6 @@ public sealed class RuntimeCoordinator
     private ITrayIcon? _trayIcon;
     private ISettingsWindow? _settingsWindow;
     private double _lastFrameSeconds;
-    private double _lastKeepOnTopSeconds;
     private double _lastProgressTickSeconds;
     private string? _shieldReason;
     private nint _levelWindow;
@@ -65,6 +66,7 @@ public sealed class RuntimeCoordinator
         _foreground = foreground;
         _fields = new PasswordFieldWatch(
             focus, foreground, () => settings.Current.PasswordStyleOnlyApps, time);
+        _guard = new GameGuard(foreground, () => settings.Current.GameGuard);
         _clock = clock;
         _packWatcher = packWatcher;
         _postToUiThread = postToUiThread;
@@ -125,6 +127,12 @@ public sealed class RuntimeCoordinator
         _packWatcher.ActivePackReloaded -= OnActivePackReloaded;
         _packWatcher.StopWatching();
         _foreground.Changed -= OnForegroundChanged;
+        _guard.Stop();
+        if (_stage != null)
+        {
+            _stage.OrderDisturbed -= RefreshGuard;
+        }
+
         _foreground.Dispose();
         _fields.Changed -= OnFieldChanged;
         _fields.Stop();
@@ -166,6 +174,7 @@ public sealed class RuntimeCoordinator
             else
             {
                 _stage.Show();
+                RefreshGuard();
             }
         });
     }
@@ -191,6 +200,7 @@ public sealed class RuntimeCoordinator
             }
 
             _stage?.Show();
+            RefreshGuard();
             World.SpawnFloatingText(
                 World.MainCat.X, World.MainCat.HeadTopY - 22, "Mình đang ở đây!", Color.FromRgb(56, 132, 198));
         });
@@ -233,6 +243,11 @@ public sealed class RuntimeCoordinator
         }
 
         World.Sound.Apply(current);
+        if (current.GameGuard != previous.GameGuard)
+        {
+            RefreshGuard();
+        }
+
         if (!current.PasswordStyleOnlyApps.Equals(previous.PasswordStyleOnlyApps))
         {
             _fields.Recheck();
@@ -391,7 +406,12 @@ public sealed class RuntimeCoordinator
         _packWatcher.StartWatching();
 
         _lastFrameSeconds = _clock.ElapsedSeconds;
-        _lastKeepOnTopSeconds = _lastFrameSeconds;
+        if (_stage != null)
+        {
+            _stage.OrderDisturbed += RefreshGuard;
+        }
+
+        _guard.Start(_stage, _lastFrameSeconds);
         _clock.Start(OnFrame);
     }
 
@@ -407,7 +427,8 @@ public sealed class RuntimeCoordinator
             RefreshInputLevel();
         }
 
-        if (_stage is { IsVisible: false })
+        _guard.Tick(now);
+        if ((_stage is { IsVisible: false }) || !_guard.IsFrameDue(now))
         {
             return;
         }
@@ -422,29 +443,41 @@ public sealed class RuntimeCoordinator
         // With no stage the world still advances, otherwise its key throttle would swallow every press.
         if (_stage == null)
         {
-            World.Step(dt);
+            Advance(dt);
             return;
-        }
-
-        // Keep pet at the outermost topmost layer (above all apps & Taskbar),
-        // automatically yielding right underneath any open taskbar/tray popup menu.
-        if (now - _lastKeepOnTopSeconds > KeepOnTopIntervalSeconds)
-        {
-            _lastKeepOnTopSeconds = now;
-            _stage.KeepOnTop();
         }
 
         Point cursor = _stage.CursorPosition;
         World.CursorPos = cursor;
         _stage.HandlePolledInput(cursor);
-        World.Step(dt);
-        _stage.Redraw();
+        Advance(dt);
+        if (!_guard.IsStageCovered)
+        {
+            _stage.Redraw();
+        }
     }
+
+    // Stepped as at 60 FPS, so drawing less often changes neither the speed nor the damping of anything.
+    private void Advance(double seconds)
+    {
+        double elapsed = Math.Min(seconds, LongestCatchUpSeconds);
+        int steps = (int)Math.Ceiling(elapsed / LongestStepSeconds);
+        for (int step = 0; step < steps; step++)
+        {
+            World.Step(elapsed / steps);
+        }
+    }
+
+    private void RefreshGuard() => _guard.Refresh(_clock.ElapsedSeconds);
 
     private void OnForegroundChanged()
     {
         _fields.Recheck();
-        _postToUiThread(RefreshInputLevel);
+        _postToUiThread(() =>
+        {
+            RefreshGuard();
+            RefreshInputLevel();
+        });
     }
 
     private void OnFieldChanged()

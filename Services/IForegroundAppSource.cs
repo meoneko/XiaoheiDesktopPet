@@ -11,5 +11,7 @@ public interface IForegroundAppSource : IDisposable
     // Safe to call from any thread.
     ForegroundApp Describe(nint window);
 
+    WindowShape Shape(nint window);
+
     void Start();
 }

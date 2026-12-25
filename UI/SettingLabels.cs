@@ -41,6 +41,8 @@ public static class SettingLabels
     public const string AboveTaskbar = "Đứng mép trên thanh Taskbar";
 
     public const string Typing = "Số lần gõ phím";
+    public const string GameGuard = "Game Guard (khi mở toàn màn hình)";
+    public const string GameGuardSwitch = "Giảm còn 30 FPS và không tự đẩy lên trên khi có ứng dụng toàn màn hình";
 
     private const string ProgressFile = "Tệp tiến độ (số lần gõ phím)";
 

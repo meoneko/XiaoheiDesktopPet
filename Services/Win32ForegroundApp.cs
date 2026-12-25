@@ -64,6 +64,8 @@ public sealed class Win32ForegroundApp : IForegroundAppSource
         return new ForegroundApp(name, windowClass.ToString() == ClassicConsoleClass);
     }
 
+    public WindowShape Shape(nint window) => Win32Screen.ShapeOf(window);
+
     public void Dispose()
     {
         if (_eventHook != IntPtr.Zero)

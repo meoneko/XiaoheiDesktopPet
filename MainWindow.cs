@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Interop;
 using Microsoft.Win32;
 using XiaoheiDesktopPet.Controls;
 using XiaoheiDesktopPet.Engine;
@@ -24,6 +25,7 @@ public sealed class MainWindow : Window, IDesktopStage
     private Point _pointerDownPos;
     private bool _pointerMovedBeyondThreshold;
     private bool _isClosingForExit;
+    private Action? _orderDisturbed;
 
     public MainWindow(PetWorld world, SettingsStore settings, Action openSettings)
     {
@@ -54,7 +56,7 @@ public sealed class MainWindow : Window, IDesktopStage
         _stage.MouseRightButtonUp += OnStageMouseRightButtonUp;
 
         Loaded += OnWindowLoaded;
-        Deactivated += (_, _) => Win32Interop.EnsureAboveTaskbar(this);
+        Deactivated += (_, _) => _orderDisturbed?.Invoke();
         Closing += OnWindowClosing;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
@@ -84,6 +86,12 @@ public sealed class MainWindow : Window, IDesktopStage
         _bubbleMenu.ShowNear(new Point(_world.MainCat.X, _world.MainCat.CenterY), ActualWidth, ActualHeight);
     }
 
+    event Action? IDesktopStage.OrderDisturbed
+    {
+        add => _orderDisturbed += value;
+        remove => _orderDisturbed -= value;
+    }
+
     bool IDesktopStage.IsVisible => Visibility == Visibility.Visible;
 
     Point IDesktopStage.CursorPosition => Win32Interop.GetCursorPositionInDips(this);
@@ -94,11 +102,7 @@ public sealed class MainWindow : Window, IDesktopStage
         Show();
     }
 
-    void IDesktopStage.Show()
-    {
-        Show();
-        Win32Interop.EnsureAboveTaskbar(this);
-    }
+    void IDesktopStage.Show() => Show();
 
     void IDesktopStage.Hide()
     {
@@ -113,6 +117,9 @@ public sealed class MainWindow : Window, IDesktopStage
     }
 
     void IDesktopStage.KeepOnTop() => Win32Interop.EnsureAboveTaskbar(this);
+
+    StageCover IDesktopStage.ReadCover()
+        => Win32Screen.CoverAbove(new WindowInteropHelper(this).Handle, _settings.Current.SpanAllScreens);
 
     void IDesktopStage.Redraw() => _stage.InvalidateVisual();
 

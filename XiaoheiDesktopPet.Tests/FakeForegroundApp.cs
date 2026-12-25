@@ -14,6 +14,8 @@ internal sealed class FakeForegroundApp : IForegroundAppSource
         [FirstWindow] = new ForegroundApp("notepad", IsClassicConsole: false)
     };
 
+    private readonly Dictionary<nint, WindowShape> _shapes = new();
+
     public nint Window { get; private set; } = FirstWindow;
     public int StartCount { get; private set; }
     public int DisposeCount { get; private set; }
@@ -37,6 +39,10 @@ internal sealed class FakeForegroundApp : IForegroundAppSource
     public void SwitchSilently(nint window) => Window = window;
 
     public ForegroundApp Describe(nint window) => _windows.GetValueOrDefault(window);
+
+    public void Resize(nint window, WindowShape shape) => _shapes[window] = shape;
+
+    public WindowShape Shape(nint window) => _shapes.GetValueOrDefault(window);
 
     public void Start() => StartCount++;
 

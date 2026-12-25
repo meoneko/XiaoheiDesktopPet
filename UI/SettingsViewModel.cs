@@ -56,6 +56,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         set => _settings.Update(settings => settings with { ManualShield = value });
     }
 
+    public bool GameGuard
+    {
+        get => _settings.Current.GameGuard;
+        set => _settings.Update(settings => settings with { GameGuard = value });
+    }
+
     public string DataRoot => _settings.DataRoot;
 
     public string? SaveWarning => _settings.LoadOutcome is FileLoadOutcome.NewerVersion or FileLoadOutcome.Inaccessible
@@ -218,6 +224,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         }
         Announce(nameof(KeyboardReaction));
         Announce(nameof(ManualShield));
+        Announce(nameof(GameGuard));
         TerminalApps.Refresh();
         ProtectedApps.Refresh();
         PasswordStyleOnlyApps.Refresh();

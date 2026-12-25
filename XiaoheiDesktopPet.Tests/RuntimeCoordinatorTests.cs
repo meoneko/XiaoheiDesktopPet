@@ -103,13 +103,14 @@ public sealed class RuntimeCoordinatorTests : IDisposable
     public void Stage_is_raised_at_most_once_every_150_ms()
     {
         StartCoordinator();
+        int raisedAtStart = _stage.KeepOnTopCount;
 
         for (int frame = 0; frame < 4; frame++)
         {
             _clock.Tick(0.1);
         }
 
-        Assert.Equal(2, _stage.KeepOnTopCount);
+        Assert.Equal(2, _stage.KeepOnTopCount - raisedAtStart);
     }
 
     [Fact]
