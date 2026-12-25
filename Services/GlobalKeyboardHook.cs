@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 namespace XiaoheiDesktopPet.Services;
 
 /// <summary>
-/// Lightweight low-level Windows keyboard hook (WH_KEYBOARD_LL) used solely to trigger
-/// cute pet bounce animations and optional typing sound effects while the user works.
+/// Lightweight low-level Windows keyboard hook (WH_KEYBOARD_LL) used for the pet's
+/// bounce animations, the optional typing sounds and the daily typing count.
 /// Never records, logs, or transmits keystrokes.
 /// </summary>
 public sealed class GlobalKeyboardHook : IKeyboardInput

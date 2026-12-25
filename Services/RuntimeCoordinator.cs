@@ -8,6 +8,7 @@ namespace XiaoheiDesktopPet.Services;
 public sealed class RuntimeCoordinator
 {
     private const double KeepOnTopIntervalSeconds = 0.15;
+    private const double ProgressTickIntervalSeconds = 1;
 
     private readonly IKeyboardInput _keyboard;
     private readonly IFrameClock _clock;
@@ -18,16 +19,21 @@ public sealed class RuntimeCoordinator
     private readonly Func<RuntimeCoordinator, ITrayIcon> _createTrayIcon;
     private readonly Func<RuntimeCoordinator, ISettingsWindow> _createSettingsWindow;
     private readonly PetStudioLauncher _studioLauncher = new();
+    // Cached, so a key press allocates no new delegate inside the keyboard hook callback.
+    private readonly Action _reactToKeyPress;
 
     private IDesktopStage? _stage;
     private ITrayIcon? _trayIcon;
     private ISettingsWindow? _settingsWindow;
     private double _lastFrameSeconds;
     private double _lastKeepOnTopSeconds;
+    private double _lastProgressTickSeconds;
     private bool _isStopped;
 
     public PetWorld World { get; }
     public SettingsStore Settings { get; }
+    public ProgressStore Progress { get; }
+    public TypingProgress Typing { get; }
     public StageMode StageMode { get; } = StageMode.DesktopOnly;
 
     public event Action? SkinsChanged;
@@ -37,6 +43,8 @@ public sealed class RuntimeCoordinator
         IFrameClock clock,
         ICharacterPackWatcher packWatcher,
         SettingsStore settings,
+        ProgressStore progress,
+        TimeProvider time,
         Action<Action> postToUiThread,
         Action shutdownApplication,
         Func<RuntimeCoordinator, IDesktopStage>? createStage,
@@ -53,8 +61,11 @@ public sealed class RuntimeCoordinator
         _createSettingsWindow = createSettingsWindow;
 
         Settings = settings;
+        Progress = progress;
+        Typing = new TypingProgress(progress, time);
         World = new PetWorld(settings.Current.MiniCount) { CurrentSkinIndex = SkinIndexOf(settings.Current.SkinId) };
         ApplyInputAndSound(settings.Current);
+        _reactToKeyPress = ReactToKeyPress;
         // Subscribed before any stage or menu, so they redraw from an already updated world.
         settings.Changed += OnSettingsChanged;
     }
@@ -66,7 +77,7 @@ public sealed class RuntimeCoordinator
             _stage = _createStage?.Invoke(this);
             _settingsWindow = _createSettingsWindow(this);
             _trayIcon = _createTrayIcon(this);
-            ShowSettingsNotice(_trayIcon);
+            ShowLoadNotices(_trayIcon);
             if (_stage == null)
             {
                 StartServices();
@@ -89,6 +100,8 @@ public sealed class RuntimeCoordinator
         _isStopped = true;
         Settings.Changed -= OnSettingsChanged;
         Settings.Dispose();
+        Typing.Save();
+        Progress.Dispose();
         _clock.Dispose();
         _packWatcher.AvailablePacksChanged -= OnAvailablePacksChanged;
         _packWatcher.ActivePackReloaded -= OnActivePackReloaded;
@@ -210,12 +223,18 @@ public sealed class RuntimeCoordinator
         return 0;
     }
 
-    private void ShowSettingsNotice(ITrayIcon trayIcon)
+    // One balloon, because a second one can replace the first before it is read.
+    private void ShowLoadNotices(ITrayIcon trayIcon)
     {
-        string? notice = SettingLabels.LoadNotice(Settings.LoadOutcome);
-        if (notice != null)
+        string?[] notices =
         {
-            trayIcon.ShowNotice(notice);
+            SettingLabels.LoadNotice(Settings.LoadOutcome),
+            SettingLabels.ProgressLoadNotice(Progress.LoadOutcome)
+        };
+        string text = string.Join("\n", notices.OfType<string>());
+        if (text.Length > 0)
+        {
+            trayIcon.ShowNotice(text);
         }
     }
 
@@ -252,12 +271,18 @@ public sealed class RuntimeCoordinator
 
     private void OnFrame()
     {
+        double now = _clock.ElapsedSeconds;
+        if (now - _lastProgressTickSeconds >= ProgressTickIntervalSeconds)
+        {
+            _lastProgressTickSeconds = now;
+            Typing.Tick();
+        }
+
         if (_stage is { IsVisible: false })
         {
             return;
         }
 
-        double now = _clock.ElapsedSeconds;
         double dt = now - _lastFrameSeconds;
         _lastFrameSeconds = now;
         if (dt <= 0)
@@ -289,7 +314,14 @@ public sealed class RuntimeCoordinator
 
     private void OnKeyPressed()
     {
-        _postToUiThread(World.OnGlobalKeyPressed);
+        _postToUiThread(_reactToKeyPress);
+    }
+
+    // Counted here, because the world drops presses that come too close together.
+    private void ReactToKeyPress()
+    {
+        Typing.CountKey();
+        World.OnGlobalKeyPressed();
     }
 
     private void OnAvailablePacksChanged(object? sender, EventArgs e)

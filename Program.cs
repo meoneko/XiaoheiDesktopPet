@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 using XiaoheiDesktopPet.UI;
@@ -42,6 +43,8 @@ public static class Program
             new WpfFrameClock(),
             SpritePackLoader.Manager,
             new SettingsStore(dataRoot, new TimerDebounceScheduler()),
+            new ProgressStore(dataRoot, new TimerDebounceScheduler()),
+            TimeProvider.System,
             action => app.Dispatcher.BeginInvoke(action),
             app.Shutdown,
             runtime => desktopStage = new MainWindow(runtime.World, runtime.Settings, runtime.OpenSettings),
@@ -53,6 +56,8 @@ public static class Program
         instance.OnSecondLaunch(coordinator.BringForward);
         // Windows logging off ends the app without the tray's Exit item.
         app.SessionEnding += (_, _) => coordinator.Stop();
+        // .NET keeps the time zone it first read, so days would turn at the old midnight after a zone change.
+        SystemEvents.TimeChanged += (_, _) => TimeZoneInfo.ClearCachedData();
         app.Run();
     }
 

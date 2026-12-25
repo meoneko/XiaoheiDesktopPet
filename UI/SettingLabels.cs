@@ -23,7 +23,20 @@ public static class SettingLabels
     public const string InsideTaskbar = "Ngồi ngay trên thanh Taskbar (Taskbar Pet)";
     public const string AboveTaskbar = "Đứng mép trên thanh Taskbar";
 
+    public const string Typing = "Số lần gõ phím";
+
+    private const string ProgressFile = "Tệp tiến độ (số lần gõ phím)";
+
     public static string MiniCountValue(int count) => $"{count} bé";
+
+    public static string? ProgressLoadNotice(FileLoadOutcome outcome) => outcome switch
+    {
+        FileLoadOutcome.RestoredFromBackup => $"{ProgressFile} bị lỗi. Đã khôi phục từ bản sao lưu.",
+        FileLoadOutcome.LostWithoutBackup => $"{ProgressFile} bị lỗi, không có bản sao lưu. Đếm lại từ 0.",
+        FileLoadOutcome.NewerVersion => $"{ProgressFile} do phiên bản mới hơn tạo ra. Số đếm lần này không được lưu.",
+        FileLoadOutcome.Inaccessible => $"Không mở được {ProgressFile.ToLowerInvariant()}. Số đếm lần này không được lưu.",
+        _ => null
+    };
 
     public static string? LoadNotice(FileLoadOutcome outcome) => outcome switch
     {

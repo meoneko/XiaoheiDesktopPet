@@ -15,7 +15,7 @@ public sealed class SettingsWindow : Window
     private const double SmallestWidth = 300;
     private const double SmallestHeight = 200;
     private const double PageMargin = 16;
-    private const double Gap = 8;
+    internal const double Gap = 8;
     private const double CountTextWidth = 40;
     private const double ButtonWidth = 96;
     private const double ButtonPadding = 4;
@@ -30,9 +30,12 @@ public sealed class SettingsWindow : Window
         Visibility = Visibility.Collapsed
     };
 
-    public SettingsWindow(SettingsViewModel model)
+    private readonly TypingViewModel _typing;
+
+    public SettingsWindow(SettingsViewModel model, TypingViewModel typing)
     {
         _model = model;
+        _typing = typing;
         Title = $"{SettingLabels.Settings} - Xiaohei Desktop Pet";
         Width = InitialWidth;
         SizeToContent = SizeToContent.Height;
@@ -84,6 +87,7 @@ public sealed class SettingsWindow : Window
             sections,
             "Bàn phím",
             BuildCheckBox(SettingLabels.KeyboardReaction, nameof(SettingsViewModel.KeyboardReaction)));
+        AddSection(sections, SettingLabels.Typing, new TypingSectionView(_typing));
         AddSection(sections, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));
         AddSection(sections, SettingLabels.ScreenSpan, BuildChoices(_model.ScreenSpans));
         AddSection(sections, SettingLabels.TaskbarPosition, BuildChoices(_model.TaskbarPositions));
@@ -206,7 +210,7 @@ public sealed class SettingsWindow : Window
         return panel;
     }
 
-    private static Button BuildButton(string text, Action onClick)
+    internal static Button BuildButton(string text, Action onClick)
     {
         var button = new Button
         {
@@ -219,7 +223,7 @@ public sealed class SettingsWindow : Window
         return button;
     }
 
-    private static DockPanel BuildWarning(string text)
+    internal static DockPanel BuildWarning(string text)
     {
         UIElement icon = VectorIconElement.Create(
             VectorIcons.IconWarning, SystemColors.ControlTextColor, WarningIconSize, new Thickness(0, 0, Gap, 0));

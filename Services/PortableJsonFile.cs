@@ -7,9 +7,11 @@ namespace XiaoheiDesktopPet.Services;
 
 public sealed class PortableJsonFile : IDisposable
 {
-    private const string VersionProperty = "schemaVersion";
+    public const string VersionProperty = "schemaVersion";
+
     private static readonly TimeSpan WriteDelay = TimeSpan.FromMilliseconds(500);
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+    private static readonly JsonDocumentOptions NoDuplicates = new() { AllowDuplicateProperties = false };
 
     private enum FileState { Missing, Valid, Corrupt, Newer, Inaccessible }
 
@@ -17,16 +19,19 @@ public sealed class PortableJsonFile : IDisposable
     private readonly string _backupPath;
     private readonly int _schemaVersion;
     private readonly IDebounceScheduler _scheduler;
+    private readonly bool _keepsUnknownContent;
     private readonly object _gate = new();
     private JsonObject? _pending;
     private bool _isReadOnly;
 
-    public PortableJsonFile(string path, int schemaVersion, IDebounceScheduler scheduler)
+    public PortableJsonFile(
+        string path, int schemaVersion, IDebounceScheduler scheduler, bool keepsUnknownContent = false)
     {
         _path = path;
         _backupPath = path + ".bak";
         _schemaVersion = schemaVersion;
         _scheduler = scheduler;
+        _keepsUnknownContent = keepsUnknownContent;
     }
 
     public FileLoadOutcome Load(out JsonObject? document)
@@ -165,7 +170,9 @@ public sealed class PortableJsonFile : IDisposable
         document = null;
         try
         {
-            if (JsonNode.Parse(File.ReadAllText(path)) is not JsonObject parsed
+            string text = File.ReadAllText(path);
+            JsonDocumentOptions options = _keepsUnknownContent ? NoDuplicates : default;
+            if (JsonNode.Parse(text, documentOptions: options) is not JsonObject parsed
                 || parsed[VersionProperty] is not JsonValue value
                 || !value.TryGetValue(out int version)
                 || (version < 1))
@@ -176,6 +183,12 @@ public sealed class PortableJsonFile : IDisposable
             if (version > _schemaVersion)
             {
                 return FileState.Newer;
+            }
+
+            // Throws for text anywhere in the file that could not be written back.
+            if (_keepsUnknownContent)
+            {
+                _ = parsed.ToJsonString();
             }
 
             document = parsed;

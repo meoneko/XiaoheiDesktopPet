@@ -39,6 +39,7 @@ public sealed class SettingsWindowTests : IDisposable
             Assert.Contains("Tắt tiếng (Mute)", names);
             Assert.Contains("Số lượng bé nhỏ (3–12)", names);
             Assert.Contains("Mở thư mục", names);
+            Assert.Contains("Số lần gõ phím", names);
         });
     }
 
@@ -106,7 +107,10 @@ public sealed class SettingsWindowTests : IDisposable
                 () => _skins,
                 () => _skins.FirstOrDefault(skin => skin.Id == store.Current.SkinId) ?? _skins[0],
                 new FakeProcessStarter());
-            var window = new SettingsWindow(model);
+            using var progress = new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler());
+            using var typing = new TypingViewModel(
+                new TypingProgress(progress, new FakeTimeProvider()), progress.LoadOutcome);
+            var window = new SettingsWindow(model, typing);
             StaThread.Pump();
 
             assert(window, model, store);

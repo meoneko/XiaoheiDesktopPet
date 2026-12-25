@@ -21,6 +21,8 @@ public sealed class RuntimeCoordinatorTests : IDisposable
     private readonly FakeSettingsWindow _settingsWindow = new();
     private readonly Queue<Action> _uiQueue = new();
     private readonly TemporaryDirectory _dataRoot = new();
+    private readonly ManualDebounceScheduler _progressScheduler = new();
+    private readonly FakeTimeProvider _time = new();
     private int _shutdownCount;
 
     public void Dispose() => _dataRoot.Dispose();
@@ -368,7 +370,85 @@ public sealed class RuntimeCoordinatorTests : IDisposable
         Assert.Equal("calico", shownWhenHeard);
     }
 
+    [Fact]
+    public void Every_key_press_is_counted_even_those_the_pet_does_not_react_to()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+        TickFrames(2);
+
+        _keyboard.Press();
+        _keyboard.Press();
+        _keyboard.Press();
+
+        Assert.Equal(0, coordinator.Typing.Today);
+        RunUiQueue();
+        Assert.Equal(3, coordinator.Typing.Today);
+        Assert.Single(KeyPops(coordinator));
+    }
+
+    [Fact]
+    public void Typing_is_counted_and_written_while_the_pet_is_hidden()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+        coordinator.ToggleStageVisibility();
+        _keyboard.Press();
+        RunUiQueue();
+
+        _time.Advance(TimeSpan.FromSeconds(30));
+        _clock.Tick(30);
+        _progressScheduler.Flush();
+
+        Assert.Equal(1, OpenTyping().Total);
+    }
+
+    [Fact]
+    public void Exit_writes_counts_that_were_still_waiting()
+    {
+        RuntimeCoordinator coordinator = StartCoordinator();
+        _keyboard.Press();
+        RunUiQueue();
+        TickFrames(1);
+        Assert.False(File.Exists(_dataRoot.File("progress.json")));
+
+        coordinator.Exit();
+        RunUiQueue();
+
+        Assert.Equal(1, OpenTyping().Total);
+    }
+
+    [Fact]
+    public void Problems_in_both_files_are_reported_together_and_each_names_its_data()
+    {
+        File.WriteAllText(_dataRoot.File("settings.json"), "{ broken");
+        File.WriteAllText(_dataRoot.File("progress.json"), "{ \"schemaVersion\": 99 }");
+
+        StartCoordinator();
+
+        string notice = Assert.Single(_tray.Notices);
+        Assert.Contains("Tệp cài đặt bị lỗi", notice);
+        Assert.Contains("Tệp tiến độ (số lần gõ phím) do phiên bản mới hơn", notice);
+        // Windows cuts a longer balloon off.
+        Assert.True(notice.Length <= 255, notice);
+    }
+
+    [Theory]
+    [InlineData("{ broken", "Đã khôi phục từ bản sao lưu")]
+    [InlineData("{ \"schemaVersion\": 99 }", "phiên bản mới hơn")]
+    public void A_progress_file_problem_shows_a_short_notice(string content, string expected)
+    {
+        File.WriteAllText(_dataRoot.File("progress.json.bak"), "{ \"schemaVersion\": 1 }");
+        File.WriteAllText(_dataRoot.File("progress.json"), content);
+
+        StartCoordinator();
+
+        string notice = Assert.Single(_tray.Notices);
+        Assert.StartsWith("Tệp tiến độ (số lần gõ phím)", notice);
+        Assert.Contains(expected, notice);
+    }
+
     private SettingsStore OpenStore() => new(_dataRoot.Path, new ManualDebounceScheduler());
+
+    private TypingProgress OpenTyping() => new(new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()), _time);
 
     private void SaveSettings(Func<PetSettings, PetSettings> change)
     {
@@ -394,6 +474,8 @@ public sealed class RuntimeCoordinatorTests : IDisposable
             _clock,
             _packs,
             settings,
+            new ProgressStore(_dataRoot.Path, _progressScheduler),
+            _time,
             _uiQueue.Enqueue,
             () => _shutdownCount++,
             createStage,
