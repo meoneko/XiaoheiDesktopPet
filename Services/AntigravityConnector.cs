@@ -6,6 +6,7 @@ namespace XiaoheiDesktopPet.Services;
 
 public sealed class AntigravityConnector : ToolConnector
 {
+    private const string DataName = ".gemini";
     private const string ConfigName = "hooks.json";
     private const string GroupName = "xiaohei-desktop-pet";
     private const string ToolEvent = "PostToolUse";
@@ -15,8 +16,10 @@ public sealed class AntigravityConnector : ToolConnector
 
     private static readonly char[] ExpandedByCmd = { '%', '!' };
 
+    // Only the two shapes Command writes. Anything looser could take a program chained in front for a part of
+    // our path, and a repair would then cut it off.
     private static readonly Regex OwnCommand = new(
-        @"\A(?:@?""(?<exe>[^""\0]+)""|(?<exe>[^\s""\0]+)) "
+        @"\A(?:@""(?<exe>[^""\0]+)""|(?<exe>[\p{L}\p{Nd}\\:._~\-]+)) "
         + $"{HookRelay.Switch} {HookRelay.SourceOption} {AntigravityPayload.Source} "
         + $@"{AntigravityPayload.EventOption} (?<event>[A-Za-z]+)\z");
 
@@ -39,7 +42,7 @@ public sealed class AntigravityConnector : ToolConnector
     {
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string data = Path.Combine(profile, ".gemini");
+        string data = Path.Combine(profile, DataName);
         return new AntigravityConnector(
             ConfigDirectoryFrom(profile),
             Environment.ProcessPath ?? string.Empty,
@@ -57,7 +60,7 @@ public sealed class AntigravityConnector : ToolConnector
 
     // Null rather than a folder that depends on where the pet was started.
     public static string? ConfigDirectoryFrom(string userProfile)
-        => Path.IsPathFullyQualified(userProfile) ? Path.Combine(userProfile, ".gemini", "config") : null;
+        => Path.IsPathFullyQualified(userProfile) ? Path.Combine(userProfile, DataName, "config") : null;
 
     protected override bool CanBeCommand => base.CanBeCommand && !HasUnsafePath;
 
@@ -75,8 +78,6 @@ public sealed class AntigravityConnector : ToolConnector
     protected override ConnectorSnapshot Describe(byte[] content, Version? version)
     {
         var own = _hooks.Own(content);
-        // Also the check that every event we would add to has the expected shape.
-        Connected(content, version);
         string? elsewhere = own
             .Select(hook => OwnParts(hook.Command)?.Exe)
             .FirstOrDefault(exe => (exe != null) && !CommandHooks.IsSamePath(exe, ExePath));
@@ -85,8 +86,8 @@ public sealed class AntigravityConnector : ToolConnector
         {
             state = ConnectorState.OtherFolder;
         }
-        else if (AntigravityPayload.Events.All(
-            name => own.Any(hook => (hook.Event == name) && (hook.Reports == name))))
+        // Connecting again changes nothing. It also checks the shape of what it would add to.
+        else if ((own.Count > 0) && (Connected(content, version) == content))
         {
             state = ConnectorState.Connected;
         }
@@ -99,14 +100,28 @@ public sealed class AntigravityConnector : ToolConnector
         };
     }
 
-    // The command names the event, because not every version puts it in the payload.
+    // The command names the event, because not every version puts it in the payload. With no program path a
+    // command of ours could not be told apart from nothing, and adding would never end.
     protected override byte[] Connected(byte[] content, Version? version)
-        => _hooks.Add(content, AntigravityPayload.Events, GroupName, NewItem, MovedCommand);
+        => ExePath.Length == 0
+            ? content
+            : _hooks.Add(content, AntigravityPayload.Events, GroupName, NewItem, MovedCommand);
 
     protected override bool HasOwn(byte[] content) => _hooks.Own(content).Count > 0;
 
+    // Both are connected first, so a pet that has moved since still finds the file from before.
     protected override bool IsConnectingOf(byte[] original, byte[] connected)
-        => Connected(original, null).AsSpan().SequenceEqual(connected);
+    {
+        try
+        {
+            return Connected(original, null).AsSpan().SequenceEqual(Connected(connected, null));
+        }
+        catch (InvalidDataException)
+        {
+            // Changed into a shape nothing can be added to, which must not stop the removing.
+            return false;
+        }
+    }
 
     protected override byte[] Removed(byte[] content, byte[]? before) => _hooks.Remove(content, before);
 

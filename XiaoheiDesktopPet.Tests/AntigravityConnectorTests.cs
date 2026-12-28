@@ -188,6 +188,10 @@ public sealed class AntigravityConnectorTests : IDisposable
     [InlineData("cmd /c XiaoheiDesktopPet.exe --hook --source antigravity --event Stop")]
     [InlineData("@\"C:\\x\\other.exe\" --hook --source antigravity --event Stop")]
     [InlineData("XiaoheiDesktopPet.exe --hook --source antigravity")]
+    // The user's own program chained in front, which a repair would cut off.
+    [InlineData(@"C:\me\log.exe&C:\p\XiaoheiDesktopPet.exe --hook --source antigravity --event Stop")]
+    [InlineData(@"log.cmd>C:\p\XiaoheiDesktopPet.exe --hook --source antigravity --event Stop")]
+    [InlineData("\"del x & C:\\p\\XiaoheiDesktopPet.exe\" --hook --source antigravity --event Stop")]
     public void A_hook_that_only_looks_like_ours_is_never_touched(string command)
     {
         var theirs = new JsonObject
@@ -220,6 +224,49 @@ public sealed class AntigravityConnectorTests : IDisposable
         Assert.All(Own(_rig.Document), entry => Assert.Equal(_rig.Command(entry.Event), (string?)entry.Hook["command"]));
         _rig.Connector().Disconnect();
         Assert.Equal(Plain, _rig.Text);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{ }")]
+    [InlineData("{\n}\n")]
+    public void Disconnecting_from_a_moved_pet_still_gives_back_what_was_there(string? original)
+    {
+        if (original != null)
+        {
+            _rig.Write(original);
+        }
+
+        _rig.Connector().Connect();
+        _rig.Exe = _rig.Root.File(Path.Combine("moved", "XiaoheiDesktopPet.exe"));
+
+        Assert.Equal(ConfigOutcome.Changed, _rig.Connector().Disconnect().Outcome);
+
+        Assert.Equal(original, File.Exists(_rig.ConfigPath) ? _rig.Text : null);
+    }
+
+    [Fact]
+    public void A_group_of_ours_the_user_broke_can_still_be_disconnected()
+    {
+        _rig.Write("{}");
+        _rig.Connector().Connect();
+        JsonObject edited = _rig.Document;
+        edited[Group]!["Stop"] = new JsonObject();
+        _rig.Write(edited.ToJsonString());
+
+        Assert.Equal(ConfigOutcome.Changed, _rig.Connector().Disconnect().Outcome);
+
+        Assert.Empty(Own(_rig.Document));
+    }
+
+    [Fact]
+    public void Without_a_program_path_nothing_loops_or_is_written()
+    {
+        _rig.Exe = string.Empty;
+
+        Assert.Equal(ConnectorState.NotConnected, _rig.Connector().Inspect().State);
+        Assert.Equal("{}\n", _rig.Connector().Snippet());
+        Assert.Equal(ConfigOutcome.Unsupported, _rig.Connector().Connect().Outcome);
     }
 
     [Fact]
@@ -262,6 +309,11 @@ public sealed class AntigravityConnectorTests : IDisposable
     [InlineData("\"hooks\"", ConfigOutcome.UnexpectedShape)]
     [InlineData("{ \"a\": {}, \"a\": {} }", ConfigOutcome.UnexpectedShape)]
     [InlineData("{ \"a\": { \"Stop\": [], \"Stop\": [] } }", ConfigOutcome.UnexpectedShape)]
+    // Removing this handler as ours would take the user's first command with it.
+    [InlineData(
+        "{ \"a\": { \"Stop\": [ { \"command\": \"user.exe\", "
+        + "\"command\": \"C:\\\\p\\\\XiaoheiDesktopPet.exe --hook --source antigravity --event Stop\" } ] } }",
+        ConfigOutcome.UnexpectedShape)]
     public void A_file_it_cannot_read_safely_is_left_as_it_is(string original, ConfigOutcome expected)
     {
         _rig.Write(original);

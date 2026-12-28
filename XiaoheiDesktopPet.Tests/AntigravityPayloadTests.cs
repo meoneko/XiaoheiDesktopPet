@@ -87,6 +87,16 @@ public sealed class AntigravityPayloadTests
         Assert.True((hook == null) || (hook.SessionId == "main"));
     }
 
+    [Fact]
+    public void A_subagent_working_elsewhere_does_not_rename_the_project()
+    {
+        RelayedHook? hook = Read(
+            "{\"conversationId\":\"child\",\"rootConversationId\":\"main\",\"workspacePaths\":[\"C:\\\\other\"]}",
+            "PostToolUse");
+
+        Assert.Equal(string.Empty, hook!.Folder);
+    }
+
     [Theory]
     [InlineData("\"conversationId\":\"c1\",\"rootConversationId\":\"c1\"", "c1")]
     [InlineData("\"conversationId\":\"c1\",\"rootConversationId\":\"\"", "c1")]

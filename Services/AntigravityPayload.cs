@@ -31,7 +31,9 @@ public static class AntigravityPayload
         // A subagent's loop ending says nothing about the turn the user is waiting for.
         if ((session.Length > 0) && !(isSubagent && (eventName == Stop)))
         {
-            hook = new RelayedHook(session, Relayed(root, eventName, isSubagent), Folder(root));
+            // A subagent's folder would rename the badge; an empty one leaves the name it has.
+            string folder = isSubagent ? string.Empty : Folder(root);
+            hook = new RelayedHook(session, Relayed(root, eventName, isSubagent), folder);
         }
 
         return true;

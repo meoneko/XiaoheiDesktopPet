@@ -75,10 +75,7 @@ internal sealed class AntigravityHooks
                 continue;
             }
 
-            if (items.Kind != JsonValueKind.Array)
-            {
-                throw new InvalidDataException($"Expected an array and found {items.Kind}.");
-            }
+            CommandHooks.Require(items, JsonValueKind.Array);
 
             content = text.Append(items, null, newItem(missing[0]));
         }
@@ -142,10 +139,7 @@ internal sealed class AntigravityHooks
 
     private IEnumerable<Found> Find(JsonText text)
     {
-        if (text.Root.Kind != JsonValueKind.Object)
-        {
-            throw new InvalidDataException($"Expected an object and found {text.Root.Kind}.");
-        }
+        CommandHooks.Require(text.Root, JsonValueKind.Object);
 
         foreach (JsonSpan group in text.Root.Items)
         {
@@ -178,7 +172,6 @@ internal sealed class AntigravityHooks
         }
     }
 
-    // The hooks of a matcher, or the item itself where there is none.
     private static IReadOnlyList<JsonSpan> HooksIn(JsonSpan item)
         => (item.Kind == JsonValueKind.Object) && (item.Member(HooksName) is { Kind: JsonValueKind.Array } list)
             ? list.Items
@@ -196,11 +189,17 @@ internal sealed class AntigravityHooks
             JsonElement hook = text.Value(span);
             bool isCommand = !hook.TryGetProperty(TypeName, out _)
                 || (CompanionEventReader.TryText(hook, TypeName, out string type) && (type == CommandName));
-            return isCommand
-                && CompanionEventReader.TryText(hook, CommandName, out string command)
-                && (_ownEvent(command) is string reports)
-                ? (command, reports)
-                : null;
+            if (!isCommand
+                || !CompanionEventReader.TryText(hook, CommandName, out string command)
+                || (_ownEvent(command) is not string reports))
+            {
+                return null;
+            }
+
+            // Throws for a name used twice: the other value is someone's, and would go with our hook.
+            span.MemberIndex(CommandName);
+            span.MemberIndex(TypeName);
+            return (command, reports);
         }
         catch (InvalidOperationException)
         {
@@ -209,7 +208,6 @@ internal sealed class AntigravityHooks
         }
     }
 
-    // Holds our hooks and nothing anyone else put there.
     private bool IsOurs(JsonText text, JsonSpan group)
         => group.Items.All(member => member.Kind == JsonValueKind.Array
             ? member.Items.All(item => HooksIn(item).All(hook => OwnCommand(text, hook) != null))

@@ -13,6 +13,10 @@ public sealed record ConnectorTexts(
     // Asked only once the tool has been found.
     Func<ConnectorSnapshot, IEnumerable<string>> Notes)
 {
-    public static ConnectorTexts For(ToolConnector connector)
-        => connector is AntigravityConnector ? AntigravityLabels.Texts : ConnectorLabels.ClaudeCode;
+    public static ConnectorTexts For(ToolConnector connector) => connector switch
+    {
+        ClaudeCodeConnector => ConnectorLabels.ClaudeCode,
+        AntigravityConnector => AntigravityLabels.Texts,
+        _ => throw new ArgumentOutOfRangeException(nameof(connector), connector, "No texts for this tool.")
+    };
 }
