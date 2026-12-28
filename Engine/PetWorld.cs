@@ -1607,7 +1607,7 @@ public sealed class PetWorld
             pet.State = PetState.Sleeping;
             pet.StateTimer = 6.0 + _rng.NextDouble() * 6.0;
         }
-        else if (roll < 0.94)
+        else if (roll < 0.94 && pet.TypingPoseSeconds <= 0)
         {
             pet.State = PetState.Flying;
             pet.Vy = -(220 + _rng.NextDouble() * 140);

@@ -156,6 +156,21 @@ public sealed class TypingPoseTests
         Assert.Equal(1, Cat.ScaleX);
     }
 
+    [Fact]
+    public void A_typing_cat_never_hops_on_its_own()
+    {
+        for (int choice = 0; choice < 500; choice++)
+        {
+            var world = new PetWorld();
+            world.MainCat.StateTimer = 0;
+            world.MainCat.TypingPoseSeconds = 1;
+
+            world.Step(Frame);
+
+            Assert.NotEqual(PetState.Flying, world.MainCat.State);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Skins))]
     public void Every_character_types_on_a_keyboard_with_alternating_paws(string skinId, double facing)
