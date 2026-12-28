@@ -9,9 +9,16 @@ public static class DataRoot
 
     public static string Resolve(string appDirectory, string localAppDataDirectory)
     {
-        string portable = Path.Combine(appDirectory, PortableFolderName);
-        return CanWrite(portable) ? portable : Path.Combine(localAppDataDirectory, FallbackFolderName);
+        string[] candidates = Candidates(appDirectory, localAppDataDirectory);
+        return CanWrite(candidates[0]) ? candidates[0] : candidates[1];
     }
+
+    public static string[] Candidates(string appDirectory, string localAppDataDirectory)
+        => new[]
+        {
+            Path.Combine(appDirectory, PortableFolderName),
+            Path.Combine(localAppDataDirectory, FallbackFolderName)
+        };
 
     private static bool CanWrite(string directory)
     {

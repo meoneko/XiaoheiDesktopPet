@@ -15,8 +15,8 @@ public sealed class CompanionServer : IDisposable
     public const int MaxBodyBytes = 64 * 1024;
     public const int MaxBodiesAtOnce = 8;
     public static readonly TimeSpan BodyDeadline = TimeSpan.FromSeconds(2);
+    public const string EventsPath = "/events";
 
-    private const string EventsPath = "/events";
     // Windows error codes for a port or prefix that someone else holds.
     private const int SharingViolation = 32;
     private const int AlreadyExists = 183;

@@ -5,8 +5,8 @@ namespace XiaoheiDesktopPet.Services;
 
 public static class CompanionEventReader
 {
-    private const int MaxSessionIdLength = 128;
-    private const int MaxProjectLength = 64;
+    public const int MaxSessionIdLength = 128;
+    public const int MaxProjectLength = 64;
 
     // False when the body is not an event. A name no table maps yet gives true and no event.
     public static bool TryRead(ReadOnlyMemory<byte> body, out CompanionEvent? received)
@@ -55,7 +55,7 @@ public static class CompanionEventReader
         }
     }
 
-    private static bool TryText(JsonElement root, string property, out string text)
+    public static bool TryText(JsonElement root, string property, out string text)
     {
         bool isText = root.TryGetProperty(property, out JsonElement value) && (value.ValueKind == JsonValueKind.String);
         text = isText ? value.GetString() ?? string.Empty : string.Empty;
