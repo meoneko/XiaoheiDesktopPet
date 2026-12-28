@@ -4,6 +4,12 @@ namespace XiaoheiDesktopPet.Services;
 
 public static class CompanionEventMap
 {
+    // Names the Antigravity relay makes up for what its payloads say without naming.
+    public const string Working = "Working";
+    public const string Finished = "Stop";
+    public const string Failed = "StopFailure";
+    public const string Leave = "Leave";
+
     // "manual" is for events sent by hand.
     private static readonly Dictionary<string, Dictionary<string, CompanionState>> Sources = new()
     {
@@ -28,6 +34,15 @@ public static class CompanionEventMap
             ["StopFailure"] = CompanionState.Error,
             ["Interrupt"] = CompanionState.Ended,
             ["SessionEnd"] = CompanionState.Ended
+        },
+        [AntigravityPayload.Source] = new()
+        {
+            ["PreInvocation"] = CompanionState.Thinking,
+            ["PostToolUse"] = CompanionState.Coding,
+            [Working] = CompanionState.Coding,
+            [Finished] = CompanionState.Done,
+            [Failed] = CompanionState.Error,
+            [Leave] = CompanionState.Ended
         }
     };
 

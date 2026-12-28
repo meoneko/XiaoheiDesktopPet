@@ -30,6 +30,9 @@ public static class ConnectorLabels
         "File này đang đặt disableAllHooks nên Claude Code không chạy hook nào cho tới khi bạn bỏ nó.";
     public const string NotThePetProgram =
         "Pet đang chạy qua dotnet.exe nên không có lệnh nào để cài. Hãy chạy XiaoheiDesktopPet.exe.";
+    public const string UnsafePath =
+        "Đường dẫn pet có dấu % hoặc ! nên cmd.exe có thể chạy nhầm chương trình khác. Hãy chuyển pet sang thư mục "
+        + "khác.";
     public const string ServerOff =
         "Máy chủ đang tắt: bật nhận trạng thái ở mục Trợ lý AI thì mới thấy huy hiệu.";
 
@@ -42,6 +45,9 @@ public static class ConnectorLabels
     public const string CanStillCopy = "Bạn vẫn có thể sao chép đoạn cấu hình rồi tự dán.";
 
     private const string LeftAlone = " File được giữ nguyên.";
+
+    public static ConnectorTexts ClaudeCode { get; } =
+        new(Title, NotFound, Reports, HooksDisabled, Problem, Refused, VersionNotes);
 
     public static string OtherPet(string path) => $"Pet đó: {path}";
 
@@ -61,6 +67,22 @@ public static class ConnectorLabels
         => backup == null ? "Đã kết nối, file cấu hình mới được tạo." : $"Đã kết nối. Bản cũ: {backup}";
 
     public static string Disconnected(string? backup) => $"Đã ngắt kết nối. Bản trước khi ngắt: {backup}";
+
+    private static IEnumerable<string> VersionNotes(ConnectorSnapshot found)
+    {
+        if (found.Version is not Version version)
+        {
+            yield return UnknownVersion;
+        }
+        else if (ClaudeCodeConnector.IsTooOld(version))
+        {
+            yield return TooOld(version);
+        }
+        else if (version < ClaudeCodeConnector.FirstWithInterrupt)
+        {
+            yield return NoInterrupt(version);
+        }
+    }
 
     public static string Problem(ConfigOutcome problem) => problem switch
     {

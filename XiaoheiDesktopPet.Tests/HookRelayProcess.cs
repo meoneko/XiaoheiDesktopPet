@@ -39,10 +39,18 @@ internal sealed class HookRelayProcess : IDisposable
     public Process StartProgram(string program, params string[] arguments)
         => Start(program, Array.Empty<(string, string)>(), arguments);
 
+    // cmd.exe with its command line exactly as given: the argument list would escape the quotes in it.
+    public Process StartShell(string commandLine)
+    {
+        ProcessStartInfo start = Redirected(Environment.GetEnvironmentVariable("ComSpec")!);
+        start.Arguments = commandLine;
+        return Process.Start(start)!;
+    }
+
     public Process Start((string Name, string Value)[] environment, params string[] arguments)
         => Start(Path.Combine(AppDirectory, "XiaoheiDesktopPet.exe"), environment, arguments);
 
-    private Process Start(string program, (string Name, string Value)[] environment, string[] arguments)
+    private ProcessStartInfo Redirected(string program)
     {
         var start = new ProcessStartInfo(program)
         {
@@ -52,12 +60,18 @@ internal sealed class HookRelayProcess : IDisposable
             RedirectStandardError = true,
             WorkingDirectory = Root
         };
+        start.Environment["USERPROFILE"] = Profile;
+        return start;
+    }
+
+    private Process Start(string program, (string Name, string Value)[] environment, string[] arguments)
+    {
+        ProcessStartInfo start = Redirected(program);
         foreach (string argument in arguments)
         {
             start.ArgumentList.Add(argument);
         }
 
-        start.Environment["USERPROFILE"] = Profile;
         foreach ((string name, string value) in environment)
         {
             start.Environment[name] = value;

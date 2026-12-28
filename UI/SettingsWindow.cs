@@ -32,15 +32,15 @@ public sealed class SettingsWindow : Window
 
     private readonly TypingViewModel _typing;
     private readonly CompanionViewModel _companion;
-    private readonly ConnectorViewModel? _claudeCode;
+    private readonly ConnectorViewModel[] _connectors;
 
     public SettingsWindow(
         SettingsViewModel model,
         TypingViewModel typing,
         CompanionViewModel companion,
-        ConnectorViewModel? claudeCode = null)
+        params ConnectorViewModel[] connectors)
     {
-        _claudeCode = claudeCode;
+        _connectors = connectors;
         _model = model;
         _typing = typing;
         _companion = companion;
@@ -103,9 +103,9 @@ public sealed class SettingsWindow : Window
             BuildCheckBox(SettingLabels.SafeModeSwitch, _model, nameof(SettingsViewModel.AntiCheatSafeMode)),
             BuildNote(SettingLabels.SafeModeNote));
         AddSection(sections, SettingLabels.Companion, new CompanionSectionView(_companion));
-        if (_claudeCode != null)
+        foreach (ConnectorViewModel connector in _connectors)
         {
-            AddSection(sections, ConnectorLabels.Title, new ConnectorSectionView(_claudeCode));
+            AddSection(sections, connector.Title, new ConnectorSectionView(connector));
         }
 
         AddSection(sections, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));

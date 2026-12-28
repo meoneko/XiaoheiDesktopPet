@@ -50,7 +50,7 @@ dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --
 
 ---
 
-## Theo dõi trợ lý AI (Claude Code)
+## Theo dõi trợ lý AI (Claude Code, Antigravity)
 
 Pet có thể hiện huy hiệu trạng thái cho các phiên Claude Code dùng file cấu hình này, tối đa bốn huy hiệu cùng lúc: đang nghĩ, đang viết mã, chờ duyệt, xong, lỗi.
 
@@ -79,6 +79,19 @@ Bấm **Ngắt kết nối** trước khi xoá hoặc chuyển thư mục chứa
 
 ---
 
+### Antigravity
+
+Mục **Antigravity** trong Cài đặt dùng cùng các nút và cùng quy tắc giữ file như trên. File được sửa là `%USERPROFILE%\.gemini\config\hooks.json`; theo [tài liệu hook của Antigravity](https://antigravity.google/docs/hooks/), ứng dụng Antigravity, Antigravity IDE và lệnh `agy` cùng đọc file này. Pet thêm một nhóm riêng tên `xiaohei-desktop-pet`, hoặc `xiaohei-desktop-pet-2` nếu tên đó đã có người dùng.
+
+- **Báo được:** đang nghĩ, đang viết mã, xong, lỗi. Huy hiệu tự mất khi bạn huỷ lượt, hoặc khi Antigravity đưa ra một lý do dừng pet chưa biết.
+- **Không báo được lúc chờ duyệt:** Antigravity không có sự kiện nào cho việc đó, nên không có huy hiệu chờ duyệt và không có chuông. Trong lúc chờ, huy hiệu vẫn ghi đang nghĩ hoặc đang viết mã rồi tự mất sau 3 phút.
+- **Hook chỉ nằm ở `PreInvocation`, `PostToolUse` và `Stop`.** Không có gì ở `PreToolUse`, nơi câu trả lời của hook quyết định việc cho chạy công cụ. Với ba sự kiện kia pet trả về đúng một đối tượng rỗng `{}`: không duyệt, không từ chối, không chèn gì vào cuộc trò chuyện. `Stop` cho phép hook yêu cầu chạy tiếp; pet không bao giờ yêu cầu.
+- **Lệnh nền còn chạy:** khi lượt dừng mà lệnh nền chưa xong, Antigravity coi là chưa xong, nên huy hiệu vẫn ghi đang viết mã. Nếu lệnh đó chạy mãi (ví dụ máy chủ phát triển), lượt đó không có chuông xong và huy hiệu tự mất sau 3 phút.
+- **Dữ liệu:** pet chỉ chuyển tiếp nguồn, mã phiên, tên sự kiện và tên thư mục đầu tiên của workspace. Câu bạn gõ, lệnh, kết quả công cụ và nội dung lỗi bị bỏ ngay.
+- **Đường dẫn của pet:** Antigravity chạy hook qua `cmd.exe`. Đường dẫn có khoảng trắng hoặc ký tự đặc biệt cần `agy` 1.5.8 trở lên (ứng dụng và IDE chưa rõ), nên tốt nhất đặt pet ở thư mục không có chúng. Đường dẫn có dấu `%` hoặc `!` thì pet không cài.
+
+---
+
 ## 🛠️ Cấu trúc dự án (để bạn dễ chỉnh sửa)
 
 | Thư mục / File | Vai trò |
@@ -92,7 +105,7 @@ Bấm **Ngắt kết nối** trước khi xoá hoặc chuyển thư mục chứa
 | `Services/GlobalKeyboardHook.cs` | Hook bàn phím `WH_KEYBOARD_LL` để pet nhảy theo nhịp gõ phím (không lưu phím). |
 | `Services/SoundSynthesizer.cs` | Chọn âm thanh và kênh (gõ phím, hiệu ứng, cảnh báo); `SoundWaves.cs` tự tổng hợp mẫu âm trong bộ nhớ, `AudioPlayer.cs` trộn và phát qua `waveOut`. |
 | `Services/TrayIconService.cs` | Biểu tượng & menu chuột phải ở Windows System Tray. |
-| `Services/ClaudeCodeConnector.cs` | Cài và gỡ hook trong cấu hình Claude Code; `ConfigFile.cs` lo bản sao và ghi an toàn, `JsonText.cs` sửa JSON tại chỗ. |
+| `Services/ToolConnector.cs` | Phần chung của việc cài và gỡ hook; `ClaudeCodeConnector.cs` và `AntigravityConnector.cs` lo từng công cụ, `ConfigFile.cs` lo bản sao và ghi an toàn, `JsonText.cs` sửa JSON tại chỗ. |
 | `Services/SkinLoader.cs` | Tự nạp thêm skin từ file `custom_skins.json` đặt cạnh `.exe` nếu có. |
 
 ---
