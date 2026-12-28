@@ -182,5 +182,46 @@ public sealed class CompanionSettingsTests : IDisposable
         });
     }
 
+    [Fact]
+    public void The_finished_chime_switch_is_on_until_turned_off_and_is_remembered()
+    {
+        using (SettingsStore store = OpenStore())
+        {
+            Assert.True(store.Current.CompanionFinishedChime);
+            using var model = new CompanionViewModel(store, _rig.Hub);
+            var announced = new List<string?>();
+            model.PropertyChanged += (_, e) => announced.Add(e.PropertyName);
+            model.PlaysFinishedChime = false;
+
+            Assert.False(store.Current.CompanionFinishedChime);
+            Assert.Contains(nameof(CompanionViewModel.PlaysFinishedChime), announced);
+            store.TrySaveNow();
+        }
+
+        using SettingsStore reopened = OpenStore();
+        Assert.False(reopened.Current.CompanionFinishedChime);
+        Assert.Contains("\"companionFinishedChime\": false", File.ReadAllText(_rig.DataRoot.File("settings.json")));
+    }
+
+    [Fact]
+    public void The_section_offers_the_switch_and_says_which_tools_can_raise_the_approval_chime()
+    {
+        StaThread.Run(() =>
+        {
+            using SettingsStore store = OpenStore();
+            using var model = new CompanionViewModel(store, _rig.Hub);
+            var section = new CompanionSectionView(model);
+            StaThread.Pump();
+
+            CheckBox chime = SettingsWindowTree.Named<CheckBox>(section, SettingLabels.CompanionFinishedChime);
+            Assert.True(chime.IsChecked);
+            chime.IsChecked = false;
+            Assert.False(store.Current.CompanionFinishedChime);
+            Assert.Contains(
+                SettingsWindowTree.Descendants(section).OfType<TextBlock>(),
+                text => text.Text == SettingLabels.CompanionChimeNote);
+        });
+    }
+
     private SettingsStore OpenStore() => new(_rig.DataRoot.Path, new ManualDebounceScheduler());
 }

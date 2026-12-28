@@ -29,6 +29,9 @@ public sealed class CompanionSectionView : StackPanel
         Children.Add(_status);
         Children.Add(BuildBound(nameof(CompanionViewModel.SessionCountText)));
         Children.Add(SettingsWindow.BuildNote(SettingLabels.CompanionNote));
+        Children.Add(SettingsWindow.BuildCheckBox(
+            SettingLabels.CompanionFinishedChime, model, nameof(CompanionViewModel.PlaysFinishedChime)));
+        Children.Add(SettingsWindow.BuildNote(SettingLabels.CompanionChimeNote));
 
         _model.PropertyChanged += OnModelChanged;
     }

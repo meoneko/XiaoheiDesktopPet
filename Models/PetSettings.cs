@@ -25,6 +25,7 @@ public sealed record PetSettings
     public bool AntiCheatSafeMode { get; init; }
     public bool CompanionServer { get; init; }
     public int CompanionPort { get; init; } = DefaultCompanionPort;
+    public bool CompanionFinishedChime { get; init; } = true;
     public AppList TerminalApps { get; init; } = DefaultApps.Terminals;
     public AppList ProtectedApps { get; init; } = DefaultApps.Protected;
     public AppList PasswordStyleOnlyApps { get; init; } = DefaultApps.PasswordStyleOnly;

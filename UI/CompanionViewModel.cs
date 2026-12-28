@@ -17,6 +17,12 @@ public sealed class CompanionViewModel : INotifyPropertyChanged, IDisposable
         set => _settings.Update(settings => settings with { CompanionServer = value });
     }
 
+    public bool PlaysFinishedChime
+    {
+        get => _settings.Current.CompanionFinishedChime;
+        set => _settings.Update(settings => settings with { CompanionFinishedChime = value });
+    }
+
     public string PortText { get; set; }
 
     public string? PortError { get; private set; }
@@ -79,6 +85,7 @@ public sealed class CompanionViewModel : INotifyPropertyChanged, IDisposable
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
         Announce(nameof(IsEnabled));
+        Announce(nameof(PlaysFinishedChime));
         if (current.CompanionPort != previous.CompanionPort)
         {
             ShowStoredPort();

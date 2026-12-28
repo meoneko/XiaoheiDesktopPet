@@ -65,6 +65,10 @@ public static class SettingLabels
     public const string CompanionNote =
         "Chỉ chương trình trên máy này đọc được khóa trong thư mục dữ liệu mới gửi được trạng thái. " +
         "Trang web và máy khác bị từ chối.";
+    public const string CompanionFinishedChime = "Kêu chuông khi trợ lý làm xong hoặc gặp lỗi";
+    public const string CompanionChimeNote =
+        "Chuông chờ duyệt chỉ kêu với công cụ có báo yêu cầu duyệt (Claude Code có báo). " +
+        "Mọi chuông theo âm lượng và tắt tiếng của kênh cảnh báo trong mục Âm thanh.";
     public const string CompanionOff = "Máy chủ đang tắt.";
     public const string CompanionTokenUnavailable =
         "Máy chủ đang tắt vì không đọc hoặc ghi được khóa trong thư mục dữ liệu.";

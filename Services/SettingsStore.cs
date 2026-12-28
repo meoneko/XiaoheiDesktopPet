@@ -82,6 +82,7 @@ public sealed class SettingsStore : IDisposable
             [Key(nameof(PetSettings.AntiCheatSafeMode))] = settings.AntiCheatSafeMode,
             [Key(nameof(PetSettings.CompanionServer))] = settings.CompanionServer,
             [Key(nameof(PetSettings.CompanionPort))] = settings.CompanionPort,
+            [Key(nameof(PetSettings.CompanionFinishedChime))] = settings.CompanionFinishedChime,
             [Key(nameof(PetSettings.TerminalApps))] = ToArray(settings.TerminalApps),
             [Key(nameof(PetSettings.ProtectedApps))] = ToArray(settings.ProtectedApps),
             [Key(nameof(PetSettings.PasswordStyleOnlyApps))] = ToArray(settings.PasswordStyleOnlyApps)
@@ -127,6 +128,8 @@ public sealed class SettingsStore : IDisposable
                 Value(document, nameof(PetSettings.AntiCheatSafeMode), defaults.AntiCheatSafeMode),
             CompanionServer = Value(document, nameof(PetSettings.CompanionServer), defaults.CompanionServer),
             CompanionPort = Value(document, nameof(PetSettings.CompanionPort), defaults.CompanionPort),
+            CompanionFinishedChime =
+                Value(document, nameof(PetSettings.CompanionFinishedChime), defaults.CompanionFinishedChime),
             TerminalApps = Apps(document, nameof(PetSettings.TerminalApps), defaults.TerminalApps),
             ProtectedApps = Apps(document, nameof(PetSettings.ProtectedApps), defaults.ProtectedApps),
             PasswordStyleOnlyApps =

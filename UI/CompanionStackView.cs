@@ -77,11 +77,11 @@ public sealed class CompanionStackView : FrameworkElement
             if (index < badges)
             {
                 CompanionSession session = _stack.Badges[index];
-                wanted = new Drawn(session.Source, session.Project, session.State, 0);
+                wanted = new Drawn(session.Source, session.Project, session.State, _stack.IsHighlighted(session), 0);
             }
             else if (index < _shown)
             {
-                wanted = new Drawn(string.Empty, string.Empty, default, _stack.HiddenCount);
+                wanted = new Drawn(string.Empty, string.Empty, default, false, _stack.HiddenCount);
             }
 
             if (wanted == _drawn[index])
@@ -98,7 +98,7 @@ public sealed class CompanionStackView : FrameworkElement
 
             BuildCount++;
             _widths[index] = index < badges
-                ? CompanionBadgePainter.Paint(dc, _stack.Badges[index], _pixelsPerDip)
+                ? CompanionBadgePainter.Paint(dc, _stack.Badges[index], wanted.Value.IsHighlighted, _pixelsPerDip)
                 : CompanionBadgePainter.PaintCount(dc, _stack.HiddenCount, _pixelsPerDip);
         }
     }
@@ -134,5 +134,6 @@ public sealed class CompanionStackView : FrameworkElement
     // Whole device pixels, so the text does not shimmer as the cat walks.
     private double Snap(double value) => Math.Round(value * _pixelsPerDip) / _pixelsPerDip;
 
-    private readonly record struct Drawn(string Source, string Project, CompanionState State, int HiddenCount);
+    private readonly record struct Drawn(
+        string Source, string Project, CompanionState State, bool IsHighlighted, int HiddenCount);
 }

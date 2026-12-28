@@ -21,6 +21,7 @@ public sealed class RuntimeCoordinator
     private readonly Func<RuntimeCoordinator, ITrayIcon> _createTrayIcon;
     private readonly Func<RuntimeCoordinator, ISettingsWindow> _createSettingsWindow;
     private readonly PetStudioLauncher _studioLauncher = new();
+    private readonly TypingPose _typingPose = new();
 
     private IDesktopStage? _stage;
     private ITrayIcon? _trayIcon;
@@ -77,6 +78,7 @@ public sealed class RuntimeCoordinator
             Sound = sound
         };
         World.Sound.Apply(settings.Current);
+        Companion.Sessions.Entered += new CompanionChimes(sound, () => settings.Current.CompanionFinishedChime).Hear;
         _input.ShieldChanged += OnShieldChanged;
         _input.ForegroundChanged += RefreshGuard;
         _input.KeyTyped += OnKeyTyped;
@@ -435,6 +437,7 @@ public sealed class RuntimeCoordinator
         World.CursorPos = cursor;
         _stage.HandlePolledInput(cursor);
         World.Step(dt);
+        _typingPose.Step(World, Companion.Sessions.IsAnyCoding, dt);
         // Only drawing slows down: the world keeps every frame, so nothing in it changes pace.
         if (!_guard.IsStageCovered && _guard.IsFrameDue(now))
         {
