@@ -411,6 +411,7 @@ public sealed class RuntimeCoordinator
         }
 
         _guard.Tick(now);
+        Companion.Expire();
         if (Settings.Current.AntiCheatSafeMode || (_stage is { IsVisible: false }))
         {
             return;

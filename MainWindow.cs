@@ -19,15 +19,17 @@ public sealed class MainWindow : Window, IDesktopStage
     private readonly PetWorld _world;
     private readonly SettingsStore _settings;
     private readonly PetStageCanvas _stage;
+    private readonly CompanionStackView _companionStack;
     private readonly BubbleMenuPanel _bubbleMenu;
 
     private bool _wasLeftMouseDownOutside;
     private Point _pointerDownPos;
     private bool _pointerMovedBeyondThreshold;
     private bool _isClosingForExit;
+    private bool _letsClicksThrough;
     private Action? _orderDisturbed;
 
-    public MainWindow(PetWorld world, SettingsStore settings, Action openSettings)
+    public MainWindow(PetWorld world, SettingsStore settings, Action openSettings, CompanionStack companionStack)
     {
         Title = "Xiaohei Desktop Pet";
         WindowStyle = WindowStyle.None;
@@ -41,11 +43,13 @@ public sealed class MainWindow : Window, IDesktopStage
         _world = world;
         _settings = settings;
         _stage = new PetStageCanvas(_world);
+        _companionStack = new CompanionStackView(companionStack);
         _bubbleMenu = new BubbleMenuPanel(_world, settings);
         _bubbleMenu.SettingsRequested += openSettings;
         settings.Changed += OnSettingsChanged;
 
         var root = new Grid { Background = null };
+        root.Children.Add(_companionStack);
         root.Children.Add(_stage);
         root.Children.Add(_bubbleMenu);
         Content = root;
@@ -105,6 +109,8 @@ public sealed class MainWindow : Window, IDesktopStage
     void IDesktopStage.Show()
     {
         SyncToPrimaryScreen();
+        // Or the badges of the moment it was hidden would show until the first frame.
+        FollowCompanionStack();
         Show();
     }
 
@@ -125,7 +131,29 @@ public sealed class MainWindow : Window, IDesktopStage
     StageCover IDesktopStage.ReadCover()
         => Win32Screen.CoverAbove(new WindowInteropHelper(this).Handle, _settings.Current.SpanAllScreens);
 
-    void IDesktopStage.Redraw() => _stage.InvalidateVisual();
+    void IDesktopStage.Redraw()
+    {
+        _stage.InvalidateVisual();
+        FollowCompanionStack();
+    }
+
+    private void FollowCompanionStack()
+        => _companionStack.Follow(_world, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+
+    // Windows gives a layered window the mouse wherever it drew something, so clicks pass a badge only while the
+    // whole window lets them through.
+    private void LetClicksPassBadges(Point cursor)
+    {
+        bool isOnBadge = _companionStack.Covers(cursor)
+            && (_world.ActivePet == null)
+            && (_world.HitTestPet(cursor) == null)
+            && !_bubbleMenu.IsPointInsideMenu(cursor);
+        if (isOnBadge != _letsClicksThrough)
+        {
+            _letsClicksThrough = isOnBadge;
+            Win32Interop.SetClickThrough(this, isOnBadge);
+        }
+    }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
@@ -181,10 +209,13 @@ public sealed class MainWindow : Window, IDesktopStage
         var (bands, primaryFloorY) = Win32Interop.GetMonitorFloorBandsInWindowDips(
             this, settings.WalkInsideTaskbar, settings.SpanAllScreens);
         _world.UpdateStageBounds(Width, Height, primaryFloorY, bands);
+        _companionStack.UseScreens(bands);
     }
 
     void IDesktopStage.HandlePolledInput(Point cursor)
     {
+        LetClicksPassBadges(cursor);
+
         // Allow cancelling slingshot aiming anytime via Esc
         if (_world.IsSlingshotAiming && Win32Interop.IsEscapePressed())
         {
