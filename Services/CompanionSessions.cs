@@ -16,6 +16,11 @@ public sealed class CompanionSessions
 
     public IReadOnlyList<CompanionSession> All => _sessions;
 
+    public bool IsAnyCoding => _sessions.Exists(static session => session.State == CompanionState.Coding);
+
+    // A new session, or one whose state changed. Raised per event, however many the UI thread takes at once.
+    public event Action<CompanionSession>? Entered;
+
     public void Clear() => _sessions.Clear();
 
     public bool Apply(CompanionEvent received, double nowSeconds)
@@ -41,7 +46,18 @@ public sealed class CompanionSessions
         var updated = new CompanionSession(received.Source, received.SessionId, received.State, project, nowSeconds);
         if (index >= 0)
         {
+            bool isNewState = _sessions[index].State != updated.State;
+            if (!isNewState)
+            {
+                updated = updated with { EnteredSeconds = _sessions[index].EnteredSeconds };
+            }
+
             _sessions[index] = updated;
+            if (isNewState)
+            {
+                Entered?.Invoke(updated);
+            }
+
             return true;
         }
 
@@ -51,6 +67,7 @@ public sealed class CompanionSessions
         }
 
         _sessions.Add(updated);
+        Entered?.Invoke(updated);
         return true;
     }
 

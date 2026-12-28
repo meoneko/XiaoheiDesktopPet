@@ -21,7 +21,7 @@ public sealed class CompanionHub : IDisposable
     public CompanionServerStatus Status { get; private set; }
     public int Port { get; private set; }
     public CompanionSessions Sessions { get; } = new();
-    public CompanionStack Stack { get; } = new();
+    public CompanionStack Stack { get; }
 
     public event Action? Changed;
 
@@ -30,6 +30,7 @@ public sealed class CompanionHub : IDisposable
         _dataRoot = dataRoot;
         _postToUiThread = postToUiThread;
         _elapsedSeconds = elapsedSeconds;
+        Stack = new CompanionStack(elapsedSeconds);
     }
 
     // Called again with the same values, it retries a server that could not start.

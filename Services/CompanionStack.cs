@@ -6,6 +6,9 @@ namespace XiaoheiDesktopPet.Services;
 public sealed class CompanionStack
 {
     public const int Capacity = 4;
+    public const double HighlightSeconds = 10;
+
+    private readonly Func<double>? _elapsedSeconds;
 
     private readonly List<CompanionSession> _badges = new();
     private Dictionary<(string, string), CompanionState> _known = new();
@@ -13,6 +16,13 @@ public sealed class CompanionStack
     public IReadOnlyList<CompanionSession> Badges => _badges;
 
     public int HiddenCount { get; private set; }
+
+    public CompanionStack(Func<double>? elapsedSeconds = null) => _elapsedSeconds = elapsedSeconds;
+
+    // Worked out from the time of the change, so nothing old lights up when drawing resumes.
+    public bool IsHighlighted(CompanionSession badge)
+        => badge.CallsForUser && (_elapsedSeconds != null)
+            && ((_elapsedSeconds() - badge.EnteredSeconds) < HighlightSeconds);
 
     public void Update(IReadOnlyList<CompanionSession> sessions)
     {

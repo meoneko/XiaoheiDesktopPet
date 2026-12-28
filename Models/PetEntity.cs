@@ -42,6 +42,7 @@ public sealed class PetEntity
     public double HappyTimer { get; set; }
     public double SurprisedTimer { get; set; }
     public double TypingBounceTimer { get; set; }
+    public double TypingPoseSeconds { get; set; }
 
     // Autonomous AI & animation phase
     public double StateTimer { get; set; }

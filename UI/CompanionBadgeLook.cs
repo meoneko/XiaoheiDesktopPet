@@ -46,15 +46,21 @@ public sealed class CompanionBadgeLook
         brush.Freeze();
         Brush = brush;
 
-        IconPen = new Pen(brush, 1.5)
+        IconPen = IconPenFor(brush);
+        BorderPen = new Pen(brush, 1);
+        BorderPen.Freeze();
+    }
+
+    public static Pen IconPenFor(Brush brush)
+    {
+        var pen = new Pen(brush, 1.5)
         {
             StartLineCap = PenLineCap.Round,
             EndLineCap = PenLineCap.Round,
             LineJoin = PenLineJoin.Round
         };
-        IconPen.Freeze();
-        BorderPen = new Pen(brush, 1);
-        BorderPen.Freeze();
+        pen.Freeze();
+        return pen;
     }
 
     public static CompanionBadgeLook For(CompanionState state)

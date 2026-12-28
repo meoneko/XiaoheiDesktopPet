@@ -22,13 +22,19 @@ internal static class CompanionBadgePainter
     private static readonly Brush ToolBrush = Frozen(Color.FromRgb(190, 196, 214));
     private static readonly Brush ProjectBrush = Frozen(Color.FromRgb(255, 255, 255));
     private static readonly Pen CountPen = FrozenPen(ToolBrush);
+    private static readonly Brush Ink = Frozen(Color.FromRgb(22, 25, 36));
+    private static readonly Pen InkPen = FrozenPen(Ink);
+    private static readonly Pen InkIconPen = CompanionBadgeLook.IconPenFor(Ink);
 
-    public static double Paint(DrawingContext dc, CompanionSession session, double pixelsPerDip)
+    // Highlighted, the dark pill turns light with dark text: seen without telling one color from another.
+    public static double Paint(DrawingContext dc, CompanionSession session, bool isHighlighted, double pixelsPerDip)
     {
         CompanionBadgeLook look = CompanionBadgeLook.For(session.State);
-        FormattedText label = Text(look.Label, Bold, look.Brush, pixelsPerDip, CompanionBadgeLook.MaxWidth);
+        Brush toolBrush = isHighlighted ? Ink : ToolBrush;
+        FormattedText label = Text(
+            look.Label, Bold, isHighlighted ? Ink : look.Brush, pixelsPerDip, CompanionBadgeLook.MaxWidth);
         FormattedText tool = Text(
-            CompanionBadgeLook.ToolName(session.Source), Regular, ToolBrush, pixelsPerDip, MaxToolWidth);
+            CompanionBadgeLook.ToolName(session.Source), Regular, toolBrush, pixelsPerDip, MaxToolWidth);
         double toolLeft = TextLeft + label.Width + TextGap;
         double width = toolLeft + tool.Width;
 
@@ -37,13 +43,15 @@ internal static class CompanionBadgePainter
         if (session.Project.Length > 0)
         {
             double room = CompanionBadgeLook.MaxWidth - projectLeft - RightPadding;
-            project = Text(session.Project, Regular, ProjectBrush, pixelsPerDip, room);
+            project = Text(session.Project, Regular, isHighlighted ? Ink : ProjectBrush, pixelsPerDip, room);
             width = projectLeft + project.Width;
         }
 
         width = Math.Ceiling(width + RightPadding);
-        Rect pill = DrawPill(dc, width, look.BorderPen);
-        dc.DrawGeometry(null, look.IconPen, look.Icon);
+        Rect pill = isHighlighted
+            ? DrawPill(dc, width, look.Brush, InkPen)
+            : DrawPill(dc, width, Background, look.BorderPen);
+        dc.DrawGeometry(null, isHighlighted ? InkIconPen : look.IconPen, look.Icon);
         // Tall characters and piled up accents stay inside the badge.
         var clip = new RectangleGeometry(pill);
         clip.Freeze();
@@ -52,7 +60,7 @@ internal static class CompanionBadgePainter
         DrawText(dc, tool, toolLeft);
         if (project != null)
         {
-            dc.DrawEllipse(ToolBrush, null, new Point(projectLeft - (DotGap / 2), pill.Height / 2), DotRadius, DotRadius);
+            dc.DrawEllipse(toolBrush, null, new Point(projectLeft - (DotGap / 2), pill.Height / 2), DotRadius, DotRadius);
             DrawText(dc, project, projectLeft);
         }
 
@@ -64,16 +72,16 @@ internal static class CompanionBadgePainter
     {
         FormattedText text = Text($"+{hiddenCount}", Bold, ProjectBrush, pixelsPerDip, CompanionBadgeLook.MaxWidth);
         double width = Math.Ceiling(text.Width + (RightPadding * 2));
-        DrawPill(dc, width, CountPen);
+        DrawPill(dc, width, Background, CountPen);
         DrawText(dc, text, RightPadding);
         return width;
     }
 
     // Inset by half the border, so nothing is drawn outside the badge's own rectangle.
-    private static Rect DrawPill(DrawingContext dc, double width, Pen border)
+    private static Rect DrawPill(DrawingContext dc, double width, Brush fill, Pen border)
     {
         var pill = new Rect(0.5, 0.5, width - 1, CompanionBadgeLook.Height - 1);
-        dc.DrawRoundedRectangle(Background, border, pill, pill.Height / 2, pill.Height / 2);
+        dc.DrawRoundedRectangle(fill, border, pill, pill.Height / 2, pill.Height / 2);
         return pill;
     }
 
