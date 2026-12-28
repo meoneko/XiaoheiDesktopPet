@@ -15,6 +15,19 @@ public static class CompanionEventMap
             ["done"] = CompanionState.Done,
             ["error"] = CompanionState.Error,
             ["end"] = CompanionState.Ended
+        },
+        ["claude-code"] = new()
+        {
+            ["UserPromptSubmit"] = CompanionState.Thinking,
+            ["PermissionDenied"] = CompanionState.Thinking,
+            ["PreToolUse"] = CompanionState.Coding,
+            ["PostToolUse"] = CompanionState.Coding,
+            ["PostToolUseFailure"] = CompanionState.Coding,
+            ["PermissionRequest"] = CompanionState.WaitingApproval,
+            ["Stop"] = CompanionState.Done,
+            ["StopFailure"] = CompanionState.Error,
+            ["Interrupt"] = CompanionState.Ended,
+            ["SessionEnd"] = CompanionState.Ended
         }
     };
 

@@ -40,6 +40,48 @@ public sealed class CompanionEventTests : IDisposable
         Assert.Equal(state, Assert.Single(_rig.Sessions).State);
     }
 
+    [Theory]
+    [InlineData("UserPromptSubmit", CompanionState.Thinking)]
+    [InlineData("PermissionDenied", CompanionState.Thinking)]
+    [InlineData("PreToolUse", CompanionState.Coding)]
+    [InlineData("PostToolUse", CompanionState.Coding)]
+    [InlineData("PostToolUseFailure", CompanionState.Coding)]
+    [InlineData("PermissionRequest", CompanionState.WaitingApproval)]
+    [InlineData("Stop", CompanionState.Done)]
+    [InlineData("StopFailure", CompanionState.Error)]
+    public void A_Claude_Code_event_names_its_state(string eventName, CompanionState state)
+    {
+        _rig.Send(CompanionWire.Event(eventName: eventName, source: "claude-code"));
+
+        Assert.Equal(state, Assert.Single(_rig.Sessions).State);
+    }
+
+    [Theory]
+    [InlineData("Interrupt")]
+    [InlineData("SessionEnd")]
+    public void A_Claude_Code_session_that_is_interrupted_or_closed_leaves(string eventName)
+    {
+        _rig.Send(CompanionWire.Event(source: "claude-code", eventName: "PreToolUse"));
+
+        _rig.Send(CompanionWire.Event(source: "claude-code", eventName: eventName));
+
+        Assert.Empty(_rig.Sessions);
+    }
+
+    [Theory]
+    [InlineData("SubagentStop")]
+    [InlineData("SubagentStart")]
+    [InlineData("Notification")]
+    [InlineData("SessionStart")]
+    public void Other_Claude_Code_events_change_nothing(string eventName)
+    {
+        _rig.Send(CompanionWire.Event(source: "claude-code", eventName: "PreToolUse"));
+
+        _rig.Send(CompanionWire.Event(source: "claude-code", eventName: eventName));
+
+        Assert.Equal(CompanionState.Coding, Assert.Single(_rig.Sessions).State);
+    }
+
     [Fact]
     public void An_end_event_removes_the_session()
     {
