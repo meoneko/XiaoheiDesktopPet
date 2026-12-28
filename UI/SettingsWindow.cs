@@ -31,11 +31,13 @@ public sealed class SettingsWindow : Window
     };
 
     private readonly TypingViewModel _typing;
+    private readonly CompanionViewModel _companion;
 
-    public SettingsWindow(SettingsViewModel model, TypingViewModel typing)
+    public SettingsWindow(SettingsViewModel model, TypingViewModel typing, CompanionViewModel companion)
     {
         _model = model;
         _typing = typing;
+        _companion = companion;
         Title = $"{SettingLabels.Settings} - Xiaohei Desktop Pet";
         Width = InitialWidth;
         SizeToContent = SizeToContent.Height;
@@ -94,6 +96,7 @@ public sealed class SettingsWindow : Window
             SettingLabels.SafeMode,
             BuildCheckBox(SettingLabels.SafeModeSwitch, _model, nameof(SettingsViewModel.AntiCheatSafeMode)),
             BuildNote(SettingLabels.SafeModeNote));
+        AddSection(sections, SettingLabels.Companion, new CompanionSectionView(_companion));
         AddSection(sections, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));
         AddSection(sections, SettingLabels.ScreenSpan, BuildChoices(_model.ScreenSpans));
         AddSection(sections, SettingLabels.TaskbarPosition, BuildChoices(_model.TaskbarPositions));

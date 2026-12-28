@@ -50,7 +50,7 @@ public sealed class SafeModeSettingsTests : IDisposable
             using var progress = new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler());
             using var typing = new TypingViewModel(
                 new TypingProgress(progress, new FakeTimeProvider()), progress.LoadOutcome);
-            var window = new SettingsWindow(model, typing);
+            var window = new SettingsWindow(model, typing, IdleCompanion.For(store));
             CheckBox mode = SettingsWindowTree.Named<CheckBox>(window, SettingLabels.SafeModeSwitch);
             StaThread.Pump();
 

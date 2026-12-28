@@ -57,7 +57,29 @@ public static class SettingLabels
     public const string SafeModeNotSaved =
         "Không lưu được Chế độ an toàn Anti-Cheat: lần mở sau có thể không còn bật. Hãy kiểm tra trước khi vào game.";
 
+    public const string Companion = "Trợ lý AI";
+    public const string CompanionSwitch = "Nhận trạng thái từ trợ lý AI trên máy này";
+    public const string CompanionPort = "Cổng";
+    public const string CompanionApplyPort = "Áp dụng";
+    public const string CompanionPortInvalid = "Cổng phải là số từ 1024 đến 65535. Cổng cũ được giữ nguyên.";
+    public const string CompanionNote =
+        "Chỉ chương trình trên máy này đọc được khóa trong thư mục dữ liệu mới gửi được trạng thái. " +
+        "Trang web và máy khác bị từ chối.";
+    public const string CompanionOff = "Máy chủ đang tắt.";
+    public const string CompanionTokenUnavailable =
+        "Máy chủ đang tắt vì không đọc hoặc ghi được khóa trong thư mục dữ liệu.";
+
     private const string ProgressFile = "Tệp tiến độ (số lần gõ phím)";
+
+    public static string CompanionRunning(int port) => $"Máy chủ đang chạy tại 127.0.0.1:{port}.";
+
+    public static string CompanionPortBusy(int port)
+        => $"Cổng {port} đang bận nên máy chủ đang tắt. Chọn cổng khác, hoặc đóng chương trình đang dùng cổng này " +
+            "rồi bấm Áp dụng.";
+
+    public static string CompanionFailed(int port) => $"Máy chủ đang tắt vì Windows không cho mở cổng {port}.";
+
+    public static string CompanionSessionCount(int count) => $"Số phiên đang theo dõi: {count}";
 
     public static string MiniCountValue(int count) => $"{count} bé";
 

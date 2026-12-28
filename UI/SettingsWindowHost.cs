@@ -38,13 +38,15 @@ public sealed class SettingsWindowHost : ISettingsWindow
             new SystemProcessStarter(),
             () => _runtime.World.Sound.PlayAlert());
         var typing = new TypingViewModel(_runtime.Typing, _runtime.Progress.LoadOutcome);
-        var window = new SettingsWindow(model, typing);
+        var companion = new CompanionViewModel(_runtime.Settings, _runtime.Companion);
+        var window = new SettingsWindow(model, typing, companion);
         _runtime.SkinsChanged += model.RefreshSkins;
         window.Closed += (_, _) =>
         {
             _runtime.SkinsChanged -= model.RefreshSkins;
             model.Dispose();
             typing.Dispose();
+            companion.Dispose();
             _window = null;
         };
         return window;
