@@ -144,7 +144,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 - **Enablement**: Off until the user connects a tool or turns it on; it then works in every Stage Mode. The port defaults to `27420` and can be changed. If it is busy (KuroCat uses the same one), settings show the error and the server stays off.
 - **Deferred tools**: Cursor and Windsurf support is deferred out of milestone 2. Their rows below record what is known, not work planned now.
 - **Chimes**: The finished chime has its own switch, apart from the alert channel's volume and mute, which still apply to it.
-- **Hook Relay (ADR-0009)**: `XiaoheiDesktopPet.exe --hook --source <agent>` reads stdin, sends source, session id, event, and project folder name, and drops everything else. It always exits 0 within 2 seconds with empty stdout, whether or not the pet is running.
+- **Hook Relay (ADR-0009)**: `XiaoheiDesktopPet.exe --hook --source <agent>` reads stdin, sends source, session id, event, and project folder name, and drops everything else. It always exits 0 within 2 seconds with empty stdout, whether or not the pet is running; for Antigravity it answers its three events with an empty JSON object.
 - **Agent support**: Each agent has its own mapping to the common states.
 
   | Agent | Route | Approval alert |

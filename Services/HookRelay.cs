@@ -61,17 +61,47 @@ public static class HookRelay
     {
         // Taken before anything else is looked at: an agent reports a broken pipe when its hook leaves early.
         MemoryStream? payload = ReadToEnd(Console.OpenStandardInput());
-        int option = Array.IndexOf(args, SourceOption) + 1;
-        if ((payload == null) || (option == 0) || (option >= args.Length))
+        if ((payload == null) || (ValueOf(args, SourceOption) is not string source))
         {
             return;
         }
 
-        if (Sources.TryGetValue(args[option], out PayloadFields? fields)
-            && (EventFrom(args[option], payload, fields) is byte[] body))
+        // The stream overload skips a byte order mark.
+        using JsonDocument document = JsonDocument.Parse(payload);
+        JsonElement root = document.RootElement;
+        RelayedHook? hook = null;
+        if (source == AntigravityPayload.Source)
         {
-            Send(body);
+            if (!AntigravityPayload.TryRead(root, ValueOf(args, AntigravityPayload.EventOption) ?? string.Empty, out hook))
+            {
+                return;
+            }
+
+            // Before the send, which may hang.
+            AnswerNothing();
         }
+        else if (Sources.TryGetValue(source, out PayloadFields? fields))
+        {
+            hook = Read(root, fields);
+        }
+
+        if (hook != null)
+        {
+            Send(Body(source, hook));
+        }
+    }
+
+    private static string? ValueOf(string[] args, string option)
+    {
+        int value = Array.IndexOf(args, option) + 1;
+        return (value > 0) && (value < args.Length) ? args[value] : null;
+    }
+
+    // An empty object, the documented way to say nothing: it approves, denies and adds nothing.
+    private static void AnswerNothing()
+    {
+        using Stream output = Console.OpenStandardOutput();
+        output.Write("{}"u8);
     }
 
     // Over the limit the rest is still read, for the same reason.
@@ -94,11 +124,8 @@ public static class HookRelay
         return isTooLarge ? null : payload;
     }
 
-    private static byte[]? EventFrom(string source, Stream payload, PayloadFields fields)
+    private static RelayedHook? Read(JsonElement root, PayloadFields fields)
     {
-        // The stream overload skips a byte order mark.
-        using JsonDocument document = JsonDocument.Parse(payload);
-        JsonElement root = document.RootElement;
         if (!CompanionEventReader.TryText(root, fields.Session, out string sessionId)
             || !CompanionEventReader.TryText(root, fields.Event, out string eventName)
             || (root.TryGetProperty(fields.Subagent, out _) && fields.EndsSession.Contains(eventName)))
@@ -107,12 +134,17 @@ public static class HookRelay
         }
 
         CompanionEventReader.TryText(root, fields.Folder, out string folder);
+        return new RelayedHook(sessionId, eventName, folder);
+    }
+
+    private static byte[] Body(string source, RelayedHook hook)
+    {
         var relayed = new JsonObject
         {
             ["source"] = source,
-            ["sessionId"] = CompanionText.Clean(sessionId, CompanionEventReader.MaxSessionIdLength),
-            ["event"] = CompanionText.Clean(eventName, MaxEventLength),
-            ["project"] = CompanionText.FolderName(folder, CompanionEventReader.MaxProjectLength)
+            ["sessionId"] = CompanionText.Clean(hook.SessionId, CompanionEventReader.MaxSessionIdLength),
+            ["event"] = CompanionText.Clean(hook.Event, MaxEventLength),
+            ["project"] = CompanionText.FolderName(hook.Folder, CompanionEventReader.MaxProjectLength)
         };
         return Encoding.UTF8.GetBytes(relayed.ToJsonString());
     }

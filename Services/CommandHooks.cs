@@ -128,7 +128,7 @@ internal sealed class CommandHooks
         return hooks;
     }
 
-    private static void Require(JsonSpan span, JsonValueKind kind)
+    internal static void Require(JsonSpan span, JsonValueKind kind)
     {
         if (span.Kind != kind)
         {

@@ -43,7 +43,7 @@ public sealed class ConnectorSectionView : StackPanel
 
         Children.Add(_state);
         Children.Add(_server);
-        Children.Add(SettingsWindow.BuildNote(ConnectorLabels.Reports));
+        Children.Add(SettingsWindow.BuildNote(model.Reports));
         Children.Add(SettingsWindow.BuildNote(ConnectorLabels.FileName));
         Children.Add(_path);
         Children.Add(buttons);

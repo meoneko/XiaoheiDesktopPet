@@ -27,14 +27,7 @@ public sealed class CompanionViewModel : INotifyPropertyChanged, IDisposable
 
     public string? PortError { get; private set; }
 
-    public string StatusText => _hub.Status switch
-    {
-        CompanionServerStatus.Running => SettingLabels.CompanionRunning(_hub.Port),
-        CompanionServerStatus.PortBusy => SettingLabels.CompanionPortBusy(_hub.Port),
-        CompanionServerStatus.TokenUnavailable => SettingLabels.CompanionTokenUnavailable,
-        CompanionServerStatus.Failed => SettingLabels.CompanionFailed(_hub.Port),
-        _ => SettingLabels.CompanionOff
-    };
+    public string StatusText => StatusFor(_hub);
 
     public string SessionCountText => SettingLabels.CompanionSessionCount(_hub.Sessions.All.Count);
 
@@ -49,6 +42,15 @@ public sealed class CompanionViewModel : INotifyPropertyChanged, IDisposable
         _settings.Changed += OnSettingsChanged;
         _hub.Changed += OnHubChanged;
     }
+
+    internal static string StatusFor(CompanionHub hub) => hub.Status switch
+    {
+        CompanionServerStatus.Running => SettingLabels.CompanionRunning(hub.Port),
+        CompanionServerStatus.PortBusy => SettingLabels.CompanionPortBusy(hub.Port),
+        CompanionServerStatus.TokenUnavailable => SettingLabels.CompanionTokenUnavailable,
+        CompanionServerStatus.Failed => SettingLabels.CompanionFailed(hub.Port),
+        _ => SettingLabels.CompanionOff
+    };
 
     public void ApplyPort()
     {

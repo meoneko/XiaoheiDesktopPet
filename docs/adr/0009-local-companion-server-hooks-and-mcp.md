@@ -16,7 +16,7 @@ status: accepted
 ## Consequences
 
 - Hooks consume zero LLM tokens.
-- The relay always exits with code 0 within 2 seconds and writes nothing to stdout, so a stopped or slow pet can never block an agent or approve or deny anything on the user's behalf. Agents otherwise wait up to 600 seconds for a hook.
+- The relay always exits with code 0 within 2 seconds and writes nothing to stdout (for Antigravity, on the three events it is installed on, an empty JSON object, which approves and denies nothing), so a stopped or slow pet can never block an agent or approve or deny anything on the user's behalf. Agents otherwise wait up to 600 seconds for a hook.
 - The relay forwards only source, session id, event, and project folder name. Prompts, commands, file contents, and tool arguments are dropped before sending.
 - Binding to `127.0.0.1` does not stop web pages from calling the server. Every route therefore checks an allowed `Host`, rejects any request with an `Origin` header, requires JSON, caps the body size, and requires a per-install local token.
 - Each agent has its own event mapping. Cursor and Antigravity document no approval event, so approval alerts are not offered for them.

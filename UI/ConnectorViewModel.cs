@@ -9,7 +9,8 @@ namespace XiaoheiDesktopPet.UI;
 // What the row claims is what the last read of the file said.
 public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
 {
-    private readonly ClaudeCodeConnector _connector;
+    private readonly ToolConnector _connector;
+    private readonly ConnectorTexts _texts;
     private readonly SettingsStore _settings;
     private readonly CompanionHub _hub;
     private readonly Action<string> _copy;
@@ -24,13 +25,17 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
 
     public string FilePath => _connector.ConfigPath ?? string.Empty;
 
+    public string Title => _texts.Title;
+
+    public string Reports => _texts.Reports;
+
     public string StateText => _found?.State switch
     {
         null => ConnectorLabels.Checking,
-        ConnectorState.NotFound => ConnectorLabels.NotFound,
+        ConnectorState.NotFound => _texts.NotFound,
         ConnectorState.Connected => ConnectorLabels.Connected,
         ConnectorState.OtherFolder => ConnectorLabels.OtherFolder,
-        ConnectorState.Unreadable => ConnectorLabels.Problem(_found.Problem ?? ConfigOutcome.Unavailable),
+        ConnectorState.Unreadable => _texts.Problem(_found.Problem ?? ConfigOutcome.Unavailable),
         _ => _found.HasOwnEntries ? ConnectorLabels.PartlyConnected : ConnectorLabels.NotConnected
     };
 
@@ -59,7 +64,7 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
         && ((_found?.HasOwnEntries == true) || (_found?.State == ConnectorState.Unreadable));
 
     // Pasted by hand, the entries would do the same harm as installed ones.
-    public bool CanCopy => (_found?.CanBeCommand == true) && !ClaudeCodeConnector.IsTooOld(_found.Version);
+    public bool CanCopy => (_found?.CanBeCommand == true) && _connector.Supports(_found.Version);
 
     public IReadOnlyList<string> Notes
     {
@@ -73,17 +78,17 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
 
             if (_found?.HooksDisabled == true)
             {
-                notes.Add(ConnectorLabels.HooksDisabled);
+                notes.Add(_texts.HooksDisabled);
             }
 
             if (_found?.CanBeCommand == false)
             {
-                notes.Add(ConnectorLabels.NotThePetProgram);
+                notes.Add(_found.HasUnsafePath ? ConnectorLabels.UnsafePath : ConnectorLabels.NotThePetProgram);
             }
 
             if ((_found != null) && (_found.State != ConnectorState.NotFound))
             {
-                AddVersionNote(notes, _found.Version);
+                notes.AddRange(_texts.Notes(_found));
             }
 
             notes.Add(ConnectorLabels.WhatConnectingDoes);
@@ -105,20 +110,18 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
             return _hub.Status switch
             {
                 CompanionServerStatus.Running => null,
-                CompanionServerStatus.PortBusy => SettingLabels.CompanionPortBusy(_hub.Port),
-                CompanionServerStatus.TokenUnavailable => SettingLabels.CompanionTokenUnavailable,
-                CompanionServerStatus.Failed => SettingLabels.CompanionFailed(_hub.Port),
-                _ => ConnectorLabels.ServerOff
+                CompanionServerStatus.Off => ConnectorLabels.ServerOff,
+                _ => CompanionViewModel.StatusFor(_hub)
             };
         }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public ConnectorViewModel(
-        ClaudeCodeConnector connector, SettingsStore settings, CompanionHub hub, Action<string> copy)
+    public ConnectorViewModel(ToolConnector connector, SettingsStore settings, CompanionHub hub, Action<string> copy)
     {
         _connector = connector;
+        _texts = ConnectorTexts.For(connector);
         _settings = settings;
         _hub = hub;
         _copy = copy;
@@ -204,26 +207,9 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
             ? ConnectorLabels.ConnectedNow(write.BackupPath)
             : ConnectorLabels.Disconnected(write.BackupPath),
         ConfigOutcome.Unchanged => ConnectorLabels.NothingToChange,
-        _ when (_found?.CanBeCommand == true) && !ClaudeCodeConnector.IsTooOld(_found.Version)
-            => $"{ConnectorLabels.Refused(write.Outcome)} {ConnectorLabels.CanStillCopy}",
-        _ => ConnectorLabels.Refused(write.Outcome)
+        _ when CanCopy => $"{_texts.Refused(write.Outcome)} {ConnectorLabels.CanStillCopy}",
+        _ => _texts.Refused(write.Outcome)
     };
-
-    private static void AddVersionNote(List<string> notes, Version? version)
-    {
-        if (version == null)
-        {
-            notes.Add(ConnectorLabels.UnknownVersion);
-        }
-        else if (ClaudeCodeConnector.IsTooOld(version))
-        {
-            notes.Add(ConnectorLabels.TooOld(version));
-        }
-        else if (version < ClaudeCodeConnector.FirstWithInterrupt)
-        {
-            notes.Add(ConnectorLabels.NoInterrupt(version));
-        }
-    }
 
     // Everything here follows from the same few facts, so it is all said again at once.
     private void Announce() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
