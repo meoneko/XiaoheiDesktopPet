@@ -108,6 +108,40 @@ public sealed class CompanionCoordinatorTests : IDisposable
         Assert.Equal(0, ports.Trips);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Sessions_expire_and_leave_the_stack_while_the_pet_is_not_drawn(bool isSafeMode)
+    {
+        int port = SaveServerOn(isSafeMode);
+        RuntimeCoordinator coordinator = Start();
+        if (!isSafeMode)
+        {
+            coordinator.ToggleStageVisibility();
+            RunUiQueue();
+        }
+
+        Send(port, "done");
+        _clock.Tick(6.4);
+        Assert.Single(coordinator.Companion.Stack.Badges);
+        _clock.Tick(0.1);
+
+        Assert.Empty(coordinator.Companion.Sessions.All);
+        Assert.Empty(coordinator.Companion.Stack.Badges);
+    }
+
+    [Fact]
+    public void Turning_the_server_off_clears_the_stack()
+    {
+        int port = SaveServerOn(isSafeMode: false);
+        RuntimeCoordinator coordinator = Start();
+        Send(port);
+
+        coordinator.Settings.Update(s => s with { CompanionServer = false });
+
+        Assert.Empty(coordinator.Companion.Stack.Badges);
+    }
+
     private int SaveServerOn(bool isSafeMode)
     {
         int port = CompanionWire.FreePort();
@@ -116,9 +150,10 @@ public sealed class CompanionCoordinatorTests : IDisposable
         return port;
     }
 
-    private int Send(int port)
+    private int Send(int port, string eventName = "coding")
     {
-        int status = CompanionWire.Send(port, CompanionToken.TryRead(_dataRoot.Path)!, CompanionWire.Event());
+        string token = CompanionToken.TryRead(_dataRoot.Path)!;
+        int status = CompanionWire.Send(port, token, CompanionWire.Event(eventName: eventName));
         RunUiQueue();
         return status;
     }

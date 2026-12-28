@@ -21,6 +21,7 @@ public sealed class CompanionHub : IDisposable
     public CompanionServerStatus Status { get; private set; }
     public int Port { get; private set; }
     public CompanionSessions Sessions { get; } = new();
+    public CompanionStack Stack { get; } = new();
 
     public event Action? Changed;
 
@@ -51,7 +52,15 @@ public sealed class CompanionHub : IDisposable
             Sessions.Clear();
         }
 
-        Changed?.Invoke();
+        Publish();
+    }
+
+    public void Expire()
+    {
+        if (Sessions.Expire(_elapsedSeconds()))
+        {
+            Publish();
+        }
     }
 
     public void Dispose()
@@ -141,7 +150,13 @@ public sealed class CompanionHub : IDisposable
 
         if (isChanged)
         {
-            Changed?.Invoke();
+            Publish();
         }
+    }
+
+    private void Publish()
+    {
+        Stack.Update(Sessions.All);
+        Changed?.Invoke();
     }
 }

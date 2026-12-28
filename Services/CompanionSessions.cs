@@ -7,6 +7,11 @@ public sealed class CompanionSessions
 {
     public const int Capacity = 32;
 
+    private const double ActiveSeconds = 180;
+    private const double DoneSeconds = 6.5;
+    private const double ErrorSeconds = 8.5;
+    private const double WaitingSeconds = 30 * 60;
+
     private readonly List<CompanionSession> _sessions = new();
 
     public IReadOnlyList<CompanionSession> All => _sessions;
@@ -15,8 +20,7 @@ public sealed class CompanionSessions
 
     public bool Apply(CompanionEvent received, double nowSeconds)
     {
-        int index = _sessions.FindIndex(
-            session => (session.Source == received.Source) && (session.SessionId == received.SessionId));
+        int index = _sessions.FindIndex(session => session.IsFrom(received.Source, received.SessionId));
         if (received.State == CompanionState.Ended)
         {
             if (index < 0)
@@ -50,13 +54,45 @@ public sealed class CompanionSessions
         return true;
     }
 
-    private bool TryMakeRoom()
+    // Asked every frame, so it allocates nothing.
+    public bool Expire(double nowSeconds)
     {
-        CompanionSession? leaver = _sessions
+        bool isAnyGone = false;
+        for (int index = _sessions.Count - 1; index >= 0; index--)
+        {
+            if ((nowSeconds - _sessions[index].UpdatedSeconds) >= LifetimeOf(_sessions[index].State))
+            {
+                _sessions.RemoveAt(index);
+                isAnyGone = true;
+            }
+        }
+
+        return isAnyGone;
+    }
+
+    public static CompanionSession? ChooseLeaver(IEnumerable<CompanionSession> sessions)
+    {
+        return sessions
             .Where(session => session.State != CompanionState.WaitingApproval)
             .OrderBy(session => session.State is not (CompanionState.Done or CompanionState.Error))
             .ThenBy(session => session.UpdatedSeconds)
             .FirstOrDefault();
+    }
+
+    private bool TryMakeRoom()
+    {
+        CompanionSession? leaver = ChooseLeaver(_sessions);
         return (leaver != null) && _sessions.Remove(leaver);
+    }
+
+    private static double LifetimeOf(CompanionState state)
+    {
+        return state switch
+        {
+            CompanionState.Done => DoneSeconds,
+            CompanionState.Error => ErrorSeconds,
+            CompanionState.WaitingApproval => WaitingSeconds,
+            _ => ActiveSeconds
+        };
     }
 }
