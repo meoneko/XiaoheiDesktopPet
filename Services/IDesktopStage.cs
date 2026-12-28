@@ -11,6 +11,9 @@ public interface IDesktopStage
 
     Point CursorPosition { get; }
 
+    // In physical pixels, as StageCover is.
+    Point ToScreen(Point stagePoint);
+
     void Open(Action onReady);
 
     void Show();

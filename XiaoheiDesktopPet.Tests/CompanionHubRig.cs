@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
@@ -20,14 +21,22 @@ internal sealed class CompanionHubRig : IDisposable
 
     public IReadOnlyList<CompanionSession> Sessions => Hub.Sessions.All;
 
-    public CompanionHubRig()
+    public bool IsPetHidden { get; set; }
+
+    // A long default, so that a busy machine never turns an answer into "busy".
+    public CompanionHubRig(TimeSpan? showDeadline = null)
     {
-        Hub = new CompanionHub(DataRoot.Path, UiQueue.Enqueue, () => Now);
+        Hub = new CompanionHub(
+            DataRoot.Path,
+            UiQueue.Enqueue,
+            () => Now,
+            () => IsPetHidden,
+            showDeadline ?? TimeSpan.FromSeconds(30));
     }
 
-    public static CompanionHubRig Started()
+    public static CompanionHubRig Started(TimeSpan? showDeadline = null)
     {
-        var rig = new CompanionHubRig();
+        var rig = new CompanionHubRig(showDeadline);
         rig.Start();
         return rig;
     }
@@ -51,6 +60,17 @@ internal sealed class CompanionHubRig : IDisposable
         int status = CompanionWire.Send(Port, Token, json);
         RunUiQueue();
         return status;
+    }
+
+    // Plays the UI thread until the reply is in.
+    public string Pump(Task<string> reply)
+    {
+        while (!reply.Wait(5))
+        {
+            RunUiQueue();
+        }
+
+        return reply.Result;
     }
 
     public void RunUiQueue()

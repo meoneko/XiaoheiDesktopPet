@@ -61,7 +61,7 @@ public sealed class RuntimeCoordinator
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread);
         _guard = new GameGuard(foreground, () => settings.Current.GameGuard);
         _clock = clock;
-        Companion = new CompanionHub(settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds);
+        Companion = new CompanionHub(settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, IsPetHidden);
         _packWatcher = packWatcher;
         _postToUiThread = postToUiThread;
         _shutdownApplication = shutdownApplication;
@@ -414,6 +414,12 @@ public sealed class RuntimeCoordinator
 
         _guard.Tick(now);
         Companion.Expire();
+        // A hidden window keeps its picture, so it is drawn once more without the note.
+        if (IsPetHidden() && Companion.Cues.Drop())
+        {
+            _stage?.Redraw();
+        }
+
         if (Settings.Current.AntiCheatSafeMode || (_stage is { IsVisible: false }))
         {
             return;
@@ -438,11 +444,23 @@ public sealed class RuntimeCoordinator
         _stage.HandlePolledInput(cursor);
         World.Step(dt);
         _typingPose.Step(World, Companion.Sessions.IsAnyCoding, dt);
+        Companion.Cues.Step(World, now);
         // Only drawing slows down: the world keeps every frame, so nothing in it changes pace.
         if (!_guard.IsStageCovered && _guard.IsFrameDue(now))
         {
             _stage.Redraw();
         }
+    }
+
+    // Every way the user cannot see the pet.
+    private bool IsPetHidden()
+    {
+        if (Settings.Current.AntiCheatSafeMode || (_stage is not { IsVisible: true }) || _guard.IsStageCovered)
+        {
+            return true;
+        }
+
+        return _guard.IsOn && _guard.IsCoveredAt(_stage.ToScreen(new Point(World.MainCat.X, World.MainCat.CenterY)));
     }
 
     private bool TryShowStage()

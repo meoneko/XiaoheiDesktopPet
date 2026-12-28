@@ -28,6 +28,8 @@ internal sealed class FakeDesktopStage : IDesktopStage
     }
 
     public int CursorReadCount { get; private set; }
+
+    public Point ToScreen(Point stagePoint) => stagePoint;
     public int OpenCount { get; private set; }
     public bool FailOnShow { get; set; }
     public bool DeferReady { get; set; }

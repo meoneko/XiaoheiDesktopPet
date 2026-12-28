@@ -16,6 +16,7 @@ public sealed class CompanionServer : IDisposable
     public const int MaxBodiesAtOnce = 8;
     public static readonly TimeSpan BodyDeadline = TimeSpan.FromSeconds(2);
     public const string EventsPath = "/events";
+    public const string McpPath = "/mcp";
 
     // Windows error codes for a port or prefix that someone else holds.
     private const int SharingViolation = 32;
@@ -25,24 +26,36 @@ public sealed class CompanionServer : IDisposable
     private readonly string _host;
     private readonly byte[] _authorization;
     private readonly Action<CompanionEvent> _receive;
+    private readonly McpEndpoint _mcp;
     private readonly TimeSpan _bodyDeadline;
     private int _bodiesBeingRead;
 
     private CompanionServer(
-        HttpListener listener, int port, string token, Action<CompanionEvent> receive, TimeSpan bodyDeadline)
+        HttpListener listener,
+        int port,
+        string token,
+        Action<CompanionEvent> receive,
+        Func<CompanionCue, Task<CompanionCueOutcome>> show,
+        TimeSpan bodyDeadline)
     {
         _listener = listener;
         _host = $"127.0.0.1:{port}";
         _authorization = Encoding.UTF8.GetBytes($"Bearer {token}");
         _receive = receive;
+        _mcp = new McpEndpoint(show);
         _bodyDeadline = bodyDeadline;
         // Off the caller's thread, so that no request is ever handled on the UI thread.
         _ = Task.Run(AcceptAsync);
     }
 
-    // receive is called on a thread pool thread.
+    // receive and show are called on a thread pool thread.
     public static CompanionServerStatus Start(
-        int port, string token, Action<CompanionEvent> receive, TimeSpan bodyDeadline, out CompanionServer? server)
+        int port,
+        string token,
+        Action<CompanionEvent> receive,
+        Func<CompanionCue, Task<CompanionCueOutcome>> show,
+        TimeSpan bodyDeadline,
+        out CompanionServer? server)
     {
         server = null;
         var listener = new HttpListener();
@@ -68,7 +81,7 @@ public sealed class CompanionServer : IDisposable
             return CompanionServerStatus.Failed;
         }
 
-        server = new CompanionServer(listener, port, token, receive, bodyDeadline);
+        server = new CompanionServer(listener, port, token, receive, show, bodyDeadline);
         return CompanionServerStatus.Running;
     }
 
@@ -95,11 +108,18 @@ public sealed class CompanionServer : IDisposable
     {
         try
         {
-            int status = Refusal(context.Request) ?? await ReceiveAsync(context.Request).ConfigureAwait(false);
-            context.Response.StatusCode = status;
-            // One event per connection, so no idle one outlives the server.
+            CompanionReply reply = Refusal(context.Request) is int status
+                ? new CompanionReply(status)
+                : await ReceiveAsync(context.Request).ConfigureAwait(false);
+            context.Response.StatusCode = reply.Status;
+            // One request per connection, so no idle one outlives the server.
             context.Response.KeepAlive = false;
-            context.Response.Close(Array.Empty<byte>(), willBlock: false);
+            if (reply.Json != null)
+            {
+                context.Response.ContentType = "application/json";
+            }
+
+            context.Response.Close(reply.Json ?? Array.Empty<byte>(), willBlock: false);
         }
         catch (Exception)
         {
@@ -126,7 +146,7 @@ public sealed class CompanionServer : IDisposable
             return (int)HttpStatusCode.Unauthorized;
         }
 
-        if (request.Url?.AbsolutePath != EventsPath)
+        if (request.Url?.AbsolutePath is not (EventsPath or McpPath))
         {
             return (int)HttpStatusCode.NotFound;
         }
@@ -148,13 +168,26 @@ public sealed class CompanionServer : IDisposable
         => MediaTypeHeaderValue.TryParse(contentType, out MediaTypeHeaderValue? type)
             && string.Equals(type.MediaType, "application/json", StringComparison.OrdinalIgnoreCase);
 
-    private async Task<int> ReceiveAsync(HttpListenerRequest request)
+    private async Task<CompanionReply> ReceiveAsync(HttpListenerRequest request)
+    {
+        (HttpStatusCode? refusal, ReadOnlyMemory<byte> body) = await ReadBodyAsync(request).ConfigureAwait(false);
+        if (refusal is HttpStatusCode status)
+        {
+            return new CompanionReply((int)status);
+        }
+
+        return request.Url?.AbsolutePath == McpPath
+            ? await _mcp.AnswerAsync(request.Headers, body).ConfigureAwait(false)
+            : new CompanionReply((int)Receive(body));
+    }
+
+    private async Task<(HttpStatusCode? Refusal, ReadOnlyMemory<byte> Body)> ReadBodyAsync(HttpListenerRequest request)
     {
         try
         {
             if (Interlocked.Increment(ref _bodiesBeingRead) > MaxBodiesAtOnce)
             {
-                return (int)HttpStatusCode.ServiceUnavailable;
+                return (HttpStatusCode.ServiceUnavailable, default);
             }
 
             // One byte more than allowed, to tell a body without a length that is too long.
@@ -164,26 +197,28 @@ public sealed class CompanionServer : IDisposable
                 .AsTask()
                 .WaitAsync(_bodyDeadline)
                 .ConfigureAwait(false);
-            if (length > MaxBodyBytes)
-            {
-                return (int)HttpStatusCode.RequestEntityTooLarge;
-            }
-
-            if (!CompanionEventReader.TryRead(body.AsMemory(0, length), out CompanionEvent? received))
-            {
-                return (int)HttpStatusCode.BadRequest;
-            }
-
-            if (received != null)
-            {
-                _receive(received);
-            }
-
-            return (int)HttpStatusCode.NoContent;
+            return length > MaxBodyBytes
+                ? (HttpStatusCode.RequestEntityTooLarge, default)
+                : (null, body.AsMemory(0, length));
         }
         finally
         {
             Interlocked.Decrement(ref _bodiesBeingRead);
         }
+    }
+
+    private HttpStatusCode Receive(ReadOnlyMemory<byte> body)
+    {
+        if (!CompanionEventReader.TryRead(body, out CompanionEvent? received))
+        {
+            return HttpStatusCode.BadRequest;
+        }
+
+        if (received != null)
+        {
+            _receive(received);
+        }
+
+        return HttpStatusCode.NoContent;
     }
 }

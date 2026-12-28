@@ -19,6 +19,25 @@ public static class CompanionText
         return name is "." or ".." ? string.Empty : name;
     }
 
+    // Line breaks and other spaces become one space, and a cut says so.
+    public static string Note(string text, int maxLength)
+    {
+        var spaced = new StringBuilder(text.Length);
+        foreach (char unit in text)
+        {
+            spaced.Append(char.IsWhiteSpace(unit) ? ' ' : unit);
+        }
+
+        string line = string.Join(' ', Visible(spaced.ToString()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (line.Length <= maxLength)
+        {
+            return line;
+        }
+
+        string cut = Shorten(line, maxLength - 1);
+        return cut.Length == 0 ? cut : cut + "\u2026";
+    }
+
     // Drops what can hide, reorder or break a line: controls, direction marks, zero width and half characters.
     private static string Visible(string text)
     {

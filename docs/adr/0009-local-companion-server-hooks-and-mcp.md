@@ -4,7 +4,7 @@ status: accepted
 
 # Unified Local Companion Server (Command Hook Relay + Streamable HTTP MCP)
 
-**Companion Session** tracking runs on a single local C# HTTP server bound exclusively to `127.0.0.1` (default port `27420`). Agents report through a **command hook relay**, `XiaoheiDesktopPet.exe --hook --source <agent>`, which reads the hook payload from stdin and forwards a minimal status event to the server. A Streamable HTTP MCP endpoint on the same server follows after the relay ships.
+**Companion Session** tracking runs on a single local C# HTTP server bound exclusively to `127.0.0.1` (default port `27420`). Agents report through a **command hook relay**, `XiaoheiDesktopPet.exe --hook --source <agent>`, which reads the hook payload from stdin and forwards a minimal status event to the server. The same server also answers Streamable HTTP MCP at `/mcp`.
 
 ## Considered Options
 

@@ -23,6 +23,9 @@ public sealed class CompanionStackView : FrameworkElement
 
     public int BuildCount { get; private set; }
 
+    // Around every badge shown, for what has to keep clear of them.
+    public Rect ShownBounds { get; private set; } = Rect.Empty;
+
     public CompanionStackView(CompanionStack stack)
     {
         _stack = stack;
@@ -107,6 +110,7 @@ public sealed class CompanionStackView : FrameworkElement
     {
         if (_shown == 0)
         {
+            ShownBounds = Rect.Empty;
             return;
         }
 
@@ -121,6 +125,7 @@ public sealed class CompanionStackView : FrameworkElement
         CompanionStackSpot spot = CompanionStackPlacement.Place(
             CompanionStackPlacement.CatArea(world), size, screen, _side);
         _side = spot.Side;
+        Rect bounds = Rect.Empty;
         for (int index = 0; index < _shown; index++)
         {
             double left = Snap(CompanionStackPlacement.BadgeLeft(spot, world.MainCat.X, _widths[index], screen));
@@ -128,7 +133,10 @@ public sealed class CompanionStackView : FrameworkElement
                 - CompanionBadgeLook.Height);
             _visuals[index].Offset = new Vector(left, top);
             _areas[index] = new Rect(left, top, _widths[index], CompanionBadgeLook.Height);
+            bounds.Union(_areas[index]);
         }
+
+        ShownBounds = bounds;
     }
 
     // Whole device pixels, so the text does not shimmer as the cat walks.
