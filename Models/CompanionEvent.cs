@@ -1,0 +1,3 @@
+namespace XiaoheiDesktopPet.Models;
+
+public sealed record CompanionEvent(string Source, string SessionId, CompanionState State, string Project);

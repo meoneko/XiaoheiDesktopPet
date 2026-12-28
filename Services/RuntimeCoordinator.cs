@@ -37,6 +37,7 @@ public sealed class RuntimeCoordinator
     public TypingProgress Typing { get; }
     public StageMode StageMode { get; } = StageMode.DesktopOnly;
     public InputLevel InputLevel => _input.Level;
+    public CompanionHub Companion { get; }
 
     public event Action? SkinsChanged;
 
@@ -59,6 +60,7 @@ public sealed class RuntimeCoordinator
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread);
         _guard = new GameGuard(foreground, () => settings.Current.GameGuard);
         _clock = clock;
+        Companion = new CompanionHub(settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds);
         _packWatcher = packWatcher;
         _postToUiThread = postToUiThread;
         _shutdownApplication = shutdownApplication;
@@ -116,6 +118,7 @@ public sealed class RuntimeCoordinator
 
         _isStopped = true;
         Settings.Changed -= OnSettingsChanged;
+        Companion.Dispose();
         Settings.Dispose();
         Typing.Save();
         Progress.Dispose();
@@ -227,6 +230,11 @@ public sealed class RuntimeCoordinator
         }
 
         World.Sound.Apply(current);
+        if ((current.CompanionServer != previous.CompanionServer) || (current.CompanionPort != previous.CompanionPort))
+        {
+            ApplyCompanion();
+        }
+
         if (current.GameGuard != previous.GameGuard)
         {
             RefreshGuard();
@@ -239,6 +247,10 @@ public sealed class RuntimeCoordinator
 
         _input.Apply(previous, current);
     }
+
+    // It reads no input, so Anti-Cheat Safe Mode leaves it running.
+    private void ApplyCompanion()
+        => Companion.Apply(Settings.Current.CompanionServer, Settings.Current.CompanionPort);
 
     private void ApplySafeMode(bool isOn)
     {
@@ -366,6 +378,7 @@ public sealed class RuntimeCoordinator
 
         _areServicesStarted = true;
         StartObserving();
+        ApplyCompanion();
         _packWatcher.AvailablePacksChanged += OnAvailablePacksChanged;
         _packWatcher.ActivePackReloaded += OnActivePackReloaded;
         _packWatcher.StartWatching();
