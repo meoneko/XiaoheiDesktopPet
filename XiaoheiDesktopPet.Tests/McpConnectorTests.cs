@@ -30,7 +30,10 @@ public sealed class McpConnectorTests
     [InlineData(McpRig.Claude, "{\n  \"mcpServers\": {}\n}\n")]
     [InlineData(McpRig.Claude, "\uFEFF{\r\n\t\"numStartups\": 12,\r\n\t\"note\": \"Tiếng Việt\",\r\n\t\"projects\": {}\r\n}")]
     [InlineData(McpRig.Antigravity, "{\"mcpServers\": {\"other\": {\"command\": \"x\"}}}")]
-    [InlineData(McpRig.Antigravity, "{\r\n  \"mcpServers\": {\r\n    \"other\": {\r\n      \"command\": \"x\"\r\n    }\r\n  }\r\n}\r\n")]
+    [InlineData(
+        McpRig.Antigravity,
+        "{\r\n  \"mcpServers\": {\r\n    \"other\": {\r\n      \"command\": \"x\""
+        + "\r\n    }\r\n  }\r\n}\r\n")]
     [InlineData(McpRig.Antigravity, "")]
     [InlineData(McpRig.Antigravity, "  \r\n")]
     public void Connecting_then_disconnecting_gives_back_the_same_bytes(string tool, string original)
@@ -161,7 +164,10 @@ public sealed class McpConnectorTests
     [InlineData(McpRig.Claude, "{} // note")]
     [InlineData(McpRig.Antigravity, "{\"mcpServers\": {},}")]
     [InlineData(McpRig.Claude, "[]")]
-    [InlineData(McpRig.Antigravity, "{\"mcpServers\": []}")]
+    [InlineData(
+        McpRig.Antigravity,
+        ""
+        + "{\"mcpServers\": []}")]
     [InlineData(McpRig.Claude, "{\"mcpServers\": {}, \"mcpServers\": {}}")]
     [InlineData(McpRig.Antigravity, "{\"mcpServers\": {\"xiaohei-desktop-pet\": {}, \"xiaohei-desktop-pet\": {}}}")]
     [InlineData(McpRig.Claude, "{\"mcpServers\": {\"xiaohei-desktop-pet\": {\"type\": \"http\", \"url\": \"a\", \"url\": \"b\"}}}")]
