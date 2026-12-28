@@ -36,6 +36,8 @@ internal sealed class TripwirePorts : IKeyboardInput, IForegroundAppSource, IFoc
 
     public StageCover ReadCover() => Read(new StageCover(Array.Empty<Rect>(), Array.Empty<WindowShape>()));
 
+    public Point ToScreen(Point stagePoint) => Read(stagePoint);
+
     public void Start() => Trip();
 
     void IKeyboardInput.Stop()

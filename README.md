@@ -92,6 +92,21 @@ Mục **Antigravity** trong Cài đặt dùng cùng các nút và cùng quy tắ
 
 ---
 
+### Trợ lý AI điều khiển pet (MCP)
+
+Khi mục **Trợ lý AI** đang bật, cùng máy chủ đó có thêm địa chỉ MCP (Streamable HTTP) `http://127.0.0.1:<cổng>/mcp`, cổng mặc định `27420`. Mỗi yêu cầu phải kèm `Authorization: Bearer <token>`, token nằm trong file `companion-token` ở thư mục dữ liệu của pet. Cài đặt chưa có nút kết nối phần này; muốn dùng thì tự khai báo trong công cụ. Token đó cho phép gửi trạng thái và ghi chú lên pet, nên đừng chép nó vào file được đưa lên git.
+
+Trợ lý làm được hai việc:
+
+- **`set_mood`**: mèo vui (`happy`), thả tim (`love`) hoặc ăn mừng (`celebrate`) trong 6 giây. Chỉ đổi nét mặt và thêm hiệu ứng, không làm mèo nhảy, không đánh thức mèo đang ngủ và không ngắt tư thế gõ phím. Đang che mắt (Privacy Shield) thì vẫn che.
+- **`show_note`**: hiện một ghi chú ngắn hoặc báo một cột mốc (`kind: milestone`) cạnh mèo trong 10 giây. Thẻ luôn có tiêu đề **Trợ lý AI nhắn** hoặc **Trợ lý AI báo cột mốc**, chỉ là chữ thuần, tối đa 140 ký tự, cái mới thay cái cũ. Emoji hiện đơn sắc.
+
+Mỗi loại nhận tối đa một lần trong 2 giây. Trợ lý chỉ nhận lại một câu: đã hiện, pet đang ẩn, gửi quá sớm, pet đang bận, hoặc pet đang đóng. Khi pet đang ẩn (bạn ẩn đi, Chế độ an toàn Anti-Cheat, hoặc Game Guard thấy chỗ của mèo bị che) thì không có gì hiện ra, kể cả về sau.
+
+Trợ lý không đọc được gì qua MCP: không số lần gõ phím, không ứng dụng đang mở, không phiên khác, không cài đặt, không đường dẫn. Công cụ không phát âm thanh, không đổi cài đặt, và ghi chú không được lưu ra đĩa.
+
+---
+
 ## 🛠️ Cấu trúc dự án (để bạn dễ chỉnh sửa)
 
 | Thư mục / File | Vai trò |

@@ -160,7 +160,8 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 - **Session stack**: At most four sessions are shown. When a fifth arrives, finished sessions leave first, then the least recently updated. Sessions waiting for approval are never evicted; if all four are waiting, a "+N" count shows the rest.
 - **Expiry**: 180 seconds without an update while active, 6.5 seconds after Done, 8.5 seconds after Error. Waiting Approval stays until the next event, with a 30-minute limit.
 - **Config installer**: Backs up the agent's config, merges only its own entries, is safe to run twice, and removes exactly what it added.
-- **MCP**: Ships after the Hook Relay. It supports revision 2026-07-28 and the last `initialize`-based revision before it.
+- **MCP**: `POST http://127.0.0.1:<port>/mcp`, behind the same request protection, answered in plain JSON with no session. It supports revision 2026-07-28 and the last `initialize`-based revision before it (2025-11-25).
+- **MCP tools**: `set_mood` (`happy`, `love`, `celebrate`; face and particles for 6 seconds) and `show_note` (one plain-text note or milestone, at most 140 characters, on screen for 10 seconds, never stored). Each kind is accepted once per 2 seconds. A tool says only whether it was shown. While the pet is hidden, in Anti-Cheat Safe Mode, or covered by an application under Game Guard, nothing is shown then or later, and the Privacy Shield pose wins over a mood.
 
 ### Persistence (ADR-0010)
 

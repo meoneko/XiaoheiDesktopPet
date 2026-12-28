@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -290,7 +291,8 @@ public sealed class CompanionLifetimeTests : IDisposable
         for (int attempt = 0; (attempt < 5) && (server == null); attempt++)
         {
             port = CompanionWire.FreePort();
-            CompanionServer.Start(port, token, _ => { }, bodyDeadline, out server);
+            CompanionServer.Start(
+                port, token, _ => { }, _ => Task.FromResult(CompanionCueOutcome.Shown), bodyDeadline, out server);
         }
 
         Assert.NotNull(server);

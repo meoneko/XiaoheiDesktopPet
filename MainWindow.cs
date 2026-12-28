@@ -20,6 +20,7 @@ public sealed class MainWindow : Window, IDesktopStage
     private readonly SettingsStore _settings;
     private readonly PetStageCanvas _stage;
     private readonly CompanionStackView _companionStack;
+    private readonly CompanionNoteView _companionNote;
     private readonly BubbleMenuPanel _bubbleMenu;
 
     private bool _wasLeftMouseDownOutside;
@@ -29,7 +30,7 @@ public sealed class MainWindow : Window, IDesktopStage
     private bool _letsClicksThrough;
     private Action? _orderDisturbed;
 
-    public MainWindow(PetWorld world, SettingsStore settings, Action openSettings, CompanionStack companionStack)
+    public MainWindow(PetWorld world, SettingsStore settings, Action openSettings, CompanionHub companion)
     {
         Title = "Xiaohei Desktop Pet";
         WindowStyle = WindowStyle.None;
@@ -43,13 +44,15 @@ public sealed class MainWindow : Window, IDesktopStage
         _world = world;
         _settings = settings;
         _stage = new PetStageCanvas(_world);
-        _companionStack = new CompanionStackView(companionStack);
+        _companionStack = new CompanionStackView(companion.Stack);
+        _companionNote = new CompanionNoteView(companion.Cues);
         _bubbleMenu = new BubbleMenuPanel(_world, settings);
         _bubbleMenu.SettingsRequested += openSettings;
         settings.Changed += OnSettingsChanged;
 
         var root = new Grid { Background = null };
         root.Children.Add(_companionStack);
+        root.Children.Add(_companionNote);
         root.Children.Add(_stage);
         root.Children.Add(_bubbleMenu);
         Content = root;
@@ -100,6 +103,8 @@ public sealed class MainWindow : Window, IDesktopStage
 
     Point IDesktopStage.CursorPosition => Win32Interop.GetCursorPositionInDips(this);
 
+    Point IDesktopStage.ToScreen(Point stagePoint) => PointToScreen(stagePoint);
+
     void IDesktopStage.Open(Action onReady)
     {
         Loaded += (_, _) => onReady();
@@ -138,13 +143,17 @@ public sealed class MainWindow : Window, IDesktopStage
     }
 
     private void FollowCompanionStack()
-        => _companionStack.Follow(_world, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+    {
+        double pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        _companionStack.Follow(_world, pixelsPerDip);
+        _companionNote.Follow(_world, pixelsPerDip, _companionStack.ShownBounds);
+    }
 
-    // Windows gives a layered window the mouse wherever it drew something, so clicks pass a badge only while the
-    // whole window lets them through.
+    // Windows gives a layered window the mouse wherever it drew something, so clicks pass a badge or a note only
+    // while the whole window lets them through.
     private void LetClicksPassBadges(Point cursor)
     {
-        bool isOnBadge = _companionStack.Covers(cursor)
+        bool isOnBadge = (_companionStack.Covers(cursor) || _companionNote.Covers(cursor))
             && (_world.ActivePet == null)
             && (_world.HitTestPet(cursor) == null)
             && !_bubbleMenu.IsPointInsideMenu(cursor);
@@ -210,6 +219,7 @@ public sealed class MainWindow : Window, IDesktopStage
             this, settings.WalkInsideTaskbar, settings.SpanAllScreens);
         _world.UpdateStageBounds(Width, Height, primaryFloorY, bands);
         _companionStack.UseScreens(bands);
+        _companionNote.UseScreens(bands);
     }
 
     void IDesktopStage.HandlePolledInput(Point cursor)

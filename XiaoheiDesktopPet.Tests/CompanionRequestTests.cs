@@ -153,7 +153,7 @@ public sealed class CompanionRequestTests : IDisposable
     [InlineData("/")]
     [InlineData("/events/")]
     [InlineData("/events/more")]
-    [InlineData("/mcp")]
+    [InlineData("/mcp/")]
     public void Every_route_checks_the_caller_before_saying_whether_it_exists(string path)
     {
         string token = _rig.Token;

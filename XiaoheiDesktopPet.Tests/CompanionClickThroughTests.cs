@@ -21,18 +21,19 @@ public sealed class CompanionClickThroughTests
 
     // The window is given a handle and never shown.
     [Fact]
-    public void The_window_lets_the_mouse_through_only_while_it_is_over_a_badge()
+    public void The_window_lets_the_mouse_through_only_while_it_is_over_a_badge_or_a_note()
     {
         using var dataRoot = new TemporaryDirectory();
         var sessions = new CompanionSessions();
-        var stack = new CompanionStack();
         sessions.Apply(new CompanionEvent("manual", "a", CompanionState.Coding, "demo"), 0);
-        stack.Update(sessions.All);
+        using var hub = new CompanionHub(dataRoot.Path, _ => { }, () => 0);
+        hub.Stack.Update(sessions.All);
+        hub.Cues.Show(new CompanionCue(null, new CompanionNote("chào", IsMilestone: false)), 0);
 
         StaThread.Run(() =>
         {
             using var settings = new SettingsStore(dataRoot.Path, new ManualDebounceScheduler());
-            var window = new MainWindow(new PetWorld(), settings, () => { }, stack);
+            var window = new MainWindow(new PetWorld(), settings, () => { }, hub);
             IDesktopStage stage = window;
             try
             {
@@ -45,6 +46,10 @@ public sealed class CompanionClickThroughTests
 
                 stage.HandlePolledInput(new Point(badge.Left - 2, badge.Top + 2));
                 Assert.Equal(0, GetWindowLong(handle, GwlExStyle) & WsExTransparent);
+
+                Rect note = ((Grid)window.Content).Children.OfType<CompanionNoteView>().Single().ShownArea;
+                stage.HandlePolledInput(new Point(note.Left + 2, note.Top + 2));
+                Assert.NotEqual(0, GetWindowLong(handle, GwlExStyle) & WsExTransparent);
             }
             finally
             {
