@@ -50,6 +50,35 @@ dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --
 
 ---
 
+## Theo dõi trợ lý AI (Claude Code)
+
+Pet có thể hiện huy hiệu trạng thái cho các phiên Claude Code dùng file cấu hình này, tối đa bốn huy hiệu cùng lúc: đang nghĩ, đang viết mã, chờ duyệt, xong, lỗi.
+
+### Kết nối
+
+1. Mở **Cài đặt** của pet, tới mục **Claude Code**. Ở đó ghi sẵn file sẽ được sửa: `%USERPROFILE%\.claude\settings.json`, hoặc `settings.json` trong thư mục `CLAUDE_CONFIG_DIR` nếu biến này được đặt.
+2. Bấm **Kết nối**. Pet thêm hook của mình vào file đó và bật việc nhận trạng thái ở mục **Trợ lý AI**. Phiên đang mở thường tự nhận thay đổi; nếu chưa thấy huy hiệu, mở phiên mới.
+
+Muốn tự dán thì bấm **Sao chép đoạn cấu hình**, gộp đoạn đó vào file, rồi tự bật **Nhận trạng thái từ trợ lý AI trên máy này** ở mục **Trợ lý AI**.
+
+Cần Claude Code **2.1.139** trở lên. Phím Esc (ngắt giữa chừng) chỉ được báo từ **2.1.335**; với bản cũ hơn, huy hiệu tự mất sau 3 phút, hoặc 30 phút nếu đang chờ duyệt. Pet đọc phiên bản từ bản cài tìm thấy trong `PATH` mà không chạy nó; bản đi kèm ứng dụng desktop hay tiện ích của IDE không được xét.
+
+### Những gì được gửi
+
+Claude Code khởi động chính file `XiaoheiDesktopPet.exe` với tham số `--hook --source claude-code`. Tiến trình đó chỉ chuyển tiếp bốn thứ tới pet qua `127.0.0.1`: nguồn, mã phiên, tên sự kiện và tên thư mục dự án. Câu hỏi, câu trả lời, lệnh và nội dung file bị bỏ ngay, không gửi đi đâu và không ghi ra đĩa. Hook không bao giờ duyệt hay từ chối thay bạn. Lệnh được cài không chứa token.
+
+### File cấu hình của bạn
+
+- Trước mỗi lần đổi, bản cũ được giữ ngay cạnh file dưới tên `settings.json.<ngày>-<giờ>.bak`. Pet không tự xoá các bản này; chúng có thể chứa khoá API giống như file gốc, hãy xoá khi không cần nữa.
+- Chỉ các mục của pet được thêm hoặc bớt, phần còn lại giữ nguyên từng byte. Một mục rỗng như `"Stop": []` hay `"hooks": {}` được nhận lại nhờ bản sao, nên nếu đã xoá các bản sao thì ngắt kết nối có thể bỏ luôn mục rỗng đó.
+- File không phải JSON hợp lệ, có cấu trúc lạ, đang để chỉ đọc hoặc vừa bị chương trình khác sửa thì được giữ nguyên, và Cài đặt nói rõ lý do.
+
+### Ngắt kết nối
+
+Bấm **Ngắt kết nối** trước khi xoá hoặc chuyển thư mục chứa pet, nếu không Claude Code sẽ báo lỗi hook ở mỗi sự kiện. Nếu đã chuyển thư mục rồi, mở Cài đặt của pet ở chỗ mới và bấm **Sửa đường dẫn**.
+
+---
+
 ## 🛠️ Cấu trúc dự án (để bạn dễ chỉnh sửa)
 
 | Thư mục / File | Vai trò |
@@ -63,6 +92,7 @@ dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --
 | `Services/GlobalKeyboardHook.cs` | Hook bàn phím `WH_KEYBOARD_LL` để pet nhảy theo nhịp gõ phím (không lưu phím). |
 | `Services/SoundSynthesizer.cs` | Chọn âm thanh và kênh (gõ phím, hiệu ứng, cảnh báo); `SoundWaves.cs` tự tổng hợp mẫu âm trong bộ nhớ, `AudioPlayer.cs` trộn và phát qua `waveOut`. |
 | `Services/TrayIconService.cs` | Biểu tượng & menu chuột phải ở Windows System Tray. |
+| `Services/ClaudeCodeConnector.cs` | Cài và gỡ hook trong cấu hình Claude Code; `ConfigFile.cs` lo bản sao và ghi an toàn, `JsonText.cs` sửa JSON tại chỗ. |
 | `Services/SkinLoader.cs` | Tự nạp thêm skin từ file `custom_skins.json` đặt cạnh `.exe` nếu có. |
 
 ---

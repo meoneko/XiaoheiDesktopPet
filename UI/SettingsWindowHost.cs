@@ -39,7 +39,12 @@ public sealed class SettingsWindowHost : ISettingsWindow
             () => _runtime.World.Sound.PlayAlert());
         var typing = new TypingViewModel(_runtime.Typing, _runtime.Progress.LoadOutcome);
         var companion = new CompanionViewModel(_runtime.Settings, _runtime.Companion);
-        var window = new SettingsWindow(model, typing, companion);
+        var claudeCode = new ConnectorViewModel(
+            ClaudeCodeConnector.ForThisUser(), _runtime.Settings, _runtime.Companion, Clipboard.SetText);
+        var window = new SettingsWindow(model, typing, companion, claudeCode);
+        // Windows can refuse to activate a new window, and the file may be edited while this one stays open.
+        _ = claudeCode.RefreshAsync();
+        window.Activated += (_, _) => _ = claudeCode.RefreshAsync();
         _runtime.SkinsChanged += model.RefreshSkins;
         window.Closed += (_, _) =>
         {
@@ -47,6 +52,7 @@ public sealed class SettingsWindowHost : ISettingsWindow
             model.Dispose();
             typing.Dispose();
             companion.Dispose();
+            claudeCode.Dispose();
             _window = null;
         };
         return window;

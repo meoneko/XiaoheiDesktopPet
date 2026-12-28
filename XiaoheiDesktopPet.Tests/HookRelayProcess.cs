@@ -14,13 +14,14 @@ internal sealed class HookRelayProcess : IDisposable
     private readonly TemporaryDirectory _root = new();
 
     public string Root => _root.Path;
-    public string AppDirectory => Path.Combine(Root, "app folder with spaces");
+    public string AppDirectory { get; }
     public string PortableData => Path.Combine(AppDirectory, "Data");
     public string Profile => Path.Combine(Root, "user profile");
     public string ProfileData => Path.Combine(Profile, "AppData", "Local", "XiaoheiDesktopPet");
 
-    public HookRelayProcess()
+    public HookRelayProcess(string appFolder = "app folder with spaces")
     {
+        AppDirectory = Path.Combine(Root, appFolder);
         Directory.CreateDirectory(AppDirectory);
         Directory.CreateDirectory(Path.GetDirectoryName(ProfileData)!);
         foreach (string file in Directory.GetFiles(AppContext.BaseDirectory, "XiaoheiDesktopPet.*"))
@@ -35,9 +36,15 @@ internal sealed class HookRelayProcess : IDisposable
 
     public Process Start(params string[] arguments) => Start(Array.Empty<(string, string)>(), arguments);
 
+    public Process StartProgram(string program, params string[] arguments)
+        => Start(program, Array.Empty<(string, string)>(), arguments);
+
     public Process Start((string Name, string Value)[] environment, params string[] arguments)
+        => Start(Path.Combine(AppDirectory, "XiaoheiDesktopPet.exe"), environment, arguments);
+
+    private Process Start(string program, (string Name, string Value)[] environment, string[] arguments)
     {
-        var start = new ProcessStartInfo(Path.Combine(AppDirectory, "XiaoheiDesktopPet.exe"))
+        var start = new ProcessStartInfo(program)
         {
             UseShellExecute = false,
             RedirectStandardInput = true,

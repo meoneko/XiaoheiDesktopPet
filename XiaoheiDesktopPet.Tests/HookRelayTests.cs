@@ -96,6 +96,26 @@ public sealed class HookRelayTests : IDisposable
     }
 
     [Fact]
+    public void The_command_written_to_the_config_reaches_the_pet_from_a_folder_with_such_a_name()
+    {
+        using var relay = new HookRelayProcess("Thư mục của Mèo & bạn 100% 'mới' (1)");
+        using var rig = new ClaudeCodeRig { Exe = Path.Combine(relay.AppDirectory, "XiaoheiDesktopPet.exe") };
+        Assert.Equal(ConfigOutcome.Changed, rig.Connector().Connect().Outcome);
+        JsonNode hook = rig.Document["hooks"]!["PreToolUse"]![0]!["hooks"]![0]!;
+        string[] arguments = hook["args"]!.AsArray().Select(argument => (string)argument!).ToArray();
+        using var listener = new FakeCompanionListener();
+        using CompanionBeacon pet = PetOn(relay.PortableData, listener.Port);
+
+        // As Claude Code starts a hook that has "args": the program itself, with no shell in between.
+        RunUntil(
+            () => listener.Requests.Count > 0,
+            Payload(),
+            () => relay.StartProgram((string)hook["command"]!, arguments));
+
+        Assert.Equal("claude-code", (string?)Body(listener)["source"]);
+    }
+
+    [Fact]
     public void Only_the_source_session_event_and_folder_name_leave_the_relay()
     {
         using var listener = new FakeCompanionListener();
