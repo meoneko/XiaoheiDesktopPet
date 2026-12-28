@@ -129,7 +129,7 @@ public abstract class ToolConnector
     // "before" is the newest backup without our entries, when there is one.
     protected abstract byte[] Removed(byte[] content, byte[]? before);
 
-    private bool IsFound(bool isPresent) => isPresent || Directory.Exists(_directory);
+    private protected virtual bool IsFound(bool isPresent) => isPresent || Directory.Exists(_directory);
 
     // With nothing else changed since it was connected, the file from before comes back byte for byte.
     private byte[]? Disconnected(ConfigFile file, byte[] content)

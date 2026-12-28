@@ -27,16 +27,28 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
 
     public string Title => _texts.Title;
 
+    public string Heading => _texts.Heading;
+
+    public string FileLabel => _texts.FileLabel;
+
+    public string? Warning => _texts.Warning;
+
+    public string DisconnectText => _texts.DisconnectText;
+
+    public string CopyText => _texts.CopyText;
+
     public string Reports => _texts.Reports;
 
     public string StateText => _found?.State switch
     {
         null => ConnectorLabels.Checking,
         ConnectorState.NotFound => _texts.NotFound,
-        ConnectorState.Connected => ConnectorLabels.Connected,
+        ConnectorState.Connected => _texts.Connected,
         ConnectorState.OtherFolder => ConnectorLabels.OtherFolder,
+        ConnectorState.OutOfDate => McpLabels.OutOfDate,
+        ConnectorState.NameTaken => McpLabels.NameTaken,
         ConnectorState.Unreadable => _texts.Problem(_found.Problem ?? ConfigOutcome.Unavailable),
-        _ => _found.HasOwnEntries ? ConnectorLabels.PartlyConnected : ConnectorLabels.NotConnected
+        _ => _found.HasOwnEntries ? ConnectorLabels.PartlyConnected : _texts.NotConnected
     };
 
     public string ConnectText
@@ -48,18 +60,24 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
                 return ConnectorLabels.Repair;
             }
 
-            return _found?.IsOutdated == true ? ConnectorLabels.Update : ConnectorLabels.Connect;
+            bool isStale = (_found?.State == ConnectorState.OutOfDate) || (_found?.IsOutdated == true);
+            return isStale ? _texts.UpdateText : _texts.ConnectText;
         }
     }
 
+    private bool IsCopyOnly => _texts.CopyOnlyWhenUnreadable && (_found?.State == ConnectorState.Unreadable);
+
     public bool CanConnect => CanCopy
         && !_isBusy
+        && !IsCopyOnly
         && (FilePath.Length > 0)
         && (_found?.State != ConnectorState.NotFound)
+        && (_found?.State != ConnectorState.NameTaken)
         && ((_found?.State != ConnectorState.Connected) || _found.IsOutdated);
 
     // An unreadable file cannot say, and pressing it says why.
     public bool CanDisconnect => !_isBusy
+        && !IsCopyOnly
         && (FilePath.Length > 0)
         && ((_found?.HasOwnEntries == true) || (_found?.State == ConnectorState.Unreadable));
 
@@ -91,8 +109,7 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
                 notes.AddRange(_texts.Notes(_found));
             }
 
-            notes.Add(ConnectorLabels.WhatConnectingDoes);
-            notes.Add(ConnectorLabels.DisconnectBeforeMoving);
+            notes.AddRange(_texts.ClosingNotes);
             return notes;
         }
     }
@@ -110,7 +127,7 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
             return _hub.Status switch
             {
                 CompanionServerStatus.Running => null,
-                CompanionServerStatus.Off => ConnectorLabels.ServerOff,
+                CompanionServerStatus.Off => _texts.ServerOff,
                 _ => CompanionViewModel.StatusFor(_hub)
             };
         }
@@ -126,9 +143,14 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
         _hub = hub;
         _copy = copy;
         _hub.Changed += Announce;
+        _settings.Changed += OnSettingsChanged;
     }
 
-    public void Dispose() => _hub.Changed -= Announce;
+    public void Dispose()
+    {
+        _hub.Changed -= Announce;
+        _settings.Changed -= OnSettingsChanged;
+    }
 
     public async Task RefreshAsync()
     {
@@ -187,15 +209,18 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
 
     private async Task CopySnippetAsync()
     {
-        string snippet = await Task.Run(_connector.Snippet);
         try
         {
-            _copy(snippet);
-            Message = ConnectorLabels.Copied;
+            _copy(await Task.Run(_connector.Snippet));
+            Message = _texts.Copied;
         }
         catch (ExternalException)
         {
             Message = ConnectorLabels.ClipboardBusy;
+        }
+        catch (Exception)
+        {
+            Message = ConnectorLabels.Failed;
         }
 
         Announce();
@@ -204,12 +229,22 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
     private string Describe(ConfigWrite write, bool isConnecting) => write.Outcome switch
     {
         ConfigOutcome.Changed => isConnecting
-            ? ConnectorLabels.ConnectedNow(write.BackupPath)
-            : ConnectorLabels.Disconnected(write.BackupPath),
+            ? _texts.ConnectedNow(write.BackupPath)
+            : _texts.DisconnectedNow(write.BackupPath),
         ConfigOutcome.Unchanged => ConnectorLabels.NothingToChange,
         _ when CanCopy => $"{_texts.Refused(write.Outcome)} {ConnectorLabels.CanStillCopy}",
         _ => _texts.Refused(write.Outcome)
     };
+
+    // An MCP entry names the port, so the row is read again when that changes.
+    private void OnSettingsChanged(PetSettings previous, PetSettings current)
+    {
+        if (current.CompanionPort != previous.CompanionPort)
+        {
+            Message = null;
+            _ = RefreshAsync();
+        }
+    }
 
     // Everything here follows from the same few facts, so it is all said again at once.
     private void Announce() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));

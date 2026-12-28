@@ -48,10 +48,13 @@ public sealed class ClaudeCodeConnector : ToolConnector
         return new ClaudeCodeConnector(
             ConfigDirectoryFrom(Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR"), profile),
             Environment.ProcessPath ?? string.Empty,
-            // The native installer's folder, in case it never made it onto the search path.
-            $"{Environment.GetEnvironmentVariable("PATH")};{Path.Combine(profile, ".local", "bin")}",
+            SearchPathFor(profile),
             TimeProvider.System);
     }
+
+    // With the native installer's folder, in case it never made it onto the search path.
+    internal static string SearchPathFor(string userProfile)
+        => $"{Environment.GetEnvironmentVariable("PATH")};{Path.Combine(userProfile, ".local", "bin")}";
 
     // Null when the variable names a folder that depends on where Claude Code is started.
     public static string? ConfigDirectoryFrom(string? claudeConfigDirectory, string userProfile)

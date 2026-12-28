@@ -85,6 +85,10 @@ public sealed class ConfigFile
         {
             return new ConfigWrite(ConfigOutcome.Invalid);
         }
+        catch (NameTakenException)
+        {
+            return new ConfigWrite(ConfigOutcome.NameTaken);
+        }
         catch (InvalidDataException)
         {
             return new ConfigWrite(ConfigOutcome.UnexpectedShape);

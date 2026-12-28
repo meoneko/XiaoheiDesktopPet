@@ -103,9 +103,15 @@ public sealed class SettingsWindow : Window
             BuildCheckBox(SettingLabels.SafeModeSwitch, _model, nameof(SettingsViewModel.AntiCheatSafeMode)),
             BuildNote(SettingLabels.SafeModeNote));
         AddSection(sections, SettingLabels.Companion, new CompanionSectionView(_companion));
-        foreach (ConnectorViewModel connector in _connectors)
+        if (_connectors.Any(connector => connector.Warning != null))
         {
-            AddSection(sections, connector.Title, new ConnectorSectionView(connector));
+            sections.Children.Add(BuildNote(McpLabels.Intro));
+        }
+
+        foreach (IGrouping<string, ConnectorViewModel> tool in _connectors.GroupBy(connector => connector.Title))
+        {
+            UIElement[] parts = tool.Select(part => (UIElement)new ConnectorSectionView(part)).ToArray();
+            AddSection(sections, tool.Key, parts);
         }
 
         AddSection(sections, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));

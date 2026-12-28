@@ -5,6 +5,7 @@ namespace XiaoheiDesktopPet.UI;
 public static class ConnectorLabels
 {
     public const string Title = "Claude Code";
+    public const string HooksHeading = "Cho pet thấy trợ lý đang làm gì (hook)";
     public const string Connect = "Kết nối";
     public const string Repair = "Sửa đường dẫn";
     public const string Update = "Cập nhật";

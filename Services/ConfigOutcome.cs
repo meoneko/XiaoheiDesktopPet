@@ -10,5 +10,6 @@ public enum ConfigOutcome
     HardLinked,
     ChangedMeanwhile,
     Unavailable,
-    Unsupported
+    Unsupported,
+    NameTaken
 }

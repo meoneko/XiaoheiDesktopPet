@@ -6,5 +6,7 @@ public enum ConnectorState
     NotConnected,
     Connected,
     OtherFolder,
-    Unreadable
+    Unreadable,
+    OutOfDate,
+    NameTaken
 }
