@@ -14,7 +14,7 @@ public static class HookRelay
     public const string Switch = "--hook";
     public const int MaxPayloadBytes = 16 * 1024 * 1024;
 
-    private const string SourceOption = "--source";
+    public const string SourceOption = "--source";
     private const int ReadBytes = 81920;
     private const int MaxEventLength = 64;
     // For the whole process, so that the runtime's own start counts: Claude Code gives all SessionEnd hooks
