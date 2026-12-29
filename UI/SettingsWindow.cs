@@ -195,16 +195,7 @@ public sealed class SettingsWindow : Window
     private StackPanel BuildPrivacyAndSafetyPage()
     {
         StackPanel page = CreatePage(SettingsCategory.PrivacyAndSafety, SettingLabels.CategoryPrivacyAndSafety);
-        AddSection(page, SettingLabels.Privacy, new PrivacySectionView(_model));
-        AddSection(
-            page,
-            SettingLabels.GameGuard,
-            BuildCheckBox(SettingLabels.GameGuardSwitch, _model, nameof(SettingsViewModel.GameGuard)));
-        AddSection(
-            page,
-            SettingLabels.SafeMode,
-            BuildCheckBox(SettingLabels.SafeModeSwitch, _model, nameof(SettingsViewModel.AntiCheatSafeMode)),
-            BuildNote(SettingLabels.SafeModeNote));
+        page.Children.Add(new PrivacySectionView(_model));
         return page;
     }
 
