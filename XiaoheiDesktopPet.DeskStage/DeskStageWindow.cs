@@ -245,6 +245,9 @@ public sealed class DeskStageWindow : IDeskStage
     private void OnMoved()
     {
         _place = DeskPlacement.PlaceOf(_form!.Bounds, DeskMonitors.All());
+        // A window dropped over an edge goes back on screen, and that is the place to remember.
+        ApplyPlace();
+        _place = DeskPlacement.PlaceOf(_form.Bounds, DeskMonitors.All());
         DeskPlace place = _place;
         _dispatcher.BeginInvoke(() => Moved?.Invoke(place));
     }

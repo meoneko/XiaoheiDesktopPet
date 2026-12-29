@@ -155,8 +155,7 @@ public sealed class SettingsStore : IDisposable
     {
         [Key(nameof(DeskPlace.Monitor))] = place.Monitor,
         [Key(nameof(DeskPlace.Right))] = place.Right,
-        [Key(nameof(DeskPlace.Bottom))] = place.Bottom,
-        [Key(nameof(DeskPlace.IsInside))] = place.IsInside
+        [Key(nameof(DeskPlace.Bottom))] = place.Bottom
     };
 
     private static DeskPlace? ReadPlace(JsonObject? place)
@@ -170,8 +169,7 @@ public sealed class SettingsStore : IDisposable
         return new DeskPlace(
             monitor,
             Value(place, nameof(DeskPlace.Right), 0.0),
-            Value(place, nameof(DeskPlace.Bottom), 0.0),
-            Value(place, nameof(DeskPlace.IsInside), true));
+            Value(place, nameof(DeskPlace.Bottom), 0.0));
     }
 
     private static JsonArray ToArray(AppList apps)

@@ -10,7 +10,7 @@ namespace XiaoheiDesktopPet.Tests;
 
 public sealed class DeskSessionTests : IDisposable
 {
-    private static readonly DeskPlace Left = new("main", 900, 40, true);
+    private static readonly DeskPlace Left = new("main", 900, 40);
 
     private readonly TemporaryDirectory _dataRoot = new();
     private readonly SettingsStore _settings;

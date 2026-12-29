@@ -80,12 +80,13 @@ public sealed class DeskPlacementTests
     [Fact]
     public void Zoom_moves_a_window_in_a_corner_only_as_far_as_the_screen_needs_and_back_again()
     {
-        DeskPlace place = DeskPlacement.PlaceOf(new Rectangle(1500, 600, 420, 440), Both);
+        DeskMonitor[] only = { Main };
+        DeskPlace place = DeskPlacement.PlaceOf(new Rectangle(1500, 600, 420, 440), only);
 
-        Rectangle large = DeskPlacement.Restore(place, Both, 200);
+        Rectangle large = DeskPlacement.Restore(place, only, 200);
 
         Assert.Equal(new Rectangle(1080, 160, 840, 880), large);
-        Assert.Equal(new Rectangle(1500, 600, 420, 440), DeskPlacement.Restore(place, Both, 100));
+        Assert.Equal(new Rectangle(1500, 600, 420, 440), DeskPlacement.Restore(place, only, 100));
     }
 
     [Fact]
@@ -98,14 +99,42 @@ public sealed class DeskPlacementTests
         Assert.Equal(680, window.Bottom);
     }
 
-    [Fact]
-    public void A_window_left_hanging_over_an_edge_stays_that_way()
+    [Theory]
+    [InlineData(-210, 500, 0, 500)]
+    [InlineData(1700, 500, 1500, 500)]
+    [InlineData(700, -100, 700, 0)]
+    [InlineData(700, 800, 700, 600)]
+    public void A_window_dropped_over_an_edge_is_pushed_back_on_screen(int x, int y, int keptX, int keptY)
     {
-        var left = new Rectangle(-150, 700, 420, 440);
+        Rectangle window = Dropped(new Rectangle(x, y, 420, 440), Main);
 
-        DeskPlace place = DeskPlacement.PlaceOf(left, Both);
+        Assert.Equal(new Rectangle(keptX, keptY, 420, 440), window);
+    }
 
-        Assert.Equal(left, DeskPlacement.Restore(place, Both, 100));
+    [Fact]
+    public void A_window_across_two_monitors_side_by_side_stays_where_it_was_dropped()
+    {
+        var across = new Rectangle(1700, 500, 420, 440);
+
+        Assert.Equal(across, Dropped(across, Main, Beside(1920, 1080)));
+    }
+
+    [Theory]
+    [InlineData(1920, 720)]
+    [InlineData(2000, 1080)]
+    public void A_window_partly_beside_a_shorter_monitor_or_over_a_gap_is_cut_off(int left, int height)
+    {
+        Rectangle window = Dropped(new Rectangle(1700, 500, 420, 440), Main, Beside(left, height));
+
+        Assert.Equal(new Rectangle(1500, 500, 420, 440), window);
+    }
+
+    [Fact]
+    public void A_saved_place_that_hangs_over_an_edge_returns_on_screen()
+    {
+        var place = new DeskPlace("main", 1920, 0);
+
+        Assert.Equal(new Rectangle(0, 600, 420, 440), DeskPlacement.Restore(place, new[] { Main }, 100));
     }
 
     [Fact]
@@ -133,10 +162,17 @@ public sealed class DeskPlacementTests
     [InlineData(2500, 500)]
     public void A_place_that_leaves_the_window_out_of_reach_returns_to_a_visible_one(int right, int bottom)
     {
-        var place = new DeskPlace("main", right, bottom, false);
+        var place = new DeskPlace("main", right, bottom);
 
         Rectangle window = DeskPlacement.Restore(place, new[] { Main }, 100);
 
         Assert.True(Main.WorkArea.Contains(window), window.ToString());
     }
+
+    private static DeskMonitor Beside(int left, int height) => new(
+        "beside", new Rectangle(left, 0, 1280, height), new Rectangle(left, 0, 1280, height - 40), 96, false);
+
+    // What the end of a drag does: the place of the dropped window, restored.
+    private static Rectangle Dropped(Rectangle window, params DeskMonitor[] monitors)
+        => DeskPlacement.Restore(DeskPlacement.PlaceOf(window, monitors), monitors, 100);
 }
