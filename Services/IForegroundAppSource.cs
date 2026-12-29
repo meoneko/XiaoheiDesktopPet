@@ -13,6 +13,9 @@ public interface IForegroundAppSource : IDisposable
 
     WindowShape Shape(nint window);
 
+    // In physical pixels, as Shape is.
+    StageCover CoverAbove(nint window);
+
     void Start();
 
     // Can be started again.

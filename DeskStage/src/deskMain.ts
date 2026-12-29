@@ -3,6 +3,7 @@ import { KuroCatEngine3D } from '../kurocat/src/catEngine3d';
 import { DEFAULT_CAT_NAME_TAG } from '../kurocat/src/catNameTag';
 import { hitZone } from './deskHitTest';
 import { connectHostBridge } from './hostBridge';
+import { createDeskInput } from './deskInput';
 
 declare global {
   interface Window {
@@ -22,6 +23,8 @@ engine.setKnittingEnabled(false);
 addEventListener('resize', () => engine.resize());
 
 let isShown = false;
+let isCovered = false;
+const input = createDeskInput(engine);
 const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
 
 const bridge = connectHostBridge(window.chrome.webview, {
@@ -29,8 +32,23 @@ const bridge = connectHostBridge(window.chrome.webview, {
     engine.setCatSkin(cat);
     engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
     engine.resize();
-    engine.start();
+    if (!isCovered) {
+      engine.start();
+    }
     isShown = true;
+  },
+  onInput: input.apply,
+  onInputReset: input.reset,
+  onPrivacy: (isShielded) => engine.setPrivacyMode(isShielded),
+  onGameGuard(isOn, covered) {
+    // 0 leaves the frame rate to the engine.
+    engine.setFpsCap(isOn ? 30 : 0);
+    isCovered = covered;
+    if (covered) {
+      engine.stop();
+    } else if (isShown) {
+      engine.start();
+    }
   },
   onHitTest(x, y) {
     const zone = zoneAt(x, y);

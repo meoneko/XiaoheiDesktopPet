@@ -499,11 +499,17 @@ public sealed class PetWorld
         StateChanged?.Invoke();
     }
 
-    public void OnGlobalKeyPressed()
+    public void OnGlobalKeyPressed(bool isDeskTyping = false)
     {
         if (_worldTime - _lastKeyReactTime < 0.045)
             return;
         _lastKeyReactTime = _worldTime;
+
+        if (isDeskTyping)
+        {
+            Sound.PlayKeyTap();
+            return;
+        }
 
         if (MainCat.State == PetState.Sleeping)
             MainCat.State = PetState.Idle;

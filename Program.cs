@@ -78,7 +78,8 @@ public static class Program
                 Path.Combine(dataRoot, DeskPage.UserDataFolderName),
                 Path.Combine(AppContext.BaseDirectory, DeskPage.FolderName),
                 window => Win32Interop.KeepDeskStageOnTop(window, desktopStage),
-                deskMenu.Build));
+                deskMenu.Build),
+            new RawMouseInput());
 
         coordinator.Start();
         instance.OnSecondLaunch(coordinator.BringForward);

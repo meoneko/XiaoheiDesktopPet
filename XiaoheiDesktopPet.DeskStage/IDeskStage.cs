@@ -13,6 +13,9 @@ public interface IDeskStage
 
     event Action? LockShortcutPressed;
 
+    // Zero while there is no window.
+    nint Handle { get; }
+
     // Known once the stage has opened.
     bool IsLockShortcutTaken { get; }
 

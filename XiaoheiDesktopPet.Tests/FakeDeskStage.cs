@@ -19,6 +19,8 @@ internal sealed class FakeDeskStage : IDeskStage
     // A real window starts click-through too.
     public bool IsClickThrough { get; private set; } = true;
     public bool IsLockShortcutTaken { get; set; }
+    public const int WindowHandle = 900;
+    public nint Handle => IsOpen ? WindowHandle : 0;
     public int MenuCount { get; private set; }
 
     public event Action<string>? MessageReceived;

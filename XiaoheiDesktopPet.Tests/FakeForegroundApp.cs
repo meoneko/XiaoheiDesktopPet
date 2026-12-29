@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Windows;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
@@ -64,6 +65,10 @@ internal sealed class FakeForegroundApp : IForegroundAppSource
         ReadCount++;
         return _shapes.GetValueOrDefault(window);
     }
+
+    public List<WindowShape> Above { get; } = new();
+
+    public StageCover CoverAbove(nint window) => new(Array.Empty<Rect>(), Above);
 
     public void Start() => StartCount++;
 

@@ -15,6 +15,10 @@ public sealed class HostBridge : IDisposable
     private const string HitTestResultType = "hit_test_result";
     private const string CatPettedType = "cat_petted";
     private const string MenuRequestedType = "menu_requested";
+    private const string InputEventType = "input_event";
+    private const string InputResetType = "input_reset";
+    private const string PrivacyChangedType = "privacy_changed";
+    private const string GameGuardChangedType = "game_guard_changed";
     private const string CatZone = "cat";
     private const string DeskZone = "desk";
     private const string NoZone = "none";
@@ -32,6 +36,8 @@ public sealed class HostBridge : IDisposable
     public event Action? CatPetted;
 
     public event Action? MenuRequested;
+
+    public event Action? PageReady;
 
     public HostBridge(SettingsStore settings, Func<PetSkin> skin, Action<string> send)
     {
@@ -70,12 +76,32 @@ public sealed class HostBridge : IDisposable
     public void AskWhatIsAt(int question, PointF point)
         => Send(HitTestType, new JsonObject { ["id"] = question, ["x"] = point.X, ["y"] = point.Y });
 
+    public void SendKey(int key, bool isDown)
+        => Send(InputEventType, new JsonObject { ["kind"] = "key", ["key"] = key, ["down"] = isDown });
+
+    public void SendButton(string button, bool isDown)
+        => Send(InputEventType, new JsonObject { ["kind"] = "button", ["button"] = button, ["down"] = isDown });
+
+    public void SendWheel(int delta) => Send(InputEventType, new JsonObject { ["kind"] = "wheel", ["delta"] = delta });
+
+    public void SendPointer(PointF point)
+        => Send(InputEventType, new JsonObject { ["kind"] = "pointer", ["x"] = point.X, ["y"] = point.Y });
+
+    public void ResetInput() => Send(InputResetType, new JsonObject());
+
+    public void SendShield(bool isShielded)
+        => Send(PrivacyChangedType, new JsonObject { ["shielded"] = isShielded });
+
+    public void SendGameGuard(bool isOn, bool isCovered)
+        => Send(GameGuardChangedType, new JsonObject { ["on"] = isOn, ["covered"] = isCovered });
+
     private void Handle(string type, JsonElement payload)
     {
         switch (type)
         {
             case DeskReadyType:
                 SendSettings();
+                PageReady?.Invoke();
                 break;
             case HitTestResultType:
                 ReadHit(payload);

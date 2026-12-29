@@ -63,6 +63,8 @@ public sealed class Win32ForegroundApp : IForegroundAppSource
 
     public WindowShape Shape(nint window) => Win32Screen.ShapeOf(window);
 
+    public StageCover CoverAbove(nint window) => Win32Screen.CoverAbove(window, allMonitors: true);
+
     public void Stop()
     {
         if (_eventHook != IntPtr.Zero)

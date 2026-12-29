@@ -1,5 +1,6 @@
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.UI;
+using PointF = System.Drawing.PointF;
 
 namespace XiaoheiDesktopPet.Services;
 
@@ -12,6 +13,7 @@ public sealed class InputWatch : IDisposable
     private readonly KeyFilter _filter = new();
     private readonly SettingsStore _settings;
     private readonly Action<Action> _postToUiThread;
+    private readonly IMouseInput? _mouse;
     private nint _levelWindow;
     private bool _isDisposed;
 
@@ -23,6 +25,13 @@ public sealed class InputWatch : IDisposable
     public event Action? KeyTyped;
     public event Action? ForegroundChanged;
 
+    // For the Desk Stage: nothing of these three is raised or read at Off or behind the Privacy Shield.
+    public event Action<KeyStroke, InputLevel>? KeySeen;
+    public event Action<MouseStroke>? MouseSeen;
+
+    // The level changed, or releases may have been missed: what is held counts for nothing any more.
+    public event Action? HeldForgotten;
+
     // The setting rather than IsRunning, so that nothing is read before the first start either.
     private bool MayNotRead => _isDisposed || _settings.Current.AntiCheatSafeMode;
 
@@ -32,8 +41,10 @@ public sealed class InputWatch : IDisposable
         IFocusSource focus,
         SettingsStore settings,
         TimeProvider time,
-        Action<Action> postToUiThread)
+        Action<Action> postToUiThread,
+        IMouseInput? mouse = null)
     {
+        _mouse = mouse;
         _keyboard = keyboard;
         _foreground = foreground;
         _fields = new PasswordFieldWatch(
@@ -56,7 +67,13 @@ public sealed class InputWatch : IDisposable
         _fields.Changed += OnFieldChanged;
         _fields.Start();
         _keyboard.Stroked += OnStroked;
+        if (_mouse != null)
+        {
+            _mouse.Stroked += OnMouseStroked;
+        }
+
         ApplyKeyboardReaction();
+        ApplyMouse();
         Refresh();
     }
 
@@ -71,10 +88,16 @@ public sealed class InputWatch : IDisposable
             _fields.Stop();
             _keyboard.Stroked -= OnStroked;
             _keyboard.Stop();
+            if (_mouse != null)
+            {
+                _mouse.Stroked -= OnMouseStroked;
+                _mouse.Stop();
+            }
         }
 
         _filter.Reset();
         Level = InputLevel.Off;
+        HeldForgotten?.Invoke();
         ShowShieldReason(null);
     }
 
@@ -97,6 +120,7 @@ public sealed class InputWatch : IDisposable
         IsRunning = false;
         _keyboard.Stroked -= OnStroked;
         _keyboard.Dispose();
+        _mouse?.Dispose();
     }
 
     public void Tick() => _fields.Tick();
@@ -105,9 +129,12 @@ public sealed class InputWatch : IDisposable
     public void Reset()
     {
         _filter.Reset();
+        HeldForgotten?.Invoke();
         _fields.Recheck();
         Refresh();
     }
+
+    public PointF? ReadPointer() => (IsRunning && (Level < InputLevel.Off)) ? _mouse?.ReadPointer() : null;
 
     public void Apply(PetSettings previous, PetSettings current)
     {
@@ -121,6 +148,7 @@ public sealed class InputWatch : IDisposable
             ApplyKeyboardReaction();
         }
 
+        ApplyMouse();
         Refresh();
     }
 
@@ -133,6 +161,7 @@ public sealed class InputWatch : IDisposable
 
         nint window = _foreground.Window;
         InputLevel level = LevelFor(window);
+        bool isChanged = (level != Level) || (window != _levelWindow);
         if (level != Level)
         {
             // A field being checked again in the same window says nothing about the keys that are held, and
@@ -147,6 +176,11 @@ public sealed class InputWatch : IDisposable
         }
 
         _levelWindow = window;
+        if (isChanged)
+        {
+            HeldForgotten?.Invoke();
+        }
+
         ShowShieldReason(Level == InputLevel.Shield ? ShieldReasonFor(_foreground.Describe(_foreground.Window)) : null);
     }
 
@@ -166,6 +200,32 @@ public sealed class InputWatch : IDisposable
         {
             _keyboard.Stop();
             _filter.Reset();
+        }
+    }
+
+    // Only a Desk Stage has a use for the mouse, so without one it is not read.
+    private void ApplyMouse()
+    {
+        if (!IsRunning)
+        {
+            return;
+        }
+
+        if (_settings.Current.HasDeskStage && _settings.Current.KeyboardReaction)
+        {
+            _mouse?.Start();
+        }
+        else
+        {
+            _mouse?.Stop();
+        }
+    }
+
+    private void OnMouseStroked(MouseStroke stroke)
+    {
+        if (IsRunning && !MayNotRead && (Level < InputLevel.Off))
+        {
+            MouseSeen?.Invoke(stroke);
         }
     }
 
@@ -241,6 +301,11 @@ public sealed class InputWatch : IDisposable
         if (_filter.Press(stroke, level) != null)
         {
             KeyTyped?.Invoke();
+        }
+
+        if (level < InputLevel.Off)
+        {
+            KeySeen?.Invoke(stroke, level);
         }
     }
 }

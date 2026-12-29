@@ -60,14 +60,15 @@ public sealed class RuntimeCoordinator
         Func<RuntimeCoordinator, IDesktopStage>? createStage,
         Func<RuntimeCoordinator, ITrayIcon> createTrayIcon,
         Func<RuntimeCoordinator, ISettingsWindow> createSettingsWindow,
-        Func<IDeskStage>? createDeskStage = null)
+        Func<IDeskStage>? createDeskStage = null,
+        IMouseInput? mouse = null)
     {
-        _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread);
+        _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread, mouse);
         _guard = new GameGuard(foreground, () => settings.Current.GameGuard, () => _stages!.Desk);
         _stages = new StageSwitch(
             settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), () => World!.CurrentSkin,
             postToUiThread, RefreshGuard, (message, link) => _trayIcon?.ShowNotice(message, link),
-            () => World!.Sound.PlayPoke());
+            () => World!.Sound.PlayPoke(), bridge => new DeskInput(_input, _guard, bridge));
         _clock = clock;
         Companion = new CompanionHub(settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, IsPetHidden);
         _packWatcher = packWatcher;
@@ -318,7 +319,7 @@ public sealed class RuntimeCoordinator
     private void OnKeyTyped()
     {
         Typing.CountKey();
-        World.OnGlobalKeyPressed();
+        World.OnGlobalKeyPressed(isDeskTyping: StageMode == StageMode.DualStage);
     }
 
     // A skin that is gone shows the default; the saved id is kept, so it returns with its pack.
@@ -439,7 +440,8 @@ public sealed class RuntimeCoordinator
         World.CursorPos = cursor;
         Desktop.HandlePolledInput(cursor);
         World.Step(dt);
-        _typingPose.Step(World, Companion.Sessions.IsAnyCoding, dt);
+        // In Dual Stage the Desk Stage cat is the one that types.
+        _typingPose.Step(World, Companion.Sessions.IsAnyCoding && (StageMode != StageMode.DualStage), dt);
         Companion.Cues.Step(World, now);
         // Only drawing slows down: the world keeps every frame, so nothing in it changes pace.
         if (!_guard.IsStageCovered && _guard.IsFrameDue(now))
