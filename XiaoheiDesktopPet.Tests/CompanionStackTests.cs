@@ -138,14 +138,18 @@ public sealed class CompanionStackTests
     }
 
     [Theory]
-    [InlineData(CompanionState.Thinking, 180)]
-    [InlineData(CompanionState.Coding, 180)]
-    [InlineData(CompanionState.Done, 6.5)]
-    [InlineData(CompanionState.Error, 8.5)]
-    [InlineData(CompanionState.WaitingApproval, 1800)]
-    public void A_session_expires_after_its_time_without_an_update(CompanionState state, double lifetime)
+    [InlineData("manual", CompanionState.Thinking, 180)]
+    [InlineData("manual", CompanionState.Coding, 180)]
+    [InlineData("manual", CompanionState.Done, 6.5)]
+    [InlineData("manual", CompanionState.Error, 8.5)]
+    [InlineData("manual", CompanionState.WaitingApproval, 1800)]
+    [InlineData("antigravity", CompanionState.Thinking, 60)]
+    [InlineData("antigravity", CompanionState.Coding, 60)]
+    [InlineData("antigravity", CompanionState.Done, 6.5)]
+    public void A_session_expires_after_its_time_without_an_update(
+        string source, CompanionState state, double lifetime)
     {
-        _sessions.Apply(new CompanionEvent("manual", "a", state, "demo"), 100);
+        _sessions.Apply(new CompanionEvent(source, "a", state, "demo"), 100);
 
         Assert.False(_sessions.Expire(100 + lifetime - 0.01));
         Assert.Single(_sessions.All);

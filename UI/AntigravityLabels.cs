@@ -15,7 +15,8 @@ public static class AntigravityLabels
     public const string SharedFile =
         "Theo tài liệu của Antigravity, ứng dụng, IDE và lệnh agy cùng đọc file này.";
     public const string WhileWaiting =
-        "Trong lúc chờ bạn duyệt, huy hiệu vẫn ghi đang nghĩ hoặc đang viết mã, và tự mất sau 3 phút.";
+        "Antigravity không báo khi bạn huỷ lượt (Esc) hay lúc chờ bạn duyệt: huy hiệu giữ nguyên rồi tự mất sau 1 "
+        + "phút, và hiện lại khi có việc mới.";
     public const string QuotedPath =
         "Đường dẫn pet có khoảng trắng hoặc ký tự đặc biệt: cần agy 1.5.8 trở lên, còn ứng dụng và IDE thì chưa "
         + "rõ. Nếu không thấy huy hiệu, hãy ngắt kết nối, chuyển pet sang thư mục không có các ký tự đó rồi kết "

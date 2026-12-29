@@ -8,6 +8,8 @@ public sealed class CompanionSessions
     public const int Capacity = 32;
 
     private const double ActiveSeconds = 180;
+    // Antigravity runs no hook at all when the user cancels a turn.
+    private const double AntigravityActiveSeconds = 60;
     private const double DoneSeconds = 6.5;
     private const double ErrorSeconds = 8.5;
     private const double WaitingSeconds = 30 * 60;
@@ -77,7 +79,7 @@ public sealed class CompanionSessions
         bool isAnyGone = false;
         for (int index = _sessions.Count - 1; index >= 0; index--)
         {
-            if ((nowSeconds - _sessions[index].UpdatedSeconds) >= LifetimeOf(_sessions[index].State))
+            if ((nowSeconds - _sessions[index].UpdatedSeconds) >= LifetimeOf(_sessions[index]))
             {
                 _sessions.RemoveAt(index);
                 isAnyGone = true;
@@ -102,13 +104,14 @@ public sealed class CompanionSessions
         return (leaver != null) && _sessions.Remove(leaver);
     }
 
-    private static double LifetimeOf(CompanionState state)
+    private static double LifetimeOf(CompanionSession session)
     {
-        return state switch
+        return session.State switch
         {
             CompanionState.Done => DoneSeconds,
             CompanionState.Error => ErrorSeconds,
             CompanionState.WaitingApproval => WaitingSeconds,
+            _ when session.Source == AntigravityPayload.Source => AntigravityActiveSeconds,
             _ => ActiveSeconds
         };
     }
