@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using XiaoheiDesktopPet.DeskStage;
 
 namespace XiaoheiDesktopPet.Tests;
@@ -11,6 +12,13 @@ internal sealed class FakeDeskStage : IDeskStage
     public bool IsOpen { get; private set; }
     public int CloseCount { get; private set; }
     public int KeepOnTopCount { get; private set; }
+    public List<string> Posted { get; } = new();
+
+    public event Action<string>? MessageReceived;
+
+    public void Receive(string json) => MessageReceived?.Invoke(json);
+
+    public void Post(string json) => Posted.Add(json);
 
     public void Open(Action onOpened, Action<DeskStageFailure> onFailed)
     {

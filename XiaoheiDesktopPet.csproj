@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="THIRD_PARTY_NOTICES.md;ASSET_INVENTORY.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

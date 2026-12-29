@@ -11,6 +11,9 @@ public sealed record PetSettings
     public const int MaxCompanionPort = 65535;
 
     public string SkinId { get; init; } = DefaultSkinId;
+    // Null until the Desk Stage is first used.
+    public string? DeskCat { get; init; }
+    public string DeskCatId => DeskCat ?? DeskCats.OtherThan(SkinId);
     public int MiniCount { get; init; } = DefaultMiniCount;
     public SoundTheme SoundTheme { get; init; } = SoundTheme.SoftPop;
     public SoundLevel TypingSound { get; init; } = new();

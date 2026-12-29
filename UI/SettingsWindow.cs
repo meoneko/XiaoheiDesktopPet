@@ -84,6 +84,7 @@ public sealed class SettingsWindow : Window
         }
 
         AddSection(sections, SettingLabels.StageModeTitle, BuildStageModes());
+        AddSection(sections, SettingLabels.DeskCatTitle, BuildDeskCats());
         FillChoices(_skinChoices, _model.Skins);
         AddSection(sections, SettingLabels.Skin, _skinChoices);
         AddSection(sections, SettingLabels.MiniCount, BuildMiniCount());
@@ -133,6 +134,19 @@ public sealed class SettingsWindow : Window
         return _model.IsDeskUntried
             ? new UIElement[] { choices, BuildNote(SettingLabels.DeskUntriedOnWindows11) }
             : new UIElement[] { choices };
+    }
+
+    private StackPanel BuildDeskCats()
+    {
+        StackPanel choices = BuildChoices(_model.DeskCatChoices);
+        // The 2D skins can have the same names, so a screen reader is told which cat this one picks.
+        foreach (RadioButton choice in choices.Children.OfType<RadioButton>())
+        {
+            string name = AutomationProperties.GetName(choice);
+            AutomationProperties.SetName(choice, $"{SettingLabels.DeskCatTitle}: {name}");
+        }
+
+        return choices;
     }
 
     internal static TextBlock BuildNote(string text) => new()

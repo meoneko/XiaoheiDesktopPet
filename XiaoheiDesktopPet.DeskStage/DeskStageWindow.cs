@@ -81,6 +81,23 @@ public sealed class DeskStageWindow : IDeskStage
         }
     }
 
+    public void Post(string json)
+    {
+        if (_isClosed || (_controller == null))
+        {
+            return;
+        }
+
+        try
+        {
+            _controller.CoreWebView2.PostWebMessageAsJson(json);
+        }
+        catch (Exception exception) when (exception is COMException or InvalidOperationException)
+        {
+            // The browser is gone; ProcessFailed handles that.
+        }
+    }
+
     public void Close()
     {
         if (_isClosed)
