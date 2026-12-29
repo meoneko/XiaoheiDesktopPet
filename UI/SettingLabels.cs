@@ -5,6 +5,12 @@ namespace XiaoheiDesktopPet.UI;
 public static class SettingLabels
 {
     public const string Settings = "Cài đặt";
+    public const string CategoryAppearance = "Ngoại hình";
+    public const string CategoryDisplayAndInteraction = "Hiển thị & Tương tác";
+    public const string CategorySound = "Âm thanh";
+    public const string CategoryPrivacyAndSafety = "Riêng tư & An toàn";
+    public const string CategoryAiCompanion = "Trợ lý AI";
+    public const string CategoryDataAndSystem = "Dữ liệu & Hệ thống";
     public const string Skin = "Đổi Skin / Màu lông";
     public const string MiniCount = "Số lượng bé nhỏ (3–12)";
     public const string Sound = "Âm thanh";

@@ -6,6 +6,8 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 using XiaoheiDesktopPet.UI;
@@ -112,6 +114,74 @@ public sealed class SettingsWindowTests : IDisposable
             Assert.True(SettingsWindowTree.Named<RadioButton>(window, "my_pack").IsChecked);
             Assert.Equal("pack", store.Current.SkinId);
             Assert.Equal(0, changes);
+        });
+    }
+
+    [Fact]
+    public void Window_opens_as_resizable_master_detail_without_bottom_close_and_closes_on_escape()
+    {
+        WithWindow((window, _, _) =>
+        {
+            Assert.InRange(window.Width, 600, 840);
+            Assert.InRange(window.Height, 420, 580);
+            Assert.Equal(ResizeMode.CanResize, window.ResizeMode);
+            Assert.DoesNotContain(
+                SettingsWindowTree.Descendants(window).OfType<Button>(),
+                button => Name(button) == "Đóng");
+
+            bool closed = false;
+            window.Closed += (_, _) => closed = true;
+            window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, new HwndSource(0, 0, 0, 0, 0, "", IntPtr.Zero), 0, Key.Escape)
+            {
+                RoutedEvent = UIElement.KeyDownEvent
+            });
+            StaThread.Pump();
+
+            Assert.True(closed);
+        });
+    }
+
+    [Fact]
+    public void Sidebar_switches_between_six_categories_while_keeping_all_pages_mounted()
+    {
+        WithWindow((window, _, _) =>
+        {
+            string[] categories =
+            {
+                "Ngoại hình",
+                "Hiển thị & Tương tác",
+                "Âm thanh",
+                "Riêng tư & An toàn",
+                "Trợ lý AI",
+                "Dữ liệu & Hệ thống"
+            };
+
+            RadioButton[] navButtons = categories
+                .Select(name => SettingsWindowTree.Named<RadioButton>(window, name))
+                .ToArray();
+
+            Assert.True(navButtons[0].IsChecked);
+
+            navButtons[2].IsChecked = true;
+            StaThread.Pump();
+
+            // Controls from both Appearance (page 0) and Sound (page 2) remain in the logical tree.
+            Slider miniCount = SettingsWindowTree.Named<Slider>(window, "Số lượng bé nhỏ (3–12)");
+            Slider alertVolume = SettingsWindowTree.Named<Slider>(window, "Âm lượng cảnh báo");
+            Assert.NotNull(miniCount);
+            Assert.NotNull(alertVolume);
+
+            UIElement appearancePage = SettingsWindowTree.Named<FrameworkElement>(window, "Trang: Ngoại hình");
+            UIElement soundPage = SettingsWindowTree.Named<FrameworkElement>(window, "Trang: Âm thanh");
+            Assert.Equal(Visibility.Collapsed, appearancePage.Visibility);
+            Assert.Equal(Visibility.Visible, soundPage.Visibility);
+
+            navButtons[5].IsChecked = true;
+            StaThread.Pump();
+
+            UIElement dataPage = SettingsWindowTree.Named<FrameworkElement>(window, "Trang: Dữ liệu & Hệ thống");
+            Assert.Equal(Visibility.Collapsed, soundPage.Visibility);
+            Assert.Equal(Visibility.Visible, dataPage.Visibility);
         });
     }
 
