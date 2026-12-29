@@ -21,14 +21,11 @@ public sealed class SettingsWindow : Window
     private const double PageMargin = 24;
     private const double PageMaxWidth = 640;
     internal const double Gap = 8;
-    private const double CountTextWidth = 40;
     private const double ButtonWidth = 96;
     private const double ButtonPadding = 4;
     private const double WarningIconSize = 20;
 
     private readonly SettingsViewModel _model;
-    // Arrow keys move by position, so the skins need aligned columns.
-    private readonly UniformGrid _skinChoices = new() { Columns = 2 };
     private readonly TextBlock _folderError = new()
     {
         TextWrapping = TextWrapping.Wrap,
@@ -41,6 +38,7 @@ public sealed class SettingsWindow : Window
     private readonly Dictionary<SettingsCategory, StackPanel> _pages = new();
     private readonly SettingsSidebar _sidebar;
     private readonly ScrollViewer _pageScroller;
+    private AppearancePageView? _appearancePage;
 
     public SettingsWindow(
         SettingsViewModel model,
@@ -163,25 +161,15 @@ public sealed class SettingsWindow : Window
 
     private StackPanel BuildAppearancePage()
     {
-        StackPanel page = CreatePage(SettingsCategory.Appearance, SettingLabels.CategoryAppearance);
-        FillChoices(_skinChoices, _model.Skins);
-        AddSection(page, SettingLabels.Skin, _skinChoices);
-        AddSection(page, SettingLabels.MiniCount, BuildMiniCount());
-        return page;
+        _appearancePage = new AppearancePageView(_model);
+        _pages[SettingsCategory.Appearance] = _appearancePage;
+        return _appearancePage;
     }
 
     private StackPanel BuildDisplayAndInteractionPage()
     {
-        StackPanel page = CreatePage(
-            SettingsCategory.DisplayAndInteraction,
-            SettingLabels.CategoryDisplayAndInteraction);
-        AddSection(page, SettingLabels.TaskbarPosition, BuildChoices(_model.TaskbarPositions));
-        AddSection(page, SettingLabels.ScreenSpan, BuildChoices(_model.ScreenSpans));
-        AddSection(page, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));
-        AddSection(
-            page,
-            "Bàn phím",
-            BuildCheckBox(SettingLabels.KeyboardReaction, _model, nameof(SettingsViewModel.KeyboardReaction)));
+        var page = new DisplayInteractionPageView(_model);
+        _pages[SettingsCategory.DisplayAndInteraction] = page;
         return page;
     }
 
@@ -313,33 +301,6 @@ public sealed class SettingsWindow : Window
         return box;
     }
 
-    private DockPanel BuildMiniCount()
-    {
-        var value = new TextBlock { MinWidth = CountTextWidth, TextAlignment = TextAlignment.Right };
-        value.SetBinding(TextBlock.TextProperty, new Binding(nameof(SettingsViewModel.MiniCountText)) { Source = _model });
-        DockPanel.SetDock(value, Dock.Right);
-
-        var slider = new Slider
-        {
-            Minimum = PetSettings.MinMiniCount,
-            Maximum = PetSettings.MaxMiniCount,
-            TickFrequency = 1,
-            IsSnapToTickEnabled = true,
-            SmallChange = 1,
-            LargeChange = 1,
-            TickPlacement = TickPlacement.BottomRight
-        };
-        AutomationProperties.SetName(slider, SettingLabels.MiniCount);
-        slider.SetBinding(
-            RangeBase.ValueProperty,
-            new Binding(nameof(SettingsViewModel.MiniCount)) { Source = _model, Mode = BindingMode.TwoWay });
-
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, Gap) };
-        row.Children.Add(value);
-        row.Children.Add(slider);
-        return row;
-    }
-
     private StackPanel BuildDataFolder()
     {
         var path = new TextBox
@@ -442,21 +403,7 @@ public sealed class SettingsWindow : Window
         }
     }
 
-    private void RefillSkins()
-    {
-        RadioButton? focused = _skinChoices.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsKeyboardFocused);
-        FillChoices(_skinChoices, _model.Skins);
-        if (focused == null)
-        {
-            return;
-        }
-
-        string name = AutomationProperties.GetName(focused);
-        RadioButton[] buttons = _skinChoices.Children.OfType<RadioButton>().ToArray();
-        RadioButton? next = buttons.FirstOrDefault(b => AutomationProperties.GetName(b) == name)
-            ?? buttons.FirstOrDefault(b => b.IsChecked == true);
-        next?.Focus();
-    }
+    private void RefillSkins() => _appearancePage?.RefillSkins();
 
     private void ShowFolderError()
     {
