@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CatSkinConfig } from '../kurocat/src/catSkins';
+import type { AccessoryLoadout } from '../kurocat/src/wardrobeTypes';
 import { connectHostBridge, type BridgeMessage } from './hostBridge';
 
 function connect() {
@@ -7,6 +8,7 @@ function connect() {
   const applied: CatSkinConfig[] = [];
   const asked: [number, number][] = [];
   const told: unknown[] = [];
+  const worn: AccessoryLoadout[] = [];
   let listener: (event: { data: unknown }) => void = () => {};
   const bridge = connectHostBridge(
     {
@@ -16,7 +18,10 @@ function connect() {
       },
     },
     {
-      onSettings: ({ cat }) => applied.push(cat),
+      onSettings: ({ cat, loadout }) => {
+        applied.push(cat);
+        worn.push(loadout);
+      },
       onHitTest: (x, y) => {
         asked.push([x, y]);
         return 'desk';
@@ -27,7 +32,7 @@ function connect() {
       onGameGuard: (isOn, isCovered) => told.push({ isOn, isCovered }),
     },
   );
-  return { bridge, sent, applied, asked, told, receive: (data: unknown) => listener({ data }) };
+  return { bridge, sent, applied, worn, asked, told, receive: (data: unknown) => listener({ data }) };
 }
 
 const colors = { fur: '#f7a44c', innerEar: '#ffe3c4', pupil: '#2d1a0e', blush: '#ff7b7b' };
@@ -50,6 +55,19 @@ describe('host bridge', () => {
 
     expect(page.asked).toEqual([[0.25, 0.75]]);
     expect(page.sent[1]).toEqual({ version: 1, type: 'hit_test_result', payload: { id: 7, zone: 'desk' } });
+  });
+
+  it('dresses the cat in the outfit of the message, and in nothing without one', () => {
+    const page = connect();
+    const dressed = settings('calico');
+
+    page.receive({ ...dressed, payload: { ...dressed.payload, outfit: { head: 'beret', neck: 3, headset: 'headphones' } } });
+    page.receive(settings('calico'));
+
+    expect(page.worn).toEqual([
+      { headTop: 'beret', face: null, neck: null, headset: true },
+      { headTop: null, face: null, neck: null, headset: false },
+    ]);
   });
 
   it('tells the host of a petted cat and a right click', () => {

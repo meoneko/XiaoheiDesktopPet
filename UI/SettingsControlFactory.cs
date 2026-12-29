@@ -15,6 +15,7 @@ internal static class SettingsControlFactory
     private const double ButtonPadding = 4;
     private const double WarningIconSize = 20;
     private const double WarningCardRadius = 8;
+    private const double UnavailableOpacity = 0.5;
 
     internal static TextBlock BuildNote(string text)
     {
@@ -36,7 +37,7 @@ internal static class SettingsControlFactory
     }
 
     // Radio buttons sharing a panel form one group.
-    private static void FillChoices(Panel panel, IReadOnlyList<SettingChoice> choices)
+    internal static void FillChoices(Panel panel, IReadOnlyList<SettingChoice> choices)
     {
         KeyboardNavigation.SetDirectionalNavigation(panel, KeyboardNavigationMode.Cycle);
         panel.Children.Clear();
@@ -49,6 +50,13 @@ internal static class SettingsControlFactory
                 new Binding(nameof(SettingChoice.IsChosen)) { Source = choice, Mode = BindingMode.TwoWay });
             panel.Children.Add(button);
         }
+    }
+
+    internal static RadioButton BuildUnavailableChoice(string text)
+    {
+        var button = new RadioButton { IsEnabled = false, Opacity = UnavailableOpacity };
+        Label(button, text);
+        return button;
     }
 
     // A TextBlock, because a plain string would swallow the underscore in a pack name as an access key.

@@ -166,14 +166,38 @@ public sealed class HostBridge : IDisposable
 
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
-        if (current.SkinId != previous.SkinId)
+        if ((current.SkinId != previous.SkinId) || !current.Outfits.Equals(previous.Outfits))
         {
             SendSettings();
         }
     }
 
     public void SendSettings()
-        => Send(SettingsSyncType, new JsonObject { ["skin"] = Describe(_skin()) });
+    {
+        PetSkin skin = _skin();
+        var payload = new JsonObject { ["skin"] = Describe(skin) };
+        Outfit worn = WardrobeCatalog.Worn(skin.Id, _settings.Current.Outfits.For(skin.Id));
+        if (worn != new Outfit())
+        {
+            payload["outfit"] = Describe(worn);
+        }
+
+        Send(SettingsSyncType, payload);
+    }
+
+    private static JsonObject Describe(Outfit outfit)
+    {
+        var description = new JsonObject();
+        foreach (WardrobeSlot slot in Enum.GetValues<WardrobeSlot>())
+        {
+            if (outfit[slot] is string item)
+            {
+                description[slot.ToString().ToLowerInvariant()] = item;
+            }
+        }
+
+        return description;
+    }
 
     private static JsonObject Describe(PetSkin skin)
     {

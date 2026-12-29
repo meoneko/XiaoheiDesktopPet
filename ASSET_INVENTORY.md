@@ -16,6 +16,17 @@ The 3D cat Tiểu Hắc, like the 2D one, is a likeness of a character of *The L
 MTJJ: fan work for personal use. The repository holds no picture of the character and no packaged
 build is published. Get permission before any public release or commercial use.
 
+## Wardrobe items of the 3D cat
+
+| Item | What | Origin | License |
+|---|---|---|---|
+| `wardrobe:witch-hat`, `wardrobe:beret`, `wardrobe:sprout`, `wardrobe:halo`, `wardrobe:straw-hat`, `wardrobe:chef-hat`, `wardrobe:bucket-hat` | Hats, built in code | `wardrobeAccessories.ts` of KuroCat | MIT |
+| `wardrobe:pixel-shades`, `wardrobe:round-glasses` | Glasses, built in code | `wardrobeAccessories.ts` of KuroCat | MIT |
+| `wardrobe:red-bowtie` | Bow tie, built in code | `wardrobeAccessories.ts` of KuroCat | MIT |
+| `wardrobe:headphones` | Gaming headphones, built in code | `catEngine3d.ts` of KuroCat | MIT |
+| `wardrobe:santa-hat`, `wardrobe:christmas-scarf` | Knitted hat and scarf, locked | `catEngine3d.ts` and `christmasScarf3d.ts` of KuroCat | MIT |
+| `wardrobe:fishing-crown` | Fishing crown, locked and not bundled yet | Name only; KuroCat's `fishing2dCrown.ts` is a stub here | MIT |
+
 ## Built files of the Desk Stage
 
 | Files | What | Origin | License |

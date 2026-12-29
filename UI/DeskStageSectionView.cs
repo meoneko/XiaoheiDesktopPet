@@ -19,6 +19,7 @@ internal sealed class DeskStageSectionView : StackPanel
         _model = model;
         Children.Add(BuildStageModes());
         Children.Add(BuildDesk());
+        Children.Add(new WardrobeSectionView(model.Wardrobe));
     }
 
     private GroupBox BuildStageModes()

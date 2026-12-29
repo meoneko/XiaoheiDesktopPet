@@ -92,6 +92,7 @@ public sealed class SettingsStore : IDisposable
         };
         document[Key(nameof(PetSettings.DeskLocked))] = settings.DeskLocked;
         document[Key(nameof(PetSettings.DeskZoom))] = settings.DeskZoom;
+        document[Key(nameof(PetSettings.Outfits))] = ToObject(settings.Outfits);
         if (settings.DeskPlace is DeskPlace place)
         {
             document[Key(nameof(PetSettings.DeskPlace))] = ToObject(place);
@@ -132,6 +133,7 @@ public sealed class SettingsStore : IDisposable
             MenuStyle = EnumValue(document, nameof(PetSettings.MenuStyle), defaults.MenuStyle),
             DeskLocked = Value(document, nameof(PetSettings.DeskLocked), defaults.DeskLocked),
             DeskZoom = Value(document, nameof(PetSettings.DeskZoom), defaults.DeskZoom),
+            Outfits = ReadOutfits(document[Key(nameof(PetSettings.Outfits))] as JsonObject),
             DeskPlace = ReadPlace(document[Key(nameof(PetSettings.DeskPlace))] as JsonObject),
             StageMode = EnumValue(document, nameof(PetSettings.StageMode), defaults.StageMode),
             SpanAllScreens = Value(document, nameof(PetSettings.SpanAllScreens), defaults.SpanAllScreens),
@@ -170,6 +172,44 @@ public sealed class SettingsStore : IDisposable
             monitor,
             Value(place, nameof(DeskPlace.Right), 0.0),
             Value(place, nameof(DeskPlace.Bottom), 0.0));
+    }
+
+    private static JsonObject ToObject(OutfitList outfits)
+    {
+        var document = new JsonObject();
+        foreach ((string skinId, Outfit outfit) in outfits.BySkin)
+        {
+            var worn = new JsonObject();
+            foreach (WardrobeSlot slot in Enum.GetValues<WardrobeSlot>())
+            {
+                if (outfit[slot] is string item)
+                {
+                    worn[Key(slot.ToString())] = item;
+                }
+            }
+
+            document[skinId] = worn;
+        }
+
+        return document;
+    }
+
+    // Items this version does not know are kept, so that going back to a newer one finds them again.
+    private static OutfitList ReadOutfits(JsonObject? document)
+    {
+        OutfitList outfits = OutfitList.Empty;
+        foreach ((string skinId, JsonNode? node) in document ?? new JsonObject())
+        {
+            if (node is JsonObject worn)
+            {
+                Outfit outfit = Enum.GetValues<WardrobeSlot>().Aggregate(
+                    new Outfit(),
+                    (read, slot) => read.Wearing(slot, Read<string?>(worn[Key(slot.ToString())], null)));
+                outfits = outfits.With(skinId, outfit);
+            }
+        }
+
+        return outfits;
     }
 
     private static JsonArray ToArray(AppList apps)

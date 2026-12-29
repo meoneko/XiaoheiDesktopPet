@@ -6,8 +6,8 @@ Upstream: <https://github.com/qianyiai/KuroCat> at commit
 `src/` holds only the files the 3D cat, its keyboards and its wardrobe need, at their upstream
 paths. Every other file of the cluster is upstream's, unchanged. Our own code, the cats'
 configurations included, lives in `../src/`.
-Nothing imports `wardrobeAccessories.ts` yet, so `../tsconfig.json` names it to keep it type-checked. The import commit holds the untouched files and the
-next commit the patches, so `git diff` between them is the patch set.
+The import commit holds the untouched files and the next commit
+the patches, so `git diff` between them is the patch set.
 
 To move to a newer upstream commit: copy the same files, restore the stubs below, reapply the
 patches, then run `npm test`, `npm run build` and `dotnet test`.

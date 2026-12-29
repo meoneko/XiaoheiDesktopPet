@@ -55,7 +55,12 @@ public static class Program
         audio.Start();
         MainWindow? desktopStage = null;
         var settings = new SettingsStore(dataRoot, new TimerDebounceScheduler());
-        var deskMenu = new DeskMenu(settings, () => SpritePackLoader.Skins, action => app.Dispatcher.BeginInvoke(action));
+        SettingsWindowHost? settingsHost = null;
+        var deskMenu = new DeskMenu(
+            settings,
+            () => SpritePackLoader.Skins,
+            action => app.Dispatcher.BeginInvoke(action),
+            () => settingsHost?.OpenWardrobe());
         var coordinator = new RuntimeCoordinator(
             keyboard,
             new Win32ForegroundApp(),
@@ -72,7 +77,7 @@ public static class Program
                 runtime.World, runtime.Settings, runtime.OpenSettings, runtime.Companion),
             // The window is missing after a launch in Anti-Cheat Safe Mode, where the tray disables what needs it.
             runtime => CreateTrayIcon(runtime, () => desktopStage?.OpenBubbleMenu()),
-            runtime => new SettingsWindowHost(runtime),
+            runtime => settingsHost = new SettingsWindowHost(runtime),
             // Called only in a Desk mode, so Desktop Only loads nothing of WebView2.
             () => new DeskStageWindow(
                 Path.Combine(dataRoot, DeskPage.UserDataFolderName),

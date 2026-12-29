@@ -199,7 +199,7 @@ public sealed class AppearanceAndDisplayPageTests : IDisposable
             // Stage Mode sits directly below the page title.
             var stages = (StackPanel)displayPage.Children[1];
             Assert.Equal(
-                new[] { SettingLabels.StageModeTitle, SettingLabels.Desk },
+                new[] { SettingLabels.StageModeTitle, SettingLabels.Desk, SettingLabels.Wardrobe },
                 stages.Children.OfType<GroupBox>().Select(box => box.Header));
 
             RadioButton insideTaskbar = SettingsWindowTree.Named<RadioButton>(displayPage, SettingLabels.InsideTaskbar);

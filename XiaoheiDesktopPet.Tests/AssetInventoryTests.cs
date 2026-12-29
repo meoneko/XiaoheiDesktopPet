@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using XiaoheiDesktopPet.Models;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;
@@ -45,6 +46,12 @@ public sealed class AssetInventoryTests
         AssertListed(npm.Select(name => $"npm:{name}").Concat(nuget.Select(name => $"nuget:{name}")));
         string notices = Read("THIRD_PARTY_NOTICES.md");
         Assert.All(npm.Concat(nuget), name => Assert.Contains($"## {name}", notices));
+    }
+
+    [Fact]
+    public void Every_wardrobe_item_has_a_row_in_the_inventory()
+    {
+        AssertListed(WardrobeCatalog.Items.Select(item => $"wardrobe:{item.Id}"));
     }
 
     [BuiltPageFact]

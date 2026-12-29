@@ -43,6 +43,18 @@ public sealed class HostBridgeTests : IDisposable
             """);
     }
 
+    [Fact]
+    public void A_change_of_outfit_is_sent_at_once_with_only_what_the_cat_may_wear()
+    {
+        _settings.Update(settings => settings with
+        {
+            Outfits = settings.Outfits.With("xiaohei", new Outfit(Head: "santa-hat", Neck: "red-bowtie"))
+        });
+
+        JsonNode payload = JsonNode.Parse(Assert.Single(_sent))!["payload"]!;
+        Assert.Equal("""{"neck":"red-bowtie"}""", payload["outfit"]!.ToJsonString());
+    }
+
     [Theory]
     [InlineData("ginger", "stripe", "#c96a1b")]
     [InlineData("calico", "patchA", "#ee933c")]

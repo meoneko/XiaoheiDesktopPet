@@ -4,19 +4,24 @@ using WinForms = System.Windows.Forms;
 
 namespace XiaoheiDesktopPet.UI;
 
-// No wardrobe item until ticket 28 adds the wardrobe.
 public sealed class DeskMenu
 {
     private readonly SettingsStore _settings;
     private readonly Func<IReadOnlyList<PetSkin>> _skins;
     private readonly Action<Action> _postToUiThread;
+    private readonly Action _openWardrobe;
     private WinForms.ContextMenuStrip? _menu;
 
-    public DeskMenu(SettingsStore settings, Func<IReadOnlyList<PetSkin>> skins, Action<Action> postToUiThread)
+    public DeskMenu(
+        SettingsStore settings,
+        Func<IReadOnlyList<PetSkin>> skins,
+        Action<Action> postToUiThread,
+        Action openWardrobe)
     {
         _settings = settings;
         _skins = skins;
         _postToUiThread = postToUiThread;
+        _openWardrobe = openWardrobe;
     }
 
     public WinForms.ContextMenuStrip Build()
@@ -41,6 +46,11 @@ public sealed class DeskMenu
         }
 
         _menu.Items.Add(skinItem);
+        _menu.Items.Add(new WinForms.ToolStripMenuItem(
+            SettingLabels.OpenWardrobe, null, (_, _) => _postToUiThread(_openWardrobe))
+        {
+            Tag = VectorIcons.IconPalette
+        });
         _menu.Items.Add(new WinForms.ToolStripSeparator());
 
         WinForms.ToolStripMenuItem closeItem = Item(

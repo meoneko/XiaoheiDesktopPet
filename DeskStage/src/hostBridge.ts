@@ -1,7 +1,9 @@
 import type { CatSkinConfig } from '../kurocat/src/catSkins';
+import type { AccessoryLoadout } from '../kurocat/src/wardrobeTypes';
 import type { HitZone } from './deskHitTest';
 import { toDeskCat } from './deskCats';
 import type { DeskInputEvent } from './deskInput';
+import { toLoadout } from './deskOutfit';
 
 const PROTOCOL_VERSION = 1;
 const DESK_READY_TYPE = 'desk_ready';
@@ -39,7 +41,7 @@ export function connectHostBridge(
     addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
   },
   handlers: {
-    onSettings(settings: { cat: CatSkinConfig }): void;
+    onSettings(settings: { cat: CatSkinConfig; loadout: AccessoryLoadout }): void;
     onHitTest(x: number, y: number): HitZone;
     onInput(event: DeskInputEvent): void;
     onInputReset(): void;
@@ -93,9 +95,10 @@ export function connectHostBridge(
     } else if (type !== SETTINGS_SYNC_TYPE) {
       refuse('unknown_type');
     } else {
-      const cat = toDeskCat((payload as { skin?: unknown } | undefined)?.skin);
+      const { skin, outfit } = (payload ?? {}) as { skin?: unknown; outfit?: unknown };
+      const cat = toDeskCat(skin);
       if (cat) {
-        handlers.onSettings({ cat });
+        handlers.onSettings({ cat, loadout: toLoadout(outfit) });
       } else {
         refuse(MALFORMED_REASON);
       }
