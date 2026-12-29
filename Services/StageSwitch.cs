@@ -19,6 +19,7 @@ internal sealed class StageSwitch
     private bool _showsDesktopAfterwards;
     private bool _isDeskAllowed;
     private long? _lastCrash;
+    private HostBridge? _bridge;
 
     public IDesktopStage? Desktop { get; private set; }
     public IDeskStage? Desk { get; private set; }
@@ -141,6 +142,8 @@ internal sealed class StageSwitch
         }
 
         Desk = desk;
+        _bridge = new HostBridge(_settings, desk.Post);
+        desk.MessageReceived += _bridge.Receive;
         desk.Open(
             () =>
             {
@@ -157,6 +160,8 @@ internal sealed class StageSwitch
     {
         IDeskStage? desk = Desk;
         Desk = null;
+        _bridge?.Dispose();
+        _bridge = null;
         desk?.Close();
     }
 

@@ -1,0 +1,101 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using XiaoheiDesktopPet.Models;
+
+namespace XiaoheiDesktopPet.Services;
+
+public sealed class HostBridge : IDisposable
+{
+    private const int ProtocolVersion = 1;
+    private const string DeskReadyType = "desk_ready";
+    private const string SettingsSyncType = "settings_sync";
+    private const string ErrorType = "bridge_error";
+
+    private readonly SettingsStore _settings;
+    private readonly Action<string> _send;
+
+    public HostBridge(SettingsStore settings, Action<string> send)
+    {
+        _settings = settings;
+        _send = send;
+        settings.Changed += OnSettingsChanged;
+    }
+
+    public void Dispose() => _settings.Changed -= OnSettingsChanged;
+
+    public void Receive(string json)
+    {
+        (string? type, bool isKnownVersion) = ReadEnvelope(json);
+
+        // Never answered, so that two sides cannot answer each other forever.
+        if (type == ErrorType)
+        {
+            return;
+        }
+
+        if (type == null)
+        {
+            Refuse("malformed", string.Empty);
+        }
+        else if (!isKnownVersion)
+        {
+            Refuse("unknown_version", type);
+        }
+        else if (type != DeskReadyType)
+        {
+            Refuse("unknown_type", type);
+        }
+        else
+        {
+            // From the first use on, the desk cat no longer follows the 2D skin.
+            _settings.Update(settings => settings with { DeskCat = settings.DeskCatId });
+            SendSettings();
+        }
+    }
+
+    private static (string? Type, bool IsKnownVersion) ReadEnvelope(string json)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            JsonElement message = document.RootElement;
+            if ((message.ValueKind != JsonValueKind.Object)
+                || !message.TryGetProperty("type", out JsonElement type)
+                || (type.ValueKind != JsonValueKind.String))
+            {
+                return (null, false);
+            }
+
+            bool isKnownVersion = message.TryGetProperty("version", out JsonElement version)
+                && (version.ValueKind == JsonValueKind.Number)
+                && version.TryGetInt32(out int number)
+                && (number == ProtocolVersion);
+            return (type.GetString(), isKnownVersion);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            // The second is text holding half of a surrogate pair, which parses but cannot be read.
+            return (null, false);
+        }
+    }
+
+    private void OnSettingsChanged(PetSettings previous, PetSettings current)
+    {
+        if (current.DeskCatId != previous.DeskCatId)
+        {
+            SendSettings();
+        }
+    }
+
+    private void SendSettings()
+        => Send(SettingsSyncType, new JsonObject { ["cat"] = _settings.Current.DeskCatId });
+
+    private void Refuse(string reason, string type)
+        => Send(ErrorType, new JsonObject { ["reason"] = reason, ["type"] = type });
+
+    private void Send(string type, JsonObject payload)
+    {
+        var message = new JsonObject { ["version"] = ProtocolVersion, ["type"] = type, ["payload"] = payload };
+        _send(message.ToJsonString());
+    }
+}

@@ -4,42 +4,12 @@ body {
   margin: 0;
   overflow: hidden;
   background: transparent;
-  font: 600 14px 'Segoe UI', sans-serif;
   user-select: none;
 }
 
-.scene {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  height: 100%;
-  padding: 12px;
-  box-sizing: border-box;
-}
-
-.cat {
-  width: 180px;
-  height: 180px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: #2c2a33;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-
-.cat:hover {
-  background: #45414f;
-}
-
-.desk {
+#stage,
+#stage canvas {
+  display: block;
   width: 100%;
-  padding: 22px 0;
-  border: 3px solid #fff;
-  border-radius: 14px;
-  background: #d9b48f;
-  color: #3a2a1c;
-  text-align: center;
+  height: 100%;
 }

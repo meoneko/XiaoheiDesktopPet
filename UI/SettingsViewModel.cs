@@ -22,6 +22,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<SettingChoice> MenuStyles { get; }
     public IReadOnlyList<SettingChoice> StageModes { get; }
     public bool IsDeskUntried { get; }
+    public IReadOnlyList<SettingChoice> DeskCats { get; }
     public IReadOnlyList<SettingChoice> ScreenSpans { get; }
     public IReadOnlyList<SettingChoice> TaskbarPositions { get; }
     public IReadOnlyList<SoundChannelSetting> Channels { get; }
@@ -120,6 +121,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
             StageModeChoice(SettingLabels.DesktopOnly, StageMode.DesktopOnly),
             StageModeChoice(SettingLabels.DeskOnly, StageMode.DeskOnly),
             StageModeChoice(SettingLabels.DualStage, StageMode.DualStage)
+        };
+        DeskCats = new[]
+        {
+            Choice(SettingLabels.DeskXiaohei, s => s.DeskCatId == Models.DeskCats.Xiaohei,
+                s => s with { DeskCat = Models.DeskCats.Xiaohei }),
+            Choice(SettingLabels.DeskCalico, s => s.DeskCatId == Models.DeskCats.Calico,
+                s => s with { DeskCat = Models.DeskCats.Calico })
         };
         ScreenSpans = new[]
         {
@@ -252,7 +260,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         PasswordStyleOnlyApps.Refresh();
 
         RefreshChoices(
-            Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions).Concat(StageModes));
+            Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions).Concat(StageModes)
+                .Concat(DeskCats));
     }
 
     private static void RefreshChoices(IEnumerable<SettingChoice> choices)

@@ -143,6 +143,21 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void The_desk_cat_is_chosen_by_name_apart_from_the_2d_skin()
+    {
+        using SettingsViewModel viewModel = OpenViewModel();
+
+        Assert.Equal(new[] { "Tiểu Hắc", "Tam Thể" }, viewModel.DeskCats.Select(choice => choice.Label));
+        Assert.Equal("Tam Thể", Chosen(viewModel.DeskCats));
+
+        viewModel.DeskCats[0].IsChosen = true;
+
+        Assert.Equal("xiaohei", _store.Current.DeskCat);
+        Assert.Equal("xiaohei", _store.Current.SkinId);
+        Assert.Equal("Tiểu Hắc", Chosen(viewModel.DeskCats));
+    }
+
+    [Fact]
     public void A_change_made_elsewhere_reaches_the_window_without_a_second_update()
     {
         using SettingsViewModel viewModel = OpenViewModel();
