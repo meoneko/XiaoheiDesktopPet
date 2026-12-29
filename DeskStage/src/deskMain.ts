@@ -1,6 +1,7 @@
 import './desk.css';
 import { KuroCatEngine3D } from '../kurocat/src/catEngine3d';
 import { DEFAULT_CAT_NAME_TAG } from '../kurocat/src/catNameTag';
+import { resolveKeyByVk, type KeyboardLayoutId } from '../kurocat/src/keyboardLayout';
 import { AccessoryStage3D } from '../kurocat/src/wardrobeAccessories';
 import { hitZone } from './deskHitTest';
 import { connectHostBridge } from './hostBridge';
@@ -17,7 +18,8 @@ const engine = new KuroCatEngine3D(canvas, { embedded: false });
 engine.showKeyBubbles = false;
 engine.setRenderStyle('3d');
 engine.setPurrAllowed(false);
-engine.setKeyboardConfig('65', 'cat');
+let layout: KeyboardLayoutId = '65';
+engine.setKeyboardConfig(layout, 'cat');
 // Knitting keeps the cat awake, at many times the CPU of a sleeping one.
 engine.setKnittingEnabled(false);
 addEventListener('resize', () => engine.resize());
@@ -25,11 +27,14 @@ addEventListener('resize', () => engine.resize());
 const wardrobe = new AccessoryStage3D(engine);
 let isShown = false;
 let isCovered = false;
-const input = createDeskInput(engine);
+const input = createDeskInput(engine, (vk) => resolveKeyByVk(vk, layout) !== null);
 const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
 
 const bridge = connectHostBridge(window.chrome.webview, {
-  onSettings({ cat, loadout }) {
+  onSettings({ cat, loadout, keyboard }) {
+    layout = keyboard;
+    engine.setKeyboardConfig(layout, 'cat');
+    engine.setTrackpad(layout === 'macbook');
     engine.setCatSkin(cat);
     wardrobe.apply(loadout);
     // The wardrobe takes the collar off; the bell stays unless something else is worn at the neck.

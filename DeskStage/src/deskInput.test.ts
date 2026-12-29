@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDeskInput } from './deskInput';
 
-function desk() {
+function desk(hasKey?: (vk: number) => boolean) {
   const down = new Set<number | string>();
   const pressed: number[] = [];
   const input = createDeskInput({
@@ -14,7 +14,7 @@ function desk() {
     onMouseUp: (button) => down.delete(button),
     onMouseWheel: () => {},
     onGlobalMouseMove: () => {},
-  });
+  }, hasKey);
   const key = (code: number, isDown: boolean) => input.apply({ kind: 'key', key: code, down: isDown });
   return { input, down, pressed, key };
 }
@@ -27,6 +27,19 @@ describe('desk input', () => {
     expect([...page.down]).toEqual([0x42]);
     page.key(0x42, false);
 
+    expect([...page.down]).toEqual([]);
+  });
+
+  it('types a key the layout does not have with a fixed key, and releases that one', () => {
+    let isThere = false;
+    const page = desk((vk) => isThere || vk !== 0x67);
+
+    page.key(0x67, true);
+    // The layout may change while the key is held.
+    isThere = true;
+    page.key(0x67, false);
+
+    expect(page.pressed).toEqual([0x46]);
     expect([...page.down]).toEqual([]);
   });
 

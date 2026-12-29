@@ -1,4 +1,5 @@
 import type { CatSkinConfig } from '../kurocat/src/catSkins';
+import { isKeyboardLayoutId, type KeyboardLayoutId } from '../kurocat/src/keyboardLayout';
 import type { AccessoryLoadout } from '../kurocat/src/wardrobeTypes';
 import type { HitZone } from './deskHitTest';
 import { toDeskCat } from './deskCats';
@@ -41,7 +42,7 @@ export function connectHostBridge(
     addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
   },
   handlers: {
-    onSettings(settings: { cat: CatSkinConfig; loadout: AccessoryLoadout }): void;
+    onSettings(settings: { cat: CatSkinConfig; loadout: AccessoryLoadout; keyboard: KeyboardLayoutId }): void;
     onHitTest(x: number, y: number): HitZone;
     onInput(event: DeskInputEvent): void;
     onInputReset(): void;
@@ -95,10 +96,11 @@ export function connectHostBridge(
     } else if (type !== SETTINGS_SYNC_TYPE) {
       refuse('unknown_type');
     } else {
-      const { skin, outfit } = (payload ?? {}) as { skin?: unknown; outfit?: unknown };
+      const { skin, outfit, keyboard } = (payload ?? {}) as { skin?: unknown; outfit?: unknown; keyboard?: unknown };
       const cat = toDeskCat(skin);
       if (cat) {
-        handlers.onSettings({ cat, loadout: toLoadout(outfit) });
+        const layout = isKeyboardLayoutId(keyboard) ? keyboard : '65';
+        handlers.onSettings({ cat, loadout: toLoadout(outfit), keyboard: layout });
       } else {
         refuse(MALFORMED_REASON);
       }

@@ -28,6 +28,44 @@ public sealed class DeskPlacementTests
     }
 
     [Theory]
+    [InlineData(DeskLayout.Compact65, 96, 100, 420, 440)]
+    [InlineData(DeskLayout.MacBook, 96, 100, 420, 440)]
+    [InlineData(DeskLayout.Full98, 96, 100, 480, 450)]
+    [InlineData(DeskLayout.Full108, 96, 100, 540, 456)]
+    [InlineData(DeskLayout.Full98, 144, 100, 720, 675)]
+    [InlineData(DeskLayout.Full108, 120, 50, 338, 285)]
+    [InlineData(DeskLayout.Full108, 144, 200, 1620, 1368)]
+    public void Each_layout_has_its_own_size_at_every_zoom_and_scale(
+        DeskLayout layout, int dpi, int zoom, int width, int height)
+    {
+        Assert.Equal(new Size(width, height), DeskPlacement.SizeAt(dpi, zoom, layout));
+    }
+
+    [Theory]
+    [InlineData(96)]
+    [InlineData(144)]
+    public void A_wider_layout_in_a_corner_stays_on_screen_and_the_narrow_one_returns(int dpi)
+    {
+        DeskMonitor[] only = { Main with { Dpi = dpi } };
+        Rectangle narrow = DeskPlacement.Restore(null, only, 100);
+        DeskPlace place = DeskPlacement.PlaceOf(narrow, only);
+
+        Rectangle wide = DeskPlacement.Restore(place, only, 100, DeskLayout.Full108);
+
+        Assert.True(Main.WorkArea.Contains(wide), wide.ToString());
+        Assert.Equal(DeskPlacement.SizeAt(dpi, 100, DeskLayout.Full108), wide.Size);
+        Assert.Equal(narrow, DeskPlacement.Restore(place, only, 100));
+    }
+
+    [Fact]
+    public void With_no_place_yet_a_wider_layout_opens_flush_with_the_corner()
+    {
+        Rectangle window = DeskPlacement.Restore(null, new[] { Main }, 100, DeskLayout.Full108);
+
+        Assert.Equal(new Rectangle(1380, 584, 540, 456), window);
+    }
+
+    [Theory]
     [InlineData(96)]
     [InlineData(120)]
     [InlineData(144)]

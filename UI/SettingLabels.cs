@@ -74,6 +74,11 @@ public static class SettingLabels
     public const string LockDesk = "Khóa mèo 3D (bấm xuyên qua)";
     public const string CloseDesk = "Đóng mèo 3D";
     public const string DeskZoom = "Cỡ mèo 3D";
+    public const string DeskLayoutTitle = "Bàn phím của mèo 3D";
+    public const string DeskLayout65 = "Bàn phím 65%, có chuột";
+    public const string DeskLayout98 = "Bàn phím 98 phím, có chuột";
+    public const string DeskLayout108 = "Bàn phím 108 phím, có chuột";
+    public const string DeskLayoutMacBook = "MacBook, có bàn di chuột kính";
     public const string DeskNote =
         "Kéo bàn phím hoặc bàn để đặt chỗ, bấm vào mèo để vuốt ve. Khi khóa, mọi cú bấm đi xuyên qua; mở khóa ở " +
         "đây, ở biểu tượng khay hệ thống hoặc bằng " + DeskShortcut.Keys + ".";

@@ -33,6 +33,7 @@ public sealed class DeskStageWindow : IDeskStage
     private ContextMenuStrip? _menu;
     private DeskPlace? _place;
     private int _zoom = DeskPlacement.FullZoom;
+    private DeskLayout _layout;
     private nint _previousForeground;
     private int _browserProcessId;
     private bool _isCounted;
@@ -87,10 +88,11 @@ public sealed class DeskStageWindow : IDeskStage
         }
     }
 
-    public void Place(DeskPlace? place, int zoom)
+    public void Place(DeskPlace? place, int zoom, DeskLayout layout)
     {
         _place = place;
         _zoom = zoom;
+        _layout = layout;
         ApplyPlace();
     }
 
@@ -357,7 +359,8 @@ public sealed class DeskStageWindow : IDeskStage
         // While the window is being put in its place, the size for the new scale is already being set.
         if (!_isPlacing)
         {
-            ((Form)sender!).Bounds = new Rectangle(e.SuggestedRectangle.Location, DeskPlacement.SizeAt(e.DeviceDpiNew, _zoom));
+            Size size = DeskPlacement.SizeAt(e.DeviceDpiNew, _zoom, _layout);
+            ((Form)sender!).Bounds = new Rectangle(e.SuggestedRectangle.Location, size);
         }
     }
 
@@ -379,7 +382,7 @@ public sealed class DeskStageWindow : IDeskStage
     private void PutInPlace(Form form)
     {
         _isPlacing = true;
-        form.Bounds = DeskPlacement.Restore(_place, DeskMonitors.All(), _zoom);
+        form.Bounds = DeskPlacement.Restore(_place, DeskMonitors.All(), _zoom, _layout);
         _isPlacing = false;
     }
 

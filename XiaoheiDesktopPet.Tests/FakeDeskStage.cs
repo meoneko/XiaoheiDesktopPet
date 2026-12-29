@@ -15,6 +15,7 @@ internal sealed class FakeDeskStage : IDeskStage
     public int KeepOnTopCount { get; private set; }
     public List<string> Posted { get; } = new();
     public List<(DeskPlace? Place, int Zoom)> Placements { get; } = new();
+    public DeskLayout Layout { get; private set; }
     public PointF? Pointer { get; set; }
     // A real window starts click-through too.
     public bool IsClickThrough { get; private set; } = true;
@@ -35,7 +36,11 @@ internal sealed class FakeDeskStage : IDeskStage
 
     public void PressShortcut() => LockShortcutPressed?.Invoke();
 
-    public void Place(DeskPlace? place, int zoom) => Placements.Add((place, zoom));
+    public void Place(DeskPlace? place, int zoom, DeskLayout layout)
+    {
+        Placements.Add((place, zoom));
+        Layout = layout;
+    }
 
     public PointF? ReadPointer() => Pointer;
 

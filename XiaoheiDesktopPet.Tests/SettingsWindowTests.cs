@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 using XiaoheiDesktopPet.UI;
@@ -106,6 +107,20 @@ public sealed class SettingsWindowTests : IDisposable
 
             Assert.True(store.Current.DeskLocked);
             Assert.Equal(150, store.Current.DeskZoom);
+        });
+    }
+
+    [Fact]
+    public void The_keyboard_of_the_desk_stage_is_chosen_from_the_window()
+    {
+        WithWindow((window, _, store) =>
+        {
+            Assert.True(SettingsWindowTree.Named<RadioButton>(window, SettingLabels.DeskLayout65).IsChecked);
+
+            SettingsWindowTree.Named<RadioButton>(window, SettingLabels.DeskLayoutMacBook).IsChecked = true;
+            StaThread.Pump();
+
+            Assert.Equal(DeskLayout.MacBook, store.Current.DeskLayout);
         });
     }
 

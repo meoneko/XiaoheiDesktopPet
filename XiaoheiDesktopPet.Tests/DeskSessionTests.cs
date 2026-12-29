@@ -58,6 +58,29 @@ public sealed class DeskSessionTests : IDisposable
     }
 
     [Fact]
+    public void A_new_layout_places_the_window_from_the_same_place()
+    {
+        Assert.Equal(DeskLayout.Compact65, _desk.Layout);
+        _desk.Drag(Left);
+
+        _settings.Update(settings => settings with { DeskLayout = DeskLayout.Full108 });
+
+        Assert.Equal((Left, 100), _desk.Placements[^1]);
+        Assert.Equal(DeskLayout.Full108, _desk.Layout);
+    }
+
+    [Fact]
+    public void The_layout_survives_a_restart()
+    {
+        _settings.Update(settings => settings with { DeskLayout = DeskLayout.MacBook });
+        Assert.True(_settings.TrySaveNow());
+
+        using var restarted = new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler());
+
+        Assert.Equal(DeskLayout.MacBook, restarted.Current.DeskLayout);
+    }
+
+    [Fact]
     public void Place_zoom_and_lock_survive_a_restart()
     {
         _desk.Drag(Left);

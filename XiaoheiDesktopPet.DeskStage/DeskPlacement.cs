@@ -11,24 +11,24 @@ public static class DeskPlacement
     public const int MaxZoom = 200;
     public const int FullZoom = 100;
     private const int DotsPerInchAtFullSize = 96;
-    // The 65% keyboard layout at 100% zoom.
-    private static readonly Size LayoutSize = new(420, 440);
 
-    public static Size SizeAt(int dpi, int zoom = FullZoom)
+    public static Size SizeAt(int dpi, int zoom = FullZoom, DeskLayout layout = DeskLayout.Compact65)
     {
+        Size full = FullSizeOf(layout);
         int percent = Math.Clamp(zoom, MinZoom, MaxZoom);
-        return new(Scale(LayoutSize.Width * percent / 100.0, dpi), Scale(LayoutSize.Height * percent / 100.0, dpi));
+        return new(Scale(full.Width * percent / 100.0, dpi), Scale(full.Height * percent / 100.0, dpi));
     }
 
     // The bottom centre stays where it was left at every zoom, unless part of the window would then be off
     // every work area. Work areas and not monitor bounds, so the keyboard never goes under the taskbar.
-    public static Rectangle Restore(DeskPlace? place, IReadOnlyList<DeskMonitor> monitors, int zoom)
+    public static Rectangle Restore(
+        DeskPlace? place, IReadOnlyList<DeskMonitor> monitors, int zoom, DeskLayout layout = DeskLayout.Compact65)
     {
         DeskMonitor primary = monitors.FirstOrDefault(monitor => monitor.IsPrimary) ?? monitors[0];
-        DeskPlace wanted = place ?? new DeskPlace(primary.Name, LayoutSize.Width / 2, 0);
+        DeskPlace wanted = place ?? new DeskPlace(primary.Name, FullSizeOf(layout).Width / 2, 0);
         DeskMonitor target = monitors.FirstOrDefault(monitor => monitor.Name == wanted.Monitor) ?? primary;
 
-        Size size = SizeAt(target.Dpi, zoom);
+        Size size = SizeAt(target.Dpi, zoom, layout);
         int centre = target.WorkArea.Right - Scale(wanted.Right, target.Dpi);
         int bottom = target.WorkArea.Bottom - Scale(wanted.Bottom, target.Dpi);
         var window = new Rectangle(new Point(centre - (size.Width / 2), bottom - size.Height), size);
@@ -46,6 +46,14 @@ public static class DeskPlacement
             Unscale(monitor.WorkArea.Right - (window.Left + (window.Width / 2)), monitor.Dpi),
             Unscale(monitor.WorkArea.Bottom - window.Bottom, monitor.Dpi));
     }
+
+    // At 100% zoom and scale.
+    private static Size FullSizeOf(DeskLayout layout) => layout switch
+    {
+        DeskLayout.Full98 => new Size(480, 450),
+        DeskLayout.Full108 => new Size(540, 456),
+        _ => new Size(420, 440)
+    };
 
     // The one that shows most of the window, or else the one closest to it.
     private static DeskMonitor Nearest(Rectangle window, IReadOnlyList<DeskMonitor> monitors) => monitors

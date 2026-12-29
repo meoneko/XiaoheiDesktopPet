@@ -49,7 +49,16 @@ internal sealed class DeskStageSectionView : StackPanel
             SettingLabels.LockDesk, SettingLabels.DeskNote, _model, nameof(SettingsViewModel.DeskLocked)));
         body.Children.Add(taken);
         body.Children.Add(BuildZoom());
+        body.Children.Add(BuildLayouts());
         return new GroupBox { Header = SettingLabels.Desk, Content = body };
+    }
+
+    private StackPanel BuildLayouts()
+    {
+        StackPanel layouts = SettingsControlFactory.BuildChoices(_model.DeskLayouts);
+        layouts.Margin = new Thickness(0, SettingsControlFactory.Gap, 0, 0);
+        layouts.Children.Insert(0, SettingsControlFactory.BuildNote(SettingLabels.DeskLayoutTitle));
+        return layouts;
     }
 
     private DockPanel BuildZoom()
