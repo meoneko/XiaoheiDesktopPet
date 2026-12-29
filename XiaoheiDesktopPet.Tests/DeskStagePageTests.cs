@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using XiaoheiDesktopPet.DeskStage;
 using Xunit;
@@ -30,29 +29,13 @@ public sealed class DeskStagePageTests
         Assert.Equal(isOwn, DeskPage.IsOwnOrigin(source));
     }
 
-    [Theory]
-    [InlineData(96, 420, 440)]
-    [InlineData(144, 630, 660)]
-    [InlineData(120, 525, 550)]
-    public void The_window_has_the_layout_size_at_the_scale_of_its_monitor(int dpi, int width, int height)
-    {
-        Assert.Equal(new Size(width, height), DeskPlacement.SizeAt(dpi));
-    }
-
-    [Fact]
-    public void The_window_starts_at_the_bottom_right_above_the_taskbar()
-    {
-        var workArea = new Rectangle(0, 0, 2880, 1740);
-
-        Assert.Equal(new Rectangle(2250, 1080, 630, 660), DeskPlacement.BottomRight(workArea, 144));
-    }
-
     [Fact]
     public void Without_the_built_page_the_stage_says_its_files_are_missing()
     {
         using var folder = new TemporaryDirectory();
         var failures = new List<DeskStageFailure>();
-        var stage = new DeskStageWindow(folder.File("data"), folder.File("no-page"), _ => { });
+        var stage = new DeskStageWindow(
+            folder.File("data"), folder.File("no-page"), _ => { }, () => new System.Windows.Forms.ContextMenuStrip());
 
         stage.Open(() => Assert.Fail("It has nothing to show."), failures.Add);
         stage.Close();

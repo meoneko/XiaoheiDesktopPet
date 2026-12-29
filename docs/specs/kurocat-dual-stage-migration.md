@@ -114,7 +114,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 ### Desk Stage
 
 - **Host window (ADR-0007)**: A native WinForms `Form` hosting a `CoreWebView2Controller`, in its own project that alone references the WebView2 package. The pet project keeps zero package references. The window is created only in Desk Only or Dual Stage.
-- **Window behavior**: Transparent through DWM blur-behind with an empty region. It has a locked state (everything clicks through) and an unlocked state where only the pet and controls take clicks, using a cursor poll every 30 ms and a page hit test. Dragging uses `app-region: drag` on the keyboard and desk only, because a drag region receives no clicks; clicking the cat pets it. Opening it returns focus to the previous window.
+- **Window behavior**: Transparent through DWM blur-behind with an empty region. It has a locked state (everything clicks through) and an unlocked state where only the pet and controls take clicks, using a cursor poll every 30 ms and a page hit test. Dragging uses `app-region: drag` on the keyboard and desk only, because a drag region receives no clicks; clicking the cat pets it. Opening it returns focus to the previous window. It is never left cut off by a screen edge: after a drag, a restore, a zoom change or a display change it is pushed back inside the work areas.
 - **Lock**: Unlocked by default. The tray, the right-click menu, and `Ctrl+Alt+Shift+K` toggle the lock. The shortcut is registered only while the Desk Stage is open. If another application holds it, Settings says so and the tray still unlocks.
 - **First-run defaults**: 65% layout with a mouse, bottom right of the primary monitor just above the taskbar, 100% zoom. Zoom runs from 50% to 200% and is changed in Settings.
 - **Controls**: The tray switches Stage Mode and the lock. A native right-click menu on the cat offers lock, switch cat, open wardrobe, and close. Everything else, including the wardrobe, is in the C# Settings window. The page has no control panel of its own.
@@ -135,7 +135,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 
   | Direction | Messages |
   |---|---|
-  | Page to host | `desk_ready`, `load_progress`, `save_progress`, `request_resize`, `activity_changed`, `hit_test_result`, `cat_petted`, `bridge_error` |
+  | Page to host | `desk_ready`, `load_progress`, `save_progress`, `request_resize`, `activity_changed`, `hit_test_result`, `cat_petted`, `menu_requested`, `bridge_error` |
   | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `close_activity`, `bridge_error` |
 
 - **`input_event`** covers key down/up, mouse button down/up, wheel, and pointer move. Pointer positions are absolute and normalized to the monitor, not deltas.

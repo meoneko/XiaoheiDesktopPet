@@ -278,6 +278,27 @@ public sealed class SettingsViewModelTests : IDisposable
 
     private static string Chosen(IEnumerable<SettingChoice> choices) => Assert.Single(choices, c => c.IsChosen).Label;
 
+    [Fact]
+    public void A_taken_lock_shortcut_reaches_an_open_window_and_leaves_it_alone_once_closed()
+    {
+        var shortcut = new DeskShortcut();
+        var announced = new List<string?>();
+        using (var model = new SettingsViewModel(
+            _store, () => _skins, () => _skins[0], _processStarter, () => { }, deskShortcut: shortcut))
+        {
+            model.PropertyChanged += (_, e) => announced.Add(e.PropertyName);
+
+            shortcut.Report(true);
+
+            Assert.True(model.IsDeskShortcutTaken);
+            Assert.Equal(new[] { nameof(SettingsViewModel.IsDeskShortcutTaken) }, announced);
+        }
+
+        shortcut.Report(false);
+
+        Assert.Single(announced);
+    }
+
     private SettingsStore OpenStore() => new(_dataRoot.Path, new ManualDebounceScheduler());
 
     private SettingsViewModel OpenViewModel() => new(

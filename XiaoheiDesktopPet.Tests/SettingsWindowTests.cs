@@ -46,6 +46,7 @@ public sealed class SettingsWindowTests : IDisposable
             Assert.Contains("Số lượng bé nhỏ (3–12)", names);
             Assert.Contains("Mở thư mục", names);
             Assert.Contains("Số lần gõ phím", names);
+            Assert.Contains(SettingLabels.DeskZoom, names);
         });
     }
 
@@ -85,6 +86,24 @@ public sealed class SettingsWindowTests : IDisposable
             Assert.Equal(new SoundLevel(75), store.Current.AlertSound);
             Assert.True(test.IsEnabled);
             Assert.Equal(3, store.Current.MiniCount);
+        });
+    }
+
+    [Fact]
+    public void The_desk_stage_is_locked_and_zoomed_from_the_window()
+    {
+        WithWindow((window, _, store) =>
+        {
+            CheckBox locked = SettingsWindowTree.Named<CheckBox>(window, SettingLabels.LockDesk);
+            Slider zoom = SettingsWindowTree.Named<Slider>(window, SettingLabels.DeskZoom);
+            Assert.Equal((50.0, 200.0, 100.0), (zoom.Minimum, zoom.Maximum, zoom.Value));
+
+            locked.IsChecked = true;
+            zoom.Value = 150;
+            StaThread.Pump();
+
+            Assert.True(store.Current.DeskLocked);
+            Assert.Equal(150, store.Current.DeskZoom);
         });
     }
 

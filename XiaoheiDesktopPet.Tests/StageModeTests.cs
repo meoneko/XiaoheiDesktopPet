@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
@@ -371,6 +372,47 @@ public sealed class StageModeTests : IDisposable
         System.IO.File.WriteAllText(_dataRoot.File("settings.json"), "{\"schemaVersion\": 1, \"stageMode\": \"Hologram\"}");
 
         Assert.Equal(StageMode.DesktopOnly, OpenStore().Current.StageMode);
+    }
+
+    [Fact]
+    public void The_cursor_is_polled_only_while_the_desk_stage_is_open()
+    {
+        RuntimeCoordinator coordinator = Start();
+        Choose(coordinator, StageMode.DeskOnly);
+        Desk.Pointer = new PointF(0.5f, 0.5f);
+
+        Poll();
+
+        Assert.Contains("hit_test", Desk.Posted[^1]);
+        FakeDeskStage closed = Desk;
+        SetSafeMode(coordinator, true);
+        int asked = closed.Posted.Count;
+
+        Poll();
+
+        Assert.Equal(asked, closed.Posted.Count);
+        coordinator.Stop();
+    }
+
+    [Fact]
+    public void Settings_hears_of_a_taken_shortcut_only_while_the_stage_is_open()
+    {
+        RuntimeCoordinator coordinator = Start();
+        Choose(coordinator, StageMode.DualStage);
+        Desk.IsLockShortcutTaken = true;
+
+        Desk.FinishOpening();
+
+        Assert.True(coordinator.DeskShortcut.IsTaken);
+        Choose(coordinator, StageMode.DesktopOnly);
+        Assert.False(coordinator.DeskShortcut.IsTaken);
+        coordinator.Stop();
+    }
+
+    private void Poll()
+    {
+        _time.Advance(TimeSpan.FromMilliseconds(30));
+        TickFrames(1);
     }
 
     private RuntimeCoordinator Start()

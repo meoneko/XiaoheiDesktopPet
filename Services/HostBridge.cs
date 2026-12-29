@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using XiaoheiDesktopPet.Models;
+using PointF = System.Drawing.PointF;
 
 namespace XiaoheiDesktopPet.Services;
 
@@ -10,6 +11,13 @@ public sealed class HostBridge : IDisposable
     private const string DeskReadyType = "desk_ready";
     private const string SettingsSyncType = "settings_sync";
     private const string ErrorType = "bridge_error";
+    private const string HitTestType = "hit_test";
+    private const string HitTestResultType = "hit_test_result";
+    private const string CatPettedType = "cat_petted";
+    private const string MenuRequestedType = "menu_requested";
+    private const string CatZone = "cat";
+    private const string DeskZone = "desk";
+    private const string NoZone = "none";
     private const string MalformedReason = "malformed";
     private const string UnknownTypeReason = "unknown_type";
     private const string UnknownVersionReason = "unknown_version";
@@ -17,6 +25,13 @@ public sealed class HostBridge : IDisposable
     private readonly SettingsStore _settings;
     private readonly Func<PetSkin> _skin;
     private readonly Action<string> _send;
+
+    // The number of the question and whether something of the desk is there.
+    public event Action<int, bool>? HitTested;
+
+    public event Action? CatPetted;
+
+    public event Action? MenuRequested;
 
     public HostBridge(SettingsStore settings, Func<PetSkin> skin, Action<string> send)
     {
@@ -30,7 +45,7 @@ public sealed class HostBridge : IDisposable
 
     public void Receive(string json)
     {
-        (string? type, bool isKnownVersion) = ReadEnvelope(json);
+        (string? type, bool isKnownVersion, JsonElement payload) = ReadEnvelope(json);
 
         // Never answered, so that two sides cannot answer each other forever.
         if (type == ErrorType)
@@ -46,17 +61,56 @@ public sealed class HostBridge : IDisposable
         {
             Refuse(UnknownVersionReason, type);
         }
-        else if (type != DeskReadyType)
-        {
-            Refuse(UnknownTypeReason, type);
-        }
         else
         {
-            SendSettings();
+            Handle(type, payload);
         }
     }
 
-    private static (string? Type, bool IsKnownVersion) ReadEnvelope(string json)
+    public void AskWhatIsAt(int question, PointF point)
+        => Send(HitTestType, new JsonObject { ["id"] = question, ["x"] = point.X, ["y"] = point.Y });
+
+    private void Handle(string type, JsonElement payload)
+    {
+        switch (type)
+        {
+            case DeskReadyType:
+                SendSettings();
+                break;
+            case HitTestResultType:
+                ReadHit(payload);
+                break;
+            case CatPettedType:
+                CatPetted?.Invoke();
+                break;
+            case MenuRequestedType:
+                MenuRequested?.Invoke();
+                break;
+            default:
+                Refuse(UnknownTypeReason, type);
+                break;
+        }
+    }
+
+    private void ReadHit(JsonElement payload)
+    {
+        if ((payload.ValueKind == JsonValueKind.Object)
+            && payload.TryGetProperty("id", out JsonElement id)
+            && (id.ValueKind == JsonValueKind.Number)
+            && id.TryGetInt32(out int question)
+            && payload.TryGetProperty("zone", out JsonElement zone)
+            && (zone.ValueKind == JsonValueKind.String)
+            && (zone.ValueEquals(CatZone) || zone.ValueEquals(DeskZone) || zone.ValueEquals(NoZone)))
+        {
+            HitTested?.Invoke(question, !zone.ValueEquals(NoZone));
+        }
+        else
+        {
+            Refuse(MalformedReason, HitTestResultType);
+        }
+    }
+
+    private static (string? Type, bool IsKnownVersion, JsonElement Payload) ReadEnvelope(string json)
     {
         try
         {
@@ -66,19 +120,21 @@ public sealed class HostBridge : IDisposable
                 || !message.TryGetProperty("type", out JsonElement type)
                 || (type.ValueKind != JsonValueKind.String))
             {
-                return (null, false);
+                return (null, false, default);
             }
 
             bool isKnownVersion = message.TryGetProperty("version", out JsonElement version)
                 && (version.ValueKind == JsonValueKind.Number)
                 && version.TryGetInt32(out int number)
                 && (number == ProtocolVersion);
-            return (type.GetString(), isKnownVersion);
+            // Cloned, to outlive the document.
+            JsonElement payload = message.TryGetProperty("payload", out JsonElement found) ? found.Clone() : default;
+            return (type.GetString(), isKnownVersion, payload);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             // The second is text holding half of a surrogate pair, which parses but cannot be read.
-            return (null, false);
+            return (null, false, default);
         }
     }
 

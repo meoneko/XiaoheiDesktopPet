@@ -1,21 +1,83 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 
 namespace XiaoheiDesktopPet.DeskStage;
 
 public static class DeskPlacement
 {
+    public const int MinZoom = 50;
+    public const int MaxZoom = 200;
+    public const int FullZoom = 100;
     private const int DotsPerInchAtFullSize = 96;
     // The 65% keyboard layout at 100% zoom.
     private static readonly Size LayoutSize = new(420, 440);
 
-    public static Size SizeAt(int dpi) => new(Scale(LayoutSize.Width, dpi), Scale(LayoutSize.Height, dpi));
-
-    public static Rectangle BottomRight(Rectangle workArea, int dpi)
+    public static Size SizeAt(int dpi, int zoom = FullZoom)
     {
-        Size size = SizeAt(dpi);
-        return new Rectangle(new Point(workArea.Right - size.Width, workArea.Bottom - size.Height), size);
+        int percent = Math.Clamp(zoom, MinZoom, MaxZoom);
+        return new(Scale(LayoutSize.Width * percent / 100.0, dpi), Scale(LayoutSize.Height * percent / 100.0, dpi));
     }
 
-    private static int Scale(int length, int dpi) => (int)Math.Round(length * (double)dpi / DotsPerInchAtFullSize);
+    // The bottom centre stays where it was left at every zoom, unless part of the window would then be off
+    // every work area. Work areas and not monitor bounds, so the keyboard never goes under the taskbar.
+    public static Rectangle Restore(DeskPlace? place, IReadOnlyList<DeskMonitor> monitors, int zoom)
+    {
+        DeskMonitor primary = monitors.FirstOrDefault(monitor => monitor.IsPrimary) ?? monitors[0];
+        DeskPlace wanted = place ?? new DeskPlace(primary.Name, LayoutSize.Width / 2, 0);
+        DeskMonitor target = monitors.FirstOrDefault(monitor => monitor.Name == wanted.Monitor) ?? primary;
+
+        Size size = SizeAt(target.Dpi, zoom);
+        int centre = target.WorkArea.Right - Scale(wanted.Right, target.Dpi);
+        int bottom = target.WorkArea.Bottom - Scale(wanted.Bottom, target.Dpi);
+        var window = new Rectangle(new Point(centre - (size.Width / 2), bottom - size.Height), size);
+
+        // The default corner is held to the pixel: rounding must not leave a sliver on a monitor next to it.
+        bool isAsLeft = (place != null) && IsCovered(window, monitors);
+        return isAsLeft ? window : PushInside(window, Nearest(window, monitors).WorkArea);
+    }
+
+    public static DeskPlace PlaceOf(Rectangle window, IReadOnlyList<DeskMonitor> monitors)
+    {
+        DeskMonitor monitor = Nearest(window, monitors);
+        return new DeskPlace(
+            monitor.Name,
+            Unscale(monitor.WorkArea.Right - (window.Left + (window.Width / 2)), monitor.Dpi),
+            Unscale(monitor.WorkArea.Bottom - window.Bottom, monitor.Dpi));
+    }
+
+    // The one that shows most of the window, or else the one closest to it.
+    private static DeskMonitor Nearest(Rectangle window, IReadOnlyList<DeskMonitor> monitors) => monitors
+        .OrderByDescending(monitor => Area(Rectangle.Intersect(monitor.WorkArea, window)))
+        .ThenBy(monitor => SquaredDistance(monitor.WorkArea, window))
+        .First();
+
+    // Work areas do not overlap, so their shares of the window add up to all of it only when none is cut off.
+    private static bool IsCovered(Rectangle window, IReadOnlyList<DeskMonitor> monitors)
+        => monitors.Sum(monitor => Area(Rectangle.Intersect(monitor.WorkArea, window))) == Area(window);
+
+    private static long Area(Rectangle area) => (long)area.Width * area.Height;
+
+    private static long SquaredDistance(Rectangle area, Rectangle window)
+    {
+        int x = window.Left + (window.Width / 2);
+        int y = window.Top + (window.Height / 2);
+        long across = x - Math.Clamp(x, area.Left, area.Right);
+        long down = y - Math.Clamp(y, area.Top, area.Bottom);
+        return (across * across) + (down * down);
+    }
+
+    // A window bigger than the area keeps its bottom, where the keyboard is.
+    private static Rectangle PushInside(Rectangle window, Rectangle area)
+    {
+        int left = Math.Max(area.Left, Math.Min(window.Left, area.Right - window.Width));
+        int top = Math.Min(area.Bottom - window.Height, Math.Max(window.Top, area.Top));
+        return new Rectangle(new Point(left, top), window.Size);
+    }
+
+    private static int Scale(double length, int dpi) => (int)Math.Round(length * dpi / DotsPerInchAtFullSize);
+
+    // Not rounded, so that a place read back on the same monitor is the same pixel.
+    private static double Unscale(int pixels, int dpi) => pixels * (double)DotsPerInchAtFullSize / dpi;
 }
