@@ -43,7 +43,7 @@ export function connectHostBridge(
       refuse('unknown_version');
     } else if (type === HIT_TEST_TYPE) {
       const { id, x, y } = (payload ?? {}) as Record<string, unknown>;
-      if (typeof id === 'number' && typeof x === 'number' && typeof y === 'number') {
+      if ((typeof id === 'number') && (typeof x === 'number') && (typeof y === 'number')) {
         send(HIT_TEST_RESULT_TYPE, { id, zone: handlers.onHitTest(x, y) });
       } else {
         refuse(MALFORMED_REASON);

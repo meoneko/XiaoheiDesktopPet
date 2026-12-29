@@ -28,7 +28,9 @@ export function hitZone({ scene, camera, desk }: HitTargets, x: number, y: numbe
   camera.updateMatrixWorld();
   const meshes: Mesh[] = [];
   scene.traverseVisible((object) => {
-    if (!isSolidMesh(object)) return;
+    if (!isSolidMesh(object)) {
+      return;
+    }
     // The arms, tail and body are reshaped every frame and opt out of culling; their cached bounds are stale.
     if (!object.frustumCulled) {
       object.geometry.boundingSphere = null;
@@ -40,6 +42,8 @@ export function hitZone({ scene, camera, desk }: HitTargets, x: number, y: numbe
   const raycaster = new Raycaster();
   raycaster.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), camera);
   const [hit] = raycaster.intersectObjects(meshes, false);
-  if (!hit) return 'none';
+  if (!hit) {
+    return 'none';
+  }
   return isPartOf(hit.object, desk) ? 'desk' : 'cat';
 }

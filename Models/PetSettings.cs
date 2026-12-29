@@ -21,7 +21,9 @@ public sealed record PetSettings
     public bool KeyboardReaction { get; init; } = true;
     public StageMode StageMode { get; init; } = StageMode.DesktopOnly;
     public bool HasDesktopStage => StageMode != StageMode.DeskOnly;
+    public bool HasDeskStage => StageMode != StageMode.DesktopOnly;
     public bool DeskLocked { get; init; }
+    public PetSettings WithDeskLockToggled() => this with { DeskLocked = !DeskLocked };
     public int DeskZoom { get; init; } = DeskPlacement.FullZoom;
     // Null until the user first drags the Desk Stage.
     public DeskPlace? DeskPlace { get; init; }

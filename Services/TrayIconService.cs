@@ -156,7 +156,7 @@ public sealed class TrayIconService : ITrayIcon
         menu.Items.Add(stageModeItem);
 
         WinForms.ToolStripMenuItem lockDeskItem = SettingItem(
-            SettingLabels.LockDesk, s => s.DeskLocked, s => s with { DeskLocked = !s.DeskLocked });
+            SettingLabels.LockDesk, s => s.DeskLocked, s => s.WithDeskLockToggled());
         lockDeskItem.Tag = IconPin;
         _lockDeskItem = lockDeskItem;
         menu.Items.Add(lockDeskItem);
@@ -282,7 +282,7 @@ public sealed class TrayIconService : ITrayIcon
 
         if (_lockDeskItem != null)
         {
-            _lockDeskItem.Enabled = !settings.AntiCheatSafeMode && (settings.StageMode != StageMode.DesktopOnly);
+            _lockDeskItem.Enabled = !settings.AntiCheatSafeMode && settings.HasDeskStage;
         }
 
         RebuildSkinsSubMenu();

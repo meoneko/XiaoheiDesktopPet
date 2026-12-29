@@ -42,15 +42,18 @@ public static class DeskPlacement
 
     public static DeskPlace PlaceOf(Rectangle window, IReadOnlyList<DeskMonitor> monitors)
     {
-        DeskMonitor monitor = monitors.FirstOrDefault(candidate => candidate.Bounds.Contains(GrabPoint(window)))
-            ?? monitors.FirstOrDefault(candidate => candidate.IsPrimary)
-            ?? monitors[0];
+        DeskMonitor monitor = monitors
+            .OrderByDescending(candidate => Area(Rectangle.Intersect(candidate.Bounds, window)))
+            .ThenByDescending(candidate => candidate.IsPrimary)
+            .First();
         return new DeskPlace(
             monitor.Name,
             Unscale(monitor.WorkArea.Right - (window.Left + (window.Width / 2)), monitor.Dpi),
             Unscale(monitor.WorkArea.Bottom - window.Bottom, monitor.Dpi),
             monitor.WorkArea.Contains(window));
     }
+
+    private static long Area(Rectangle area) => (long)area.Width * area.Height;
 
     private static Point GrabPoint(Rectangle window)
         => new(window.Left + (window.Width / 2), window.Bottom - (window.Height / GrabHeightDivisor));

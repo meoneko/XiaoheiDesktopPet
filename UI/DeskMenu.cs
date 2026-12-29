@@ -4,19 +4,19 @@ using WinForms = System.Windows.Forms;
 
 namespace XiaoheiDesktopPet.UI;
 
-// The right-click menu of the 3D cat. It has no wardrobe item until ticket 28 adds the wardrobe.
+// No wardrobe item until ticket 28 adds the wardrobe.
 public sealed class DeskMenu
 {
     private readonly SettingsStore _settings;
     private readonly Func<IReadOnlyList<PetSkin>> _skins;
-    private readonly Action<Action> _run;
+    private readonly Action<Action> _postToUiThread;
     private WinForms.ContextMenuStrip? _menu;
 
-    public DeskMenu(SettingsStore settings, Func<IReadOnlyList<PetSkin>> skins, Action<Action> run)
+    public DeskMenu(SettingsStore settings, Func<IReadOnlyList<PetSkin>> skins, Action<Action> postToUiThread)
     {
         _settings = settings;
         _skins = skins;
-        _run = run;
+        _postToUiThread = postToUiThread;
     }
 
     public WinForms.ContextMenuStrip Build()
@@ -26,7 +26,7 @@ public sealed class DeskMenu
         _menu = new WinForms.ContextMenuStrip { ShowCheckMargin = true };
 
         WinForms.ToolStripMenuItem lockItem = Item(
-            SettingLabels.LockDesk, current.DeskLocked, s => s with { DeskLocked = !s.DeskLocked });
+            SettingLabels.LockDesk, current.DeskLocked, s => s.WithDeskLockToggled());
         lockItem.ShortcutKeyDisplayString = DeskShortcut.Keys;
         lockItem.Tag = VectorIcons.IconPin;
         _menu.Items.Add(lockItem);
@@ -63,5 +63,5 @@ public sealed class DeskMenu
 
     // Run afterwards: closing the stage from inside its own menu would pull the window from under it.
     private WinForms.ToolStripMenuItem Item(string text, bool isChosen, Func<PetSettings, PetSettings> change)
-        => new(text.Replace("&", "&&"), null, (_, _) => _run(() => _settings.Update(change))) { Checked = isChosen };
+        => new(text.Replace("&", "&&"), null, (_, _) => _postToUiThread(() => _settings.Update(change))) { Checked = isChosen };
 }

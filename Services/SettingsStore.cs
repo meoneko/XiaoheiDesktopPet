@@ -132,7 +132,7 @@ public sealed class SettingsStore : IDisposable
             MenuStyle = EnumValue(document, nameof(PetSettings.MenuStyle), defaults.MenuStyle),
             DeskLocked = Value(document, nameof(PetSettings.DeskLocked), defaults.DeskLocked),
             DeskZoom = Value(document, nameof(PetSettings.DeskZoom), defaults.DeskZoom),
-            DeskPlace = Place(document[Key(nameof(PetSettings.DeskPlace))] as JsonObject),
+            DeskPlace = ReadPlace(document[Key(nameof(PetSettings.DeskPlace))] as JsonObject),
             StageMode = EnumValue(document, nameof(PetSettings.StageMode), defaults.StageMode),
             SpanAllScreens = Value(document, nameof(PetSettings.SpanAllScreens), defaults.SpanAllScreens),
             WalkInsideTaskbar = Value(document, nameof(PetSettings.WalkInsideTaskbar), defaults.WalkInsideTaskbar),
@@ -159,7 +159,7 @@ public sealed class SettingsStore : IDisposable
         [Key(nameof(DeskPlace.IsInside))] = place.IsInside
     };
 
-    private static DeskPlace? Place(JsonObject? place)
+    private static DeskPlace? ReadPlace(JsonObject? place)
     {
         if (place == null)
         {

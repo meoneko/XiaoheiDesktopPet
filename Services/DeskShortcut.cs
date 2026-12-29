@@ -1,6 +1,5 @@
 namespace XiaoheiDesktopPet.Services;
 
-// Whether the open Desk Stage could not take its lock shortcut, for Settings to say so.
 public sealed class DeskShortcut
 {
     public const string Keys = "Ctrl+Alt+Shift+K";

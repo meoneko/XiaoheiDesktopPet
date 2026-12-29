@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Drawing;
 using System.Runtime.InteropServices;
 
 namespace XiaoheiDesktopPet.DeskStage;
@@ -12,23 +11,12 @@ internal static class DeskMonitors
 
     private delegate bool MonitorCallback(nint monitor, nint deviceContext, nint rectangle, nint data);
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Rect
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-
-        public readonly Rectangle ToRectangle() => Rectangle.FromLTRB(Left, Top, Right, Bottom);
-    }
-
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct MonitorInfo
     {
         public int Size;
-        public Rect Monitor;
-        public Rect Work;
+        public NativeRect Monitor;
+        public NativeRect Work;
         public uint Flags;
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
         public string Device;

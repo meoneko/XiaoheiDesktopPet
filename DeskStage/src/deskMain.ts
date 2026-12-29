@@ -41,9 +41,13 @@ const bridge = connectHostBridge(window.chrome.webview, {
 });
 
 canvas.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0 || zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat') return;
+  if ((event.button !== 0) || (zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat')) {
+    return;
+  }
   // The paws are not among the parts the engine knows as the cat.
-  if (!engine.onCatTapAtClientPoint(event.clientX, event.clientY)) engine.applyRemoteTap('body');
+  if (!engine.onCatTapAtClientPoint(event.clientX, event.clientY)) {
+    engine.applyRemoteTap('body');
+  }
   bridge.catPetted();
 });
 addEventListener('contextmenu', (event) => {

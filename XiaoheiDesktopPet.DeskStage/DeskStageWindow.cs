@@ -100,11 +100,9 @@ public sealed class DeskStageWindow : IDeskStage
             return null;
         }
 
-        // A click or a drag can bring the window to the front; the keyboard goes straight back.
         if (_menu is not { Visible: true })
         {
             ReturnFocus();
-            _previousForeground = NativeMethods.GetForegroundWindow();
         }
 
         using (ThreadDpi.PerMonitor())
@@ -207,7 +205,9 @@ public sealed class DeskStageWindow : IDeskStage
     {
         var form = new DeskForm();
         nint window = form.Handle;
-        form.Bounds = DeskPlacement.Restore(_place, DeskMonitors.All(), _zoom);
+        // Before the first bounds: a monitor of another scale answers them with a change of DPI.
+        form.DpiChanged += OnDpiChanged;
+        PutInPlace(form);
         NativeMethods.MakeTransparent(window);
         // Until the page says what is under the cursor, nothing of the window takes a click.
         NativeMethods.SetClickThrough(window, true);
@@ -215,7 +215,6 @@ public sealed class DeskStageWindow : IDeskStage
         form.ShortcutPressed += () => _dispatcher.BeginInvoke(() => LockShortcutPressed?.Invoke());
         form.MenuRequested += OpenMenu;
         form.Moved += OnMoved;
-        form.DpiChanged += OnDpiChanged;
         form.SizeChanged += (_, _) => FitPage();
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         form.Show();
@@ -258,15 +257,16 @@ public sealed class DeskStageWindow : IDeskStage
         }
 
         nint window = _form.Handle;
-        nint previous = NativeMethods.GetForegroundWindow();
+        nint front = NativeMethods.GetForegroundWindow();
+        nint previous = (front == window) ? _previousForeground : front;
         ContextMenuStrip menu = _createMenu();
         _menu = menu;
         // Without the front, a click outside does not close a menu. It is held only while the menu is up.
         NativeMethods.TakeForeground(window);
         menu.Closed += (_, _) =>
         {
-            nint front = NativeMethods.GetForegroundWindow();
-            if ((previous != window) && ((front == window) || (front == menu.Handle)))
+            nint closedOn = NativeMethods.GetForegroundWindow();
+            if ((closedOn == window) || (closedOn == menu.Handle))
             {
                 NativeMethods.SetForegroundWindow(previous);
             }
@@ -314,12 +314,23 @@ public sealed class DeskStageWindow : IDeskStage
         }
     }
 
-    // Opening takes the keyboard from the app in use; a window the user moved to meanwhile is left alone.
+    // Opening, a click or a drag can take the keyboard from the app in use. The stage itself is never
+    // remembered, or a return that failed once would keep the keyboard here for good.
     private void ReturnFocus()
     {
-        if ((_form != null) && (NativeMethods.GetForegroundWindow() == _form.Handle))
+        if (_form == null)
+        {
+            return;
+        }
+
+        nint front = NativeMethods.GetForegroundWindow();
+        if (front == _form.Handle)
         {
             NativeMethods.SetForegroundWindow(_previousForeground);
+        }
+        else if (front != 0)
+        {
+            _previousForeground = front;
         }
     }
 
@@ -342,7 +353,7 @@ public sealed class DeskStageWindow : IDeskStage
         // While the window is being put in its place, the size for the new scale is already being set.
         if (!_isPlacing)
         {
-            _form!.Bounds = new Rectangle(e.SuggestedRectangle.Location, DeskPlacement.SizeAt(e.DeviceDpiNew, _zoom));
+            ((Form)sender!).Bounds = new Rectangle(e.SuggestedRectangle.Location, DeskPlacement.SizeAt(e.DeviceDpiNew, _zoom));
         }
     }
 
@@ -357,10 +368,15 @@ public sealed class DeskStageWindow : IDeskStage
 
         using (ThreadDpi.PerMonitor())
         {
-            _isPlacing = true;
-            _form.Bounds = DeskPlacement.Restore(_place, DeskMonitors.All(), _zoom);
-            _isPlacing = false;
+            PutInPlace(_form);
         }
+    }
+
+    private void PutInPlace(Form form)
+    {
+        _isPlacing = true;
+        form.Bounds = DeskPlacement.Restore(_place, DeskMonitors.All(), _zoom);
+        _isPlacing = false;
     }
 
     private static void CloseController(CoreWebView2Controller? controller)

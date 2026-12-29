@@ -109,6 +109,14 @@ public sealed class DeskPlacementTests
     }
 
     [Fact]
+    public void A_window_hanging_below_a_second_monitor_is_remembered_on_that_monitor()
+    {
+        DeskPlace place = DeskPlacement.PlaceOf(new Rectangle(2500, 1450, 630, 660), Both);
+
+        Assert.Equal("scaled", place.Monitor);
+    }
+
+    [Fact]
     public void A_place_on_a_missing_monitor_returns_to_the_primary_one()
     {
         DeskPlace place = DeskPlacement.PlaceOf(new Rectangle(4100, 1000, 630, 660), Both);

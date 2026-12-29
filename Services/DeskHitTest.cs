@@ -3,8 +3,7 @@ using XiaoheiDesktopPet.DeskStage;
 
 namespace XiaoheiDesktopPet.Services;
 
-// Decides when the window takes clicks: only while the page has said that something of the desk is under
-// the cursor. Whenever that is not known, clicks pass through.
+// Whenever it is not known what is under the cursor, clicks pass through.
 public sealed class DeskHitTest
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(30);

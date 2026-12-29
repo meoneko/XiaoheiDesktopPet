@@ -32,15 +32,6 @@ internal static class NativeMethods
         public bool TransitionOnMaximized;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Rect
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-    }
-
     // Blur behind an empty region is what lets the desktop show through where the page draws nothing.
     public static void MakeTransparent(nint window)
     {
@@ -72,12 +63,12 @@ internal static class NativeMethods
 
     public static PointF? CursorWithin(nint window)
     {
-        if (!GetCursorPos(out Point cursor) || !GetWindowRect(window, out Rect area))
+        if (!GetCursorPos(out Point cursor) || !GetWindowRect(window, out NativeRect area))
         {
             return null;
         }
 
-        var bounds = Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom);
+        Rectangle bounds = area.ToRectangle();
         return bounds.Contains(cursor)
             ? new PointF((cursor.X - bounds.Left) / (float)bounds.Width, (cursor.Y - bounds.Top) / (float)bounds.Height)
             : null;
@@ -129,7 +120,7 @@ internal static class NativeMethods
     private static extern bool GetCursorPos(out Point point);
 
     [DllImport("user32.dll")]
-    private static extern bool GetWindowRect(nint window, out Rect area);
+    private static extern bool GetWindowRect(nint window, out NativeRect area);
 
     [DllImport("user32.dll")]
     private static extern bool RegisterHotKey(nint window, int id, uint modifiers, uint key);

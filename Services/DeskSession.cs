@@ -3,7 +3,6 @@ using XiaoheiDesktopPet.Models;
 
 namespace XiaoheiDesktopPet.Services;
 
-// One Desk Stage window from its opening to its closing: its page, its clicks, its place and its lock.
 public sealed class DeskSession : IDisposable
 {
     private readonly SettingsStore _settings;
@@ -39,7 +38,7 @@ public sealed class DeskSession : IDisposable
         Desk.Close();
     }
 
-    private void ToggleLock() => _settings.Update(settings => settings with { DeskLocked = !settings.DeskLocked });
+    private void ToggleLock() => _settings.Update(settings => settings.WithDeskLockToggled());
 
     private void OnMoved(DeskPlace place) => _settings.Update(settings => settings with { DeskPlace = place });
 
