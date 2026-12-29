@@ -34,6 +34,10 @@ public static class SettingLabels
     public const string MuteTypingAndEffects = "Tắt tiếng gõ phím & hiệu ứng";
     public const string KeyboardReaction = "Phản ứng khi gõ phím";
     public const string ManualShield = "Che mắt mèo (lá chắn riêng tư)";
+    public const string ManualShieldSummary =
+        "Tạm ngừng phản ứng, âm gõ phím và đếm phím. Tự động bật khi ở ô mật khẩu hoặc ứng dụng được bảo vệ.";
+    public const string PasswordNoteTitle = "Lưu ý nhận diện ô mật khẩu";
+    public const string AdvancedAppLists = "Danh sách ứng dụng nâng cao";
     public const string ShieldByHand = "Đang che mắt: bạn đã bật lá chắn";
     public const string ShieldByApp = "Đang che mắt: ứng dụng được bảo vệ";
     public const string ShieldByPassword = "Đang che mắt: ô mật khẩu";
@@ -97,6 +101,8 @@ public static class SettingLabels
     public static string CompanionSessionCount(int count) => $"Số phiên đang theo dõi: {count}";
 
     public static string MiniCountValue(int count) => $"{count} bé";
+
+    public static string AppCount(int count) => $"{count} ứng dụng";
 
     public static string MuteChannel(string channel) => $"Tắt tiếng {channel}";
 

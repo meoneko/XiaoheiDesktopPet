@@ -1,14 +1,23 @@
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
+using XiaoheiDesktopPet.UI.Theme;
 
 namespace XiaoheiDesktopPet.UI;
 
-public sealed class AppListView : StackPanel
+public sealed class AppListView : Expander
 {
     private const double ListHeight = 96;
+    private const double BadgeCornerRadius = 10;
 
     private readonly AppListSetting _list;
+    private readonly TextBlock _countBadge = new()
+    {
+        FontSize = 11.5,
+        FontWeight = FontWeights.SemiBold,
+        VerticalAlignment = VerticalAlignment.Center
+    };
     private readonly ListBox _names = new()
     {
         Height = ListHeight,
@@ -19,18 +28,58 @@ public sealed class AppListView : StackPanel
     public AppListView(AppListSetting list, string note)
     {
         _list = list;
-        Children.Add(new TextBlock { Text = list.Label, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap });
-        Children.Add(new TextBlock
-        {
-            Text = note,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, SettingsWindow.Gap)
-        });
+        IsExpanded = false;
+        Margin = new Thickness(0, 0, 0, SettingsWindow.Gap);
+        AutomationProperties.SetName(this, list.Label);
+        Header = BuildHeader(list.Label);
+        Content = BuildBody(note);
 
-        AutomationProperties.SetName(_names, list.Label);
+        UpdateCountBadge();
+        _list.PropertyChanged += (_, _) => UpdateCountBadge();
+    }
+
+    private DockPanel BuildHeader(string label)
+    {
+        AutomationProperties.SetName(_countBadge, $"Số lượng: {label}");
+        _countBadge.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextSecondaryBrush);
+
+        var pill = new Border
+        {
+            CornerRadius = new CornerRadius(BadgeCornerRadius),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(8, 2, 8, 2),
+            Margin = new Thickness(SettingsWindow.Gap, 0, SettingsWindow.Gap, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = _countBadge
+        };
+        pill.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.CardSubtleBrush);
+        pill.SetResourceReference(Border.BorderBrushProperty, FluentThemeKeys.CardBorderBrush);
+        DockPanel.SetDock(pill, Dock.Right);
+
+        var title = new TextBlock
+        {
+            Text = label,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        title.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextPrimaryBrush);
+
+        var header = new DockPanel { HorizontalAlignment = HorizontalAlignment.Stretch };
+        header.Children.Add(pill);
+        header.Children.Add(title);
+        return header;
+    }
+
+    private StackPanel BuildBody(string note)
+    {
+        var body = new StackPanel();
+        body.Children.Add(SettingsWindow.BuildNote(note));
+
+        AutomationProperties.SetName(_names, _list.Label);
         _names.SetBinding(
             ItemsControl.ItemsSourceProperty,
-            new Binding(nameof(AppListSetting.Names)) { Source = list, Mode = BindingMode.OneWay });
+            new Binding(nameof(AppListSetting.Names)) { Source = _list, Mode = BindingMode.OneWay });
         _names.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Delete)
@@ -39,9 +88,15 @@ public sealed class AppListView : StackPanel
                 e.Handled = true;
             }
         };
-        Children.Add(_names);
-        Children.Add(BuildEntryRow());
-        Children.Add(BuildListButtons());
+        body.Children.Add(_names);
+        body.Children.Add(BuildEntryRow());
+        body.Children.Add(BuildListButtons());
+        return body;
+    }
+
+    private void UpdateCountBadge()
+    {
+        _countBadge.Text = SettingLabels.AppCount(_list.Names.Count);
     }
 
     private DockPanel BuildEntryRow()
