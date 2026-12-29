@@ -12,15 +12,20 @@
     <RootNamespace>XiaoheiDesktopPet</RootNamespace>
     <Version>1.0.0</Version>
     <Description>Interactive Windows Desktop Pet inspired by Xiaohei &amp; Hei Xiu with slingshot, tower stacking, bowling, skins, and keyboard reactions.</Description>
-    <DefaultItemExcludes>$(DefaultItemExcludes);XiaoheiDesktopPet.Contracts\**;XiaoheiPetStudio\**;XiaoheiPetStudio.Core\**;XiaoheiPetStudio.Host\**;XiaoheiDesktopPet.Tests\**;XiaoheiPetStudio.Tests\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);XiaoheiDesktopPet.Contracts\**;XiaoheiDesktopPet.DeskStage\**;DeskStage\**;XiaoheiPetStudio\**;XiaoheiPetStudio.Core\**;XiaoheiPetStudio.Host\**;XiaoheiDesktopPet.Tests\**;XiaoheiPetStudio.Tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="XiaoheiDesktopPet.Contracts\XiaoheiDesktopPet.Contracts.csproj" />
+    <ProjectReference Include="XiaoheiDesktopPet.DeskStage\XiaoheiDesktopPet.DeskStage.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Content Include="Assets\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Built by npm in DeskStage\; without it the Desk Stage says that its files are missing. -->
+    <Content Include="DeskStage\dist\**\*" Link="DeskStage\%(RecursiveDir)%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

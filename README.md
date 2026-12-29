@@ -33,6 +33,14 @@ cd XiaoheiDesktopPet
 dotnet run
 ```
 
+Mèo 3D (chế độ hiển thị "Chỉ mèo 3D" hoặc "Cả mèo 2D và mèo 3D") cần build trang của nó bằng Node.js trước, và máy chạy cần Microsoft Edge WebView2 Runtime:
+
+```powershell
+cd DeskStage
+npm ci
+npm run build
+```
+
 ### 2. Đóng gói thành 1 file `.exe` duy nhất (chạy máy Windows nào cũng được)
 
 ```powershell

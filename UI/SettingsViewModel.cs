@@ -8,6 +8,8 @@ namespace XiaoheiDesktopPet.UI;
 
 public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
 {
+    private const int FirstWindows11Build = 22000;
+
     private readonly SettingsStore _settings;
     private readonly Func<IReadOnlyList<PetSkin>> _availableSkins;
     private readonly Func<PetSkin> _skinOnScreen;
@@ -18,6 +20,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<SettingChoice> Skins { get; private set; }
     public IReadOnlyList<SettingChoice> SoundThemes { get; }
     public IReadOnlyList<SettingChoice> MenuStyles { get; }
+    public IReadOnlyList<SettingChoice> StageModes { get; }
+    public bool IsDeskUntried { get; }
     public IReadOnlyList<SettingChoice> ScreenSpans { get; }
     public IReadOnlyList<SettingChoice> TaskbarPositions { get; }
     public IReadOnlyList<SoundChannelSetting> Channels { get; }
@@ -83,8 +87,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         Func<IReadOnlyList<PetSkin>> availableSkins,
         Func<PetSkin> skinOnScreen,
         IProcessStarter processStarter,
-        Action playAlert)
+        Action playAlert,
+        Version? windowsVersion = null)
     {
+        IsDeskUntried = (windowsVersion ?? Environment.OSVersion.Version).Build >= FirstWindows11Build;
         _playAlert = playAlert;
         _settings = settings;
         _availableSkins = availableSkins;
@@ -108,6 +114,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
                 s => s with { MenuStyle = BubbleMenuStyle.NekoGlassCard }),
             Choice(SettingLabels.RadialCatWheel, s => s.MenuStyle == BubbleMenuStyle.RadialCatWheel,
                 s => s with { MenuStyle = BubbleMenuStyle.RadialCatWheel })
+        };
+        StageModes = new[]
+        {
+            StageModeChoice(SettingLabels.DesktopOnly, StageMode.DesktopOnly),
+            StageModeChoice(SettingLabels.DeskOnly, StageMode.DeskOnly),
+            StageModeChoice(SettingLabels.DualStage, StageMode.DualStage)
         };
         ScreenSpans = new[]
         {
@@ -217,6 +229,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         return new SettingChoice(label, () => isChosen(_settings.Current), () => _settings.Update(change));
     }
 
+    private SettingChoice StageModeChoice(string label, StageMode mode)
+        => Choice(label, s => s.StageMode == mode, s => s with { StageMode = mode });
+
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
         Announce(nameof(MiniCount));
@@ -236,7 +251,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         ProtectedApps.Refresh();
         PasswordStyleOnlyApps.Refresh();
 
-        RefreshChoices(Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions));
+        RefreshChoices(
+            Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions).Concat(StageModes));
     }
 
     private static void RefreshChoices(IEnumerable<SettingChoice> choices)

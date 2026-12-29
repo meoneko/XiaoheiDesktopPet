@@ -2,5 +2,7 @@ namespace XiaoheiDesktopPet.Models;
 
 public enum StageMode
 {
-    DesktopOnly
+    DesktopOnly,
+    DeskOnly,
+    DualStage
 }

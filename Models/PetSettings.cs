@@ -17,6 +17,8 @@ public sealed record PetSettings
     public SoundLevel EffectsSound { get; init; } = new();
     public SoundLevel AlertSound { get; init; } = new();
     public bool KeyboardReaction { get; init; } = true;
+    public StageMode StageMode { get; init; } = StageMode.DesktopOnly;
+    public bool HasDesktopStage => StageMode != StageMode.DeskOnly;
     public BubbleMenuStyle MenuStyle { get; init; } = BubbleMenuStyle.NekoGlassCard;
     public bool SpanAllScreens { get; init; } = true;
     public bool WalkInsideTaskbar { get; init; } = true;

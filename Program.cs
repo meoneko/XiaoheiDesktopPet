@@ -1,4 +1,6 @@
+using System.IO;
 using Microsoft.Win32;
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 using XiaoheiDesktopPet.UI;
@@ -68,7 +70,12 @@ public static class Program
                 runtime.World, runtime.Settings, runtime.OpenSettings, runtime.Companion),
             // The window is missing after a launch in Anti-Cheat Safe Mode, where the tray disables what needs it.
             runtime => CreateTrayIcon(runtime, () => desktopStage?.OpenBubbleMenu()),
-            runtime => new SettingsWindowHost(runtime));
+            runtime => new SettingsWindowHost(runtime),
+            // Called only in a Desk mode, so Desktop Only loads nothing of WebView2.
+            () => new DeskStageWindow(
+                Path.Combine(dataRoot, DeskPage.UserDataFolderName),
+                Path.Combine(AppContext.BaseDirectory, DeskPage.FolderName),
+                window => Win32Interop.KeepDeskStageOnTop(window, desktopStage)));
 
         coordinator.Start();
         instance.OnSecondLaunch(coordinator.BringForward);

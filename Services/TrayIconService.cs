@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using XiaoheiDesktopPet.Engine;
 using XiaoheiDesktopPet.Models;
@@ -34,6 +36,7 @@ public sealed class TrayIconService : ITrayIcon
     private string? _shieldReason;
     private bool _isSafeMode;
     private WinForms.ToolStripMenuItem? _skinsMenuItem;
+    private string? _noticeLink;
     private bool _disposed;
 
     public bool IsMenuOpen => _contextMenu.Visible;
@@ -72,11 +75,30 @@ public sealed class TrayIconService : ITrayIcon
         };
 
         _notifyIcon.DoubleClick += (_, _) => _toggleVisibility();
+        _notifyIcon.BalloonTipClicked += (_, _) => OpenNoticeLink();
     }
 
-    public void ShowNotice(string message)
+    public void ShowNotice(string message, string? link = null)
     {
+        _noticeLink = link;
         _notifyIcon.ShowBalloonTip(NoticeMilliseconds, "Xiaohei Desktop Pet", message, WinForms.ToolTipIcon.Warning);
+    }
+
+    private void OpenNoticeLink()
+    {
+        if (_noticeLink == null)
+        {
+            return;
+        }
+
+        try
+        {
+            new SystemProcessStarter().Start(new ProcessStartInfo { FileName = _noticeLink, UseShellExecute = true });
+        }
+        catch (Win32Exception)
+        {
+            // No browser is registered; the link stays readable in the notice.
+        }
     }
 
     public void ShowShield(string? reason)
@@ -125,6 +147,12 @@ public sealed class TrayIconService : ITrayIcon
             s => s.MenuStyle == BubbleMenuStyle.RadialCatWheel,
             s => s with { MenuStyle = BubbleMenuStyle.RadialCatWheel }));
         menu.Items.Add(menuStyleItem);
+
+        var stageModeItem = new WinForms.ToolStripMenuItem(SettingLabels.StageModeTitle) { Tag = IconMonitor };
+        stageModeItem.DropDownItems.Add(StageModeItem(SettingLabels.DesktopOnly, StageMode.DesktopOnly));
+        stageModeItem.DropDownItems.Add(StageModeItem(SettingLabels.DeskOnly, StageMode.DeskOnly));
+        stageModeItem.DropDownItems.Add(StageModeItem(SettingLabels.DualStage, StageMode.DualStage));
+        menu.Items.Add(stageModeItem);
 
         // Multi-monitor span mode
         var monitorItem = new WinForms.ToolStripMenuItem(SettingLabels.ScreenSpan) { Tag = IconMonitor };
@@ -242,7 +270,7 @@ public sealed class TrayIconService : ITrayIcon
 
         foreach (WinForms.ToolStripItem item in _petItems)
         {
-            item.Enabled = !settings.AntiCheatSafeMode;
+            item.Enabled = !settings.AntiCheatSafeMode && settings.HasDesktopStage;
         }
 
         RebuildSkinsSubMenu();
@@ -270,6 +298,9 @@ public sealed class TrayIconService : ITrayIcon
             _skinsMenuItem.DropDownItems.Add(item);
         }
     }
+
+    private WinForms.ToolStripMenuItem StageModeItem(string text, StageMode mode)
+        => SettingItem(text, s => s.StageMode == mode, s => s with { StageMode = mode });
 
     // While muted no theme is ticked: in this menu mute is one of the sound choices.
     private WinForms.ToolStripMenuItem SoundThemeItem(string text, SoundTheme theme)

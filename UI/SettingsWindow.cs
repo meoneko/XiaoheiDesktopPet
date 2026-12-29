@@ -83,6 +83,7 @@ public sealed class SettingsWindow : Window
             sections.Children.Add(BuildWarning(warning));
         }
 
+        AddSection(sections, SettingLabels.StageModeTitle, BuildStageModes());
         FillChoices(_skinChoices, _model.Skins);
         AddSection(sections, SettingLabels.Skin, _skinChoices);
         AddSection(sections, SettingLabels.MiniCount, BuildMiniCount());
@@ -124,6 +125,14 @@ public sealed class SettingsWindow : Window
         close.HorizontalAlignment = HorizontalAlignment.Right;
         sections.Children.Add(close);
         return sections;
+    }
+
+    private UIElement[] BuildStageModes()
+    {
+        StackPanel choices = BuildChoices(_model.StageModes);
+        return _model.IsDeskUntried
+            ? new UIElement[] { choices, BuildNote(SettingLabels.DeskUntriedOnWindows11) }
+            : new UIElement[] { choices };
     }
 
     internal static TextBlock BuildNote(string text) => new()
