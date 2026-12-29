@@ -8,10 +8,10 @@ const letters = (row: string): Cap[] =>
   [...row].map((letter) => [letter.toLowerCase(), letter, letter.charCodeAt(0)]);
 
 const modifierBubbles: Record<string, string> = {
-  command: '⌘',
-  option: '⌥',
-  control: '⌃',
-  'caps lock': '⇪',
+  command: 'cmd',
+  option: 'opt',
+  control: 'ctrl',
+  'caps lock': 'caps',
 };
 
 function row(index: number, caps: Cap[]): KeySpec[] {
@@ -50,7 +50,7 @@ export const MACBOOK_LAYOUT: KeyboardLayoutDef = {
       ...letters('1234567890'),
       ['minus', '-', 0xbd],
       ['equal', '=', 0xbb],
-      ['bs', '⌫', 8, 2],
+      ['bs', 'delete', 8, 2],
     ]),
     ...row(2, [
       ['tab', 'tab', 9, 1.5],
@@ -64,7 +64,7 @@ export const MACBOOK_LAYOUT: KeyboardLayoutDef = {
       ...letters('ASDFGHJKL'),
       ['semi', ';', 0xba],
       ['quote', "'", 0xde],
-      ['enter', '↩︎', [0x0d, 0x10d], 2.25],
+      ['enter', '↩', [0x0d, 0x10d], 2.25],
     ]),
     ...row(4, [
       ['lshift', '⇧', [0xa0, 0x10], 2.25],

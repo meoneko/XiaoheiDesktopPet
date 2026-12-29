@@ -48,14 +48,14 @@ const SPACE_ROW_65_WIN: KeySpec[] = [
   { id: 'ralt', label: 'Alt', bubble: 'Alt', row: 4, uStart: 10, uWidth: 1, accent: 'mod', vkCodes: [0xa5, 0xa3] },
 ];
 
-// MacBook order ⌃ ⌥ ⌘ ␣ ⌘ ⌥: space gives up 1U for the right ⌘; a stray right Control lights ⌃.
+// MacBook order Control Option Command Space Command Option: space gives up 1U for the right Command; a stray right Control lights Control.
 const SPACE_ROW_65_MAC: KeySpec[] = [
-  { id: 'lctrl', label: '⌃', bubble: '⌃', row: 4, uStart: 0, uWidth: 1.25, accent: 'mod', vkCodes: [0xa2, 0x11, 0xa3] },
-  { id: 'lalt', label: '⌥', bubble: '⌥', row: 4, uStart: 1.25, uWidth: 1.25, accent: 'mod', vkCodes: [0xa4, 0x12] },
-  { id: 'lwin', label: '⌘', bubble: '⌘', row: 4, uStart: 2.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5b] },
+  { id: 'lctrl', label: 'ctrl', bubble: 'ctrl', row: 4, uStart: 0, uWidth: 1.25, accent: 'mod', vkCodes: [0xa2, 0x11, 0xa3] },
+  { id: 'lalt', label: 'alt', bubble: 'alt', row: 4, uStart: 1.25, uWidth: 1.25, accent: 'mod', vkCodes: [0xa4, 0x12] },
+  { id: 'lwin', label: 'cmd', bubble: 'cmd', row: 4, uStart: 2.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5b] },
   { id: 'space', label: '␣', bubble: '␣', row: 4, uStart: 3.75, uWidth: 5.25, vkCodes: [0x20] },
-  { id: 'rwin', label: '⌘', bubble: '⌘', row: 4, uStart: 9, uWidth: 1, accent: 'mod', vkCodes: [0x5c] },
-  { id: 'ralt', label: '⌥', bubble: '⌥', row: 4, uStart: 10, uWidth: 1, accent: 'mod', vkCodes: [0xa5] },
+  { id: 'rwin', label: 'cmd', bubble: 'cmd', row: 4, uStart: 9, uWidth: 1, accent: 'mod', vkCodes: [0x5c] },
+  { id: 'ralt', label: 'alt', bubble: 'alt', row: 4, uStart: 10, uWidth: 1, accent: 'mod', vkCodes: [0xa5] },
 ];
 
 export const KEYBOARD_KEYS_65: KeySpec[] = [
@@ -73,7 +73,7 @@ export const KEYBOARD_KEYS_65: KeySpec[] = [
   { id: '0', label: '0', bubble: '0', row: 0, uStart: 10, uWidth: 1, vkCodes: [0x30, 0x60, 0x79] },
   { id: 'minus', label: '-', bubble: '-', row: 0, uStart: 11, uWidth: 1, vkCodes: [0xbd, 0x6d, 0x7a] },
   { id: 'equal', label: '=', bubble: '=', row: 0, uStart: 12, uWidth: 1, vkCodes: [0xbb, 0x6b, 0x7b] },
-  { id: 'bs', label: '⌫', bubble: '⌫', row: 0, uStart: 13, uWidth: 2, accent: 'mod', vkCodes: [0x08, 0x2e] },
+  { id: 'bs', label: '←', bubble: '←', row: 0, uStart: 13, uWidth: 2, accent: 'mod', vkCodes: [0x08, 0x2e] },
 
   // Row 1: Tab + Q..P + [ ] \ (15U total; W orange gamer accent)
   { id: 'tab', label: '↹', bubble: 'Tab', row: 1, uStart: 0, uWidth: 1.5, accent: 'mod', vkCodes: [0x09] },
@@ -139,20 +139,20 @@ const SPACE_ROW_108_WIN: KeySpec[] = [
   { id: 'space', label: '␣', bubble: '␣', row: 5, rowY: 5.25, uStart: 3.75, uWidth: 6.25, vkCodes: [0x20] },
   { id: 'ralt', label: 'Alt', bubble: 'Alt', row: 5, rowY: 5.25, uStart: 10, uWidth: 1.25, accent: 'mod', vkCodes: [0xa5] },
   { id: 'rwin', label: 'Win', bubble: 'Win', row: 5, rowY: 5.25, uStart: 11.25, uWidth: 1.25, accent: 'mod', vkCodes: [0x5c] },
-  { id: 'menu', label: '▤', bubble: 'Menu', row: 5, rowY: 5.25, uStart: 12.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5d] },
+  { id: 'menu', label: 'menu', bubble: 'Menu', row: 5, rowY: 5.25, uStart: 12.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5d] },
   { id: 'rctrl', label: 'Ctrl', bubble: 'Ctrl', row: 5, rowY: 5.25, uStart: 13.75, uWidth: 1.25, accent: 'mod', vkCodes: [0xa3] },
 ];
 
-// Apple full-size order ⌃ ⌥ ⌘ ␣ ⌘ ⌥ ▤ ⌃ (▤ kept so the 108-key count and widths stay identical).
+// Apple full-size order Control Option Command Space Command Option Menu Control (Menu kept so the 108-key count and widths stay identical).
 const SPACE_ROW_108_MAC: KeySpec[] = [
-  { id: 'lctrl', label: '⌃', bubble: '⌃', row: 5, rowY: 5.25, uStart: 0, uWidth: 1.25, accent: 'mod', vkCodes: [0xa2, 0x11] },
-  { id: 'lalt', label: '⌥', bubble: '⌥', row: 5, rowY: 5.25, uStart: 1.25, uWidth: 1.25, accent: 'mod', vkCodes: [0xa4, 0x12] },
-  { id: 'lwin', label: '⌘', bubble: '⌘', row: 5, rowY: 5.25, uStart: 2.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5b] },
+  { id: 'lctrl', label: 'ctrl', bubble: 'ctrl', row: 5, rowY: 5.25, uStart: 0, uWidth: 1.25, accent: 'mod', vkCodes: [0xa2, 0x11] },
+  { id: 'lalt', label: 'alt', bubble: 'alt', row: 5, rowY: 5.25, uStart: 1.25, uWidth: 1.25, accent: 'mod', vkCodes: [0xa4, 0x12] },
+  { id: 'lwin', label: 'cmd', bubble: 'cmd', row: 5, rowY: 5.25, uStart: 2.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5b] },
   { id: 'space', label: '␣', bubble: '␣', row: 5, rowY: 5.25, uStart: 3.75, uWidth: 6.25, vkCodes: [0x20] },
-  { id: 'rwin', label: '⌘', bubble: '⌘', row: 5, rowY: 5.25, uStart: 10, uWidth: 1.25, accent: 'mod', vkCodes: [0x5c] },
-  { id: 'ralt', label: '⌥', bubble: '⌥', row: 5, rowY: 5.25, uStart: 11.25, uWidth: 1.25, accent: 'mod', vkCodes: [0xa5] },
-  { id: 'menu', label: '▤', bubble: 'Menu', row: 5, rowY: 5.25, uStart: 12.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5d] },
-  { id: 'rctrl', label: '⌃', bubble: '⌃', row: 5, rowY: 5.25, uStart: 13.75, uWidth: 1.25, accent: 'mod', vkCodes: [0xa3] },
+  { id: 'rwin', label: 'cmd', bubble: 'cmd', row: 5, rowY: 5.25, uStart: 10, uWidth: 1.25, accent: 'mod', vkCodes: [0x5c] },
+  { id: 'ralt', label: 'alt', bubble: 'alt', row: 5, rowY: 5.25, uStart: 11.25, uWidth: 1.25, accent: 'mod', vkCodes: [0xa5] },
+  { id: 'menu', label: 'menu', bubble: 'Menu', row: 5, rowY: 5.25, uStart: 12.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5d] },
+  { id: 'rctrl', label: 'ctrl', bubble: 'ctrl', row: 5, rowY: 5.25, uStart: 13.75, uWidth: 1.25, accent: 'mod', vkCodes: [0xa3] },
 ];
 
 export const KEYBOARD_KEYS_108: KeySpec[] = [
@@ -192,7 +192,7 @@ export const KEYBOARD_KEYS_108: KeySpec[] = [
   { id: '0', label: '0', bubble: '0', row: 1, rowY: 1.25, uStart: 10, uWidth: 1, vkCodes: [0x30] },
   { id: 'minus', label: '-', bubble: '-', row: 1, rowY: 1.25, uStart: 11, uWidth: 1, vkCodes: [0xbd] },
   { id: 'equal', label: '=', bubble: '=', row: 1, rowY: 1.25, uStart: 12, uWidth: 1, vkCodes: [0xbb] },
-  { id: 'bs', label: '⌫', bubble: '⌫', row: 1, rowY: 1.25, uStart: 13, uWidth: 2, accent: 'mod', vkCodes: [0x08] },
+  { id: 'bs', label: '←', bubble: '←', row: 1, rowY: 1.25, uStart: 13, uWidth: 2, accent: 'mod', vkCodes: [0x08] },
   { id: 'ins', label: 'Ins', bubble: 'Ins', row: 1, rowY: 1.25, uStart: NAV_X, uWidth: 1, accent: 'mod', vkCodes: [0x2d] },
   { id: 'home', label: 'Hm', bubble: 'Home', row: 1, rowY: 1.25, uStart: NAV_X + 1, uWidth: 1, accent: 'mod', vkCodes: [0x24] },
   { id: 'pgup', label: 'PU', bubble: 'PgUp', row: 1, rowY: 1.25, uStart: NAV_X + 2, uWidth: 1, accent: 'mod', vkCodes: [0x21] },
@@ -284,15 +284,15 @@ const SPACE_ROW_98_WIN: KeySpec[] = [
   { id: 'rctrl', label: 'Ctrl', bubble: 'Ctrl', row: 5, rowY: 5.25, uStart: 12, uWidth: 1, accent: 'mod', vkCodes: [0xa3] },
 ];
 
-// Compact 98-key Mac order ⌃ ⌥ ⌘ ␣ ⌘ ⌥ ⌃ (preserves exact 1.25/1.25/1.25/6.25/1/1/1 widths).
+// Compact 98-key Mac order Control Option Command Space Command Option Control (preserves exact 1.25/1.25/1.25/6.25/1/1/1 widths).
 const SPACE_ROW_98_MAC: KeySpec[] = [
-  { id: 'lctrl', label: '⌃', bubble: '⌃', row: 5, rowY: 5.25, uStart: 0, uWidth: 1.25, accent: 'mod', vkCodes: [0xa2, 0x11] },
-  { id: 'lalt', label: '⌥', bubble: '⌥', row: 5, rowY: 5.25, uStart: 1.25, uWidth: 1.25, accent: 'mod', vkCodes: [0xa4, 0x12] },
-  { id: 'lwin', label: '⌘', bubble: '⌘', row: 5, rowY: 5.25, uStart: 2.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5b] },
+  { id: 'lctrl', label: 'ctrl', bubble: 'ctrl', row: 5, rowY: 5.25, uStart: 0, uWidth: 1.25, accent: 'mod', vkCodes: [0xa2, 0x11] },
+  { id: 'lalt', label: 'alt', bubble: 'alt', row: 5, rowY: 5.25, uStart: 1.25, uWidth: 1.25, accent: 'mod', vkCodes: [0xa4, 0x12] },
+  { id: 'lwin', label: 'cmd', bubble: 'cmd', row: 5, rowY: 5.25, uStart: 2.5, uWidth: 1.25, accent: 'mod', vkCodes: [0x5b] },
   { id: 'space', label: '␣', bubble: '␣', row: 5, rowY: 5.25, uStart: 3.75, uWidth: 6.25, vkCodes: [0x20] },
-  { id: 'rwin', label: '⌘', bubble: '⌘', row: 5, rowY: 5.25, uStart: 10, uWidth: 1, accent: 'mod', vkCodes: [0x5c, 0x5d] },
-  { id: 'ralt', label: '⌥', bubble: '⌥', row: 5, rowY: 5.25, uStart: 11, uWidth: 1, accent: 'mod', vkCodes: [0xa5] },
-  { id: 'rctrl', label: '⌃', bubble: '⌃', row: 5, rowY: 5.25, uStart: 12, uWidth: 1, accent: 'mod', vkCodes: [0xa3] },
+  { id: 'rwin', label: 'cmd', bubble: 'cmd', row: 5, rowY: 5.25, uStart: 10, uWidth: 1, accent: 'mod', vkCodes: [0x5c, 0x5d] },
+  { id: 'ralt', label: 'alt', bubble: 'alt', row: 5, rowY: 5.25, uStart: 11, uWidth: 1, accent: 'mod', vkCodes: [0xa5] },
+  { id: 'rctrl', label: 'ctrl', bubble: 'ctrl', row: 5, rowY: 5.25, uStart: 12, uWidth: 1, accent: 'mod', vkCodes: [0xa3] },
 ];
 
 export const KEYBOARD_KEYS_98: KeySpec[] = [
@@ -329,7 +329,7 @@ export const KEYBOARD_KEYS_98: KeySpec[] = [
   { id: '0', label: '0', bubble: '0', row: 1, rowY: 1.25, uStart: 10, uWidth: 1, vkCodes: [0x30] },
   { id: 'minus', label: '-', bubble: '-', row: 1, rowY: 1.25, uStart: 11, uWidth: 1, vkCodes: [0xbd] },
   { id: 'equal', label: '=', bubble: '=', row: 1, rowY: 1.25, uStart: 12, uWidth: 1, vkCodes: [0xbb] },
-  { id: 'bs', label: '⌫', bubble: '⌫', row: 1, rowY: 1.25, uStart: 13, uWidth: 2, accent: 'mod', vkCodes: [0x08] },
+  { id: 'bs', label: '←', bubble: '←', row: 1, rowY: 1.25, uStart: 13, uWidth: 2, accent: 'mod', vkCodes: [0x08] },
   { id: 'numlk', label: 'Num', bubble: 'Num', row: 1, rowY: 1.25, uStart: NUM98_X, uWidth: 1, accent: 'mod', vkCodes: [0x90] },
   { id: 'np_div', label: '/', bubble: 'Num/', row: 1, rowY: 1.25, uStart: NUM98_X + 1, uWidth: 1, accent: 'mod', vkCodes: [0x6f] },
   { id: 'np_mul', label: '*', bubble: 'Num*', row: 1, rowY: 1.25, uStart: NUM98_X + 2, uWidth: 1, accent: 'mod', vkCodes: [0x6a] },

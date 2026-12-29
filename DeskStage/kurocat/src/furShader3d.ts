@@ -546,7 +546,7 @@ export class FurShaderSystem {
       uPlushShellThickness: { value: 0.044 },
       // 1.0 in Piano Mode -> 100% solid opaque arms with zero alpha fade / X-ray over piano keys
       uArmOpaque: { value: 0 },
-      // 0..1 Visit Chin-Rest ("把头放在另一只猫头上"): tucks torso cleanly under a plump rounded chin cushion
+      // 0..1 Visit Chin-Rest: tucks torso cleanly under a plump rounded chin cushion
       uChinRest: { value: 0 },
     };
   }
@@ -649,7 +649,7 @@ export class FurShaderSystem {
 
           vec3 pDef = vec3(x0 * swell, y0, z0 * swell);
 
-          // Straight Chin-Rest ("正着把头放第一只猫头上，身体正常垂下"): keep 100% natural undeformed upright body + gentle plush cheek cushion
+          // Straight Chin-Rest: keep 100% natural undeformed upright body + gentle plush cheek cushion
           if (chinRest > 0.001) {
             float cheekSquish = exp(-pow((y0 - 1.44) / 0.14, 2.0));
             pDef.x *= 1.0 + 0.03 * cheekSquish * chinRest;
@@ -1191,7 +1191,7 @@ export class FurShaderSystem {
             float grainAmp = mix(0.38, 0.11, faceCenterCalm) * pAmt;
             col *= (1.0 + furGrain * grainAmp);
 
-            // Chubby British Shorthair muzzle pads ("发腮+肉肉胡须垫") & soft plush chest/belly silver frosting
+            // Chubby British Shorthair muzzle pads & soft plush chest/belly silver frosting
             float muzzleL = blob(hpP.xy, vec2(-0.20, -0.31), vec2(0.27, 0.21));
             float muzzleR = blob(hpP.xy, vec2(0.20, -0.31), vec2(0.27, 0.21));
             float chinPad = blob(hpP.xy, vec2(0.0, -0.52), vec2(0.24, 0.17));
@@ -1244,7 +1244,7 @@ export class FurShaderSystem {
             #endif
           #endif
 
-          // Signature British Shorthair silver-blue velvet grazing sheen ("高级银蓝绒毛光晕")
+          // Signature British Shorthair silver-blue velvet grazing sheen
           float rimVelvet = pow(1.0 - ndv, 2.15);
           float rimFluff = 0.72 + 0.28 * vnoise3(p * 20.0);
           vec3 silverGlow = vec3(0.085, 0.098, 0.118) * rimVelvet * rimFluff * uPlushSilver * pAmt;
@@ -1342,7 +1342,7 @@ export class FurShaderSystem {
 
           vec3 pDef = vec3(x0 * swell, y0, z0 * swell);
 
-          // Straight Chin-Rest ("正着把头放第一只猫头上，身体正常垂下"): keep 100% natural undeformed upright body + gentle plush cheek cushion
+          // Straight Chin-Rest: keep 100% natural undeformed upright body + gentle plush cheek cushion
           if (chinRest > 0.001) {
             float cheekSquish = exp(-pow((y0 - 1.44) / 0.14, 2.0));
             pDef.x *= 1.0 + 0.03 * cheekSquish * chinRest;

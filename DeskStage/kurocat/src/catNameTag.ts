@@ -26,11 +26,11 @@ export type CatNameTagMap = Record<string, CatNameTagEntry>;
 
 export const DEFAULT_CAT_TAG_NAMES: Record<string, string> = {
   black: 'Kuro',
-  ragdoll: '朵朵',
-  'orange-tabby': '大橘',
-  calico: '花卷',
-  tuxedo: '奥利奥',
-  siamese: '煤球',
+  ragdoll: 'Latte',
+  'orange-tabby': 'Mango',
+  calico: 'Tam Thể',
+  tuxedo: 'Oreo',
+  siamese: 'Mocha',
 };
 
 export const DEFAULT_CAT_TAG_NAMES_EN: Record<string, string> = {
@@ -90,7 +90,7 @@ export interface NameTagMaterialPalette {
 export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette> = {
   gold: {
     id: 'gold',
-    label: '香槟雾金',
+    label: 'Vàng mờ',
     baseTop: '#fae8b2',
     baseMid: '#e4c574',
     baseBottom: '#c6a24b',
@@ -109,7 +109,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   silver: {
     id: 'silver',
-    label: '拉丝钛钢银',
+    label: 'Bạc xước',
     baseTop: '#f8fbff',
     baseMid: '#dce4ef',
     baseBottom: '#bcc6d6',
@@ -128,7 +128,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   rose: {
     id: 'rose',
-    label: '雾面玫瑰金',
+    label: 'Vàng hồng mờ',
     baseTop: '#f4d8d2',
     baseMid: '#ddb2a9',
     baseBottom: '#bd8d83',
@@ -147,7 +147,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   cobalt: {
     id: 'cobalt',
-    label: '电镀宝石蓝',
+    label: 'Xanh ngọc bóng',
     baseTop: '#3e6ee8',
     baseMid: '#2349ba',
     baseBottom: '#15318a',
@@ -166,7 +166,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   obsidian: {
     id: 'obsidian',
-    label: '战术黑钛',
+    label: 'Đen titan',
     baseTop: '#2c313b',
     baseMid: '#1b1f27',
     baseBottom: '#101319',
@@ -185,7 +185,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   cream: {
     id: 'cream',
-    label: '奶油滴胶',
+    label: 'Kem phủ nhựa',
     baseTop: '#ffffff',
     baseMid: '#fcf7ec',
     baseBottom: '#f2e8d4',
@@ -204,7 +204,7 @@ export const NAME_TAG_MATERIALS: Record<NameTagMaterial, NameTagMaterialPalette>
   },
   crimson: {
     id: 'crimson',
-    label: '朱砂烤漆',
+    label: 'Đỏ son bóng',
     baseTop: '#d63e32',
     baseMid: '#b5251c',
     baseBottom: '#881611',
@@ -234,15 +234,15 @@ export interface NameTagStrapStyle {
 }
 
 export const NAME_TAG_STRAPS: Record<NameTagStrap, NameTagStrapStyle> = {
-  red: { id: 'red', label: '朱砂红', color: '#c9382e', edgeColor: '#8d1f18' },
-  blue: { id: 'blue', label: '雾霾蓝', color: '#477cc0', edgeColor: '#2b548a' },
-  caramel: { id: 'caramel', label: '焦糖小皮', color: '#b56a35', edgeColor: '#7a421b' },
-  pink: { id: 'pink', label: '樱花粉', color: '#e47c99', edgeColor: '#b5506d' },
-  green: { id: 'green', label: '松叶绿', color: '#458f5f', edgeColor: '#2a613d' },
-  black: { id: 'black', label: '曜石黑', color: '#242730', edgeColor: '#0f1116' },
+  red: { id: 'red', label: 'Đỏ son', color: '#c9382e', edgeColor: '#8d1f18' },
+  blue: { id: 'blue', label: 'Xanh khói', color: '#477cc0', edgeColor: '#2b548a' },
+  caramel: { id: 'caramel', label: 'Da caramel', color: '#b56a35', edgeColor: '#7a421b' },
+  pink: { id: 'pink', label: 'Hồng anh đào', color: '#e47c99', edgeColor: '#b5506d' },
+  green: { id: 'green', label: 'Xanh lá thông', color: '#458f5f', edgeColor: '#2a613d' },
+  black: { id: 'black', label: 'Đen huyền', color: '#242730', edgeColor: '#0f1116' },
   steelchain: {
     id: 'steelchain',
-    label: '银色钢珠链',
+    label: 'Chuỗi hạt bạc',
     color: '#cfd8e4',
     edgeColor: '#7c8799',
     isChain: true,
@@ -251,7 +251,7 @@ export const NAME_TAG_STRAPS: Record<NameTagStrap, NameTagStrapStyle> = {
   },
   chain: {
     id: 'chain',
-    label: '细金珠链',
+    label: 'Chuỗi hạt vàng',
     color: '#e2b855',
     edgeColor: '#a87f24',
     isChain: true,

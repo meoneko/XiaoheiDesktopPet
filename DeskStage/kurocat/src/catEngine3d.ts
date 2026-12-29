@@ -40,7 +40,7 @@ import {
   type PlushFurConfig,
   type RenderStyle3D,
 } from './furShader3d';
-import { NightLamp3D } from './nightLamp3d';
+import type { NightLamp3D } from './nightLamp3d';
 import {
   KeyboardAndMouse3D,
   Spring1D,
@@ -673,7 +673,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
           lashMask = max(lashMask, smoothstep(-aa, aa, lidDist));
           lidShadow = max(lidShadow, smoothstep(-0.24, 0.0, lidDist) * 0.22 * lidAmt);
         }
-        // Suspicious lower-eyelid squint rise ("眯缝眼打量人" — signature Round-Headed Maodie deadpan glare!)
+        // Suspicious lower-eyelid squint rise
         if (uLowerSquint > 0.01) {
           float lowY = mix(-1.04, -0.34, uLowerSquint) - 0.05 * p.x * p.x;
           float lowLashH = 0.072 * smoothstep(0.05, 0.30, uLowerSquint);
@@ -693,7 +693,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
         }
         float limbal = smoothstep(0.84, 0.98, r);
         col = mix(col, col * 0.50 + vec3(0.01), limbal * uLimbalAmt);
-        // Signature British Shorthair Silver-Shaded full charcoal-black eyeliner ring ("自带全包眼线")
+        // Signature British Shorthair Silver-Shaded full charcoal-black eyeliner ring
         if (uEyelinerAmt > 0.01) {
           float linerStart = mix(0.86, 0.81, smoothstep(-0.35, 0.65, p.y));
           float linerRing = smoothstep(linerStart, 0.95, r);
@@ -765,7 +765,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
           col = mix(col, vec3(1.0), hi * min(1.0, uShineAmt * 1.15));
         }
 
-        // Hypnotic spinning Archimedean spiral eyes (蚊香眼 🌀) when shaken dizzy!
+        // Hypnotic spinning Archimedean spiral eyes  when shaken dizzy!
         if (uDizzy > 0.01) {
           float turns = 2.25;
           float ang = atan(p.y, p.x);
@@ -1017,7 +1017,7 @@ function buildTreatPouchTexture(flavor: TreatFlavor): THREE.CanvasTexture {
 
     g.fillStyle = spec.tubeDark;
     g.font = '800 13px "Segoe UI", system-ui, sans-serif';
-    g.fillText(`★ ${spec.labelEn} ★`, 0, 27);
+    g.fillText(spec.labelEn, 0, 27);
     g.restore();
 
     // Lower vibrant panel: BIG custom illustrated ingredient mascot badge!
@@ -1444,7 +1444,7 @@ export interface DuoChoreoPose {
   lickSweepX?: number;
   /** 0..1 fanged yowl/hiss mouth opening */
   yowlMouth?: number;
-  /** 0..1 pulsing comic anger vein (💢) */
+  /** 0..1 pulsing comic anger vein */
   angerMark?: number;
   /** Direct paw world-space targets (null/undefined = normal paw behavior) */
   leftPawWorld?: { x: number; y: number; z: number } | null;
@@ -2247,7 +2247,6 @@ export class KuroCatEngine3D {
   private plazaModulePromise: Promise<typeof import('./plazaCharacter3d')> | null = null;
   private sprite2dModulePromise: Promise<typeof import('./sprite2dCharacter3d')> | null = null;
   private naiwaIdleDisposeTimer: number | null = null;
-  private naiwaModulePromise: Promise<typeof import('./naiwaCharacter3d')> | null = null;
   private readonly customAdapterLoading = new Set<'naiwa'>();
   private readonly customFrameState: Character3DFrameState = {
     elapsed: 0,
@@ -2296,7 +2295,7 @@ export class KuroCatEngine3D {
     renderStyle: '3d',
     skin: {
       id: 'black',
-      name: '小黑猫',
+      name: 'Mèo đen',
       furColor: '#141314',
       eyeColorTop: '#d4f044',
     },
@@ -2401,7 +2400,7 @@ export class KuroCatEngine3D {
     this.camera = new THREE.PerspectiveCamera(22, 1.35, 0.1, 100);
     this.desk = this.skipDesk ? createNoopDesk3D() : new KeyboardAndMouse3D(this.scene);
     this.desk.setGamepadHome(this.homePos.x, this.homePos.z + 0.98);
-    this.nightLamp = this.skipDesk ? createNoopNightLamp3D() : new NightLamp3D(this.scene);
+    this.nightLamp = createNoopNightLamp3D();
     this.pawMat = this.furSystem.createMaterial('PAW');
 
     // 1) Original KuroCat Continuous One-Piece Mochi-Pear Silhouette (exact BODY_SLICES proportions!)
@@ -2603,7 +2602,7 @@ export class KuroCatEngine3D {
       );
       squintSlit.mesh.visible = false;
 
-      // Cozy upturned happy curved arc (◠) for yawn, stretch & chin-scratch bliss!
+      // Cozy upturned happy curved arc for yawn, stretch & chin-scratch bliss!
       const happyArc = new TaperTube3D(18, 6, this.lidArcMat, 14);
       happyArc.update(
         (t, out) => {
@@ -2884,7 +2883,7 @@ export class KuroCatEngine3D {
     };
     this.paws = { L: mkTrack(-1), R: mkTrack(1) };
 
-    // 11) Comic anger mark 💢 sprite & orbiting golden dizzy stars ⭐ halo
+    // 11) Comic anger mark sprite & orbiting golden dizzy stars halo
     this.angerSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: getFxTexture('anger'), depthTest: false, transparent: true }),
     );
@@ -5034,125 +5033,6 @@ export class KuroCatEngine3D {
     }, sleepMs);
   };
 
-  private createCustomAdapter(
-    id: 'naiwa',
-    NaiwaCtor: typeof import('./naiwaCharacter3d').NaiwaCharacter3D,
-  ): Character3DAdapter {
-    let adapter = this.customAdapters[id];
-    if (!adapter) {
-      let created: Character3DAdapter | null = null;
-      created = new NaiwaCtor({
-        desk: this.desk,
-        homePos: this.homePos,
-        rootScale: this.catRoot.scale.x,
-        getPawKeyIds: () => ({ left: this.paws.L.keyId, right: this.paws.R.keyId }),
-        warmupGpu: async (group, lightGroup, extraTextures) => {
-          if (this.disposed || this.isContextLost() || !created) return;
-          // Temporarily mark visible only across synchronous compileAsync() initiation so Three.js
-          // collects the exact scoped light rig (1 Hemi + 3 Dir) with zero duplicate traversal and zero flash.
-          const prevRootVis = created.root.visible;
-          const prevGroupVis = group.visible;
-          const prevLightVis = lightGroup.visible;
-          created.root.visible = true;
-          group.visible = true;
-          lightGroup.visible = true;
-          created.root.updateMatrixWorld(true);
-          let compilePromise: Promise<THREE.Object3D> | null = null;
-          try {
-            if (typeof this.renderer.compileAsync === 'function') {
-              compilePromise = this.renderer.compileAsync(created.root, this.camera);
-            }
-          } catch {
-            compilePromise = null;
-          } finally {
-            created.root.visible = prevRootVis;
-            group.visible = prevGroupVis;
-            lightGroup.visible = prevLightVis;
-          }
-
-          const textures = new Set<THREE.Texture>(extraTextures);
-          group.traverse((obj) => {
-            const m = obj as THREE.Mesh;
-            if (!m.isMesh || !m.material) return;
-            const mats = Array.isArray(m.material) ? m.material : [m.material];
-            for (const mat of mats) {
-              const anyMat = mat as unknown as Record<string, unknown>;
-              for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
-                const tex = anyMat[k] as THREE.Texture | null | undefined;
-                if (tex && tex.isTexture) textures.add(tex);
-              }
-            }
-          });
-          for (const tex of textures) {
-            if (this.disposed || this.isContextLost()) return;
-            try {
-              this.renderer.initTexture(tex);
-            } catch {
-              // ignore upload error on context loss
-            }
-          }
-          if (compilePromise) {
-            try {
-              await compilePromise;
-            } catch {
-              // ignore compile errors on context loss
-            }
-          }
-          // Pre-build WebGLMorphtargets DataArrayTexture, VAOs & skeleton boneTexture into a 1×1 offscreen target
-          // while group is still hidden so the reveal frame hits 100% warm GPU caches with zero stutter.
-          if (!this.disposed && !this.isContextLost()) {
-            const prevRootVis2 = created.root.visible;
-            const prevGroupVis2 = group.visible;
-            const prevLightVis2 = lightGroup.visible;
-            const prevTarget = this.renderer.getRenderTarget();
-            const rt = new THREE.WebGLRenderTarget(1, 1);
-            try {
-              created.root.visible = true;
-              group.visible = true;
-              lightGroup.visible = true;
-              // Ensure SkinnedMesh world matrices & skeleton boneTexture are validly initialized
-              // before the offscreen warmup render so DQ skinning never reads zero bone matrices (#268).
-              created.root.updateMatrixWorld(true);
-              created.root.traverse((obj) => {
-                const sm = obj as THREE.SkinnedMesh;
-                if (sm.isSkinnedMesh && sm.skeleton) {
-                  sm.skeleton.update();
-                }
-              });
-              this.renderer.setRenderTarget(rt);
-              this.renderer.render(created.root, this.camera);
-            } catch {
-              // ignore offscreen warmup errors on context loss
-            } finally {
-              this.renderer.setRenderTarget(prevTarget);
-              created.root.visible = prevRootVis2;
-              group.visible = prevGroupVis2;
-              lightGroup.visible = prevLightVis2;
-              rt.dispose();
-            }
-          }
-        },
-        onLoaded: () => {
-          if (!this.disposed && created) {
-            if (this.activeCustomAdapter === created) {
-              this.setSeatedCatVisible(false);
-              this.syncCrownMount();
-              this.syncSantaHatMount();
-              this.syncDeskFloorShadows();
-            }
-            this.wakeRendering();
-            this.onCustomCharacterLoaded?.();
-          }
-        },
-      });
-      adapter = created;
-      this.instrumentCustomAdapterPoseHooks(adapter);
-      this.customAdapters[id] = adapter;
-      this.scene.add(adapter.root);
-    }
-    return adapter;
-  }
-
   private instrumentCustomAdapterPoseHooks(adapter: Character3DAdapter): void {
     if (this.instrumentedCustomAdapters.has(adapter)) return;
     this.instrumentedCustomAdapters.add(adapter);
@@ -5183,33 +5063,7 @@ export class KuroCatEngine3D {
     }
   }
 
-  private ensureCustomAdapterLoaded(id: 'naiwa'): void {
-    if (this.customAdapters[id] || this.customAdapterLoading.has(id)) return;
-    this.customAdapterLoading.add(id);
-    const modPromise = (this.naiwaModulePromise ??= import('./naiwaCharacter3d'));
-    void modPromise
-      .then(({ NaiwaCharacter3D }) => {
-        this.customAdapterLoading.delete(id);
-        if (this.disposed || this.currentSkin?.id !== id) return;
-        const adapter = this.createCustomAdapter(id, NaiwaCharacter3D);
-        for (const [k, a] of Object.entries(this.customAdapters)) {
-          if (a && k !== id) a.setVisible(false);
-        }
-        this.activeCustomAdapter = adapter;
-        if (this.currentSkin) adapter.setSkin?.(this.currentSkin);
-        adapter.setVisible(true);
-        this.syncCrownMount();
-        this.syncSantaHatMount();
-        const customReady = adapter.isReady?.() !== false;
-        this.setSeatedCatVisible(!customReady);
-        this.syncDeskFloorShadows();
-        this.wakeRendering();
-      })
-      .catch((err) => {
-        this.customAdapterLoading.delete(id);
-        console.warn('[KuroCat-3D] failed to lazy-load custom character adapter:', id, err);
-      });
-  }
+  private ensureCustomAdapterLoaded(_id: 'naiwa'): void {}
 
   private computePlazaCustomSig(spec: CustomCharacter3DInput | null): string {
     if (!spec) return '';
@@ -8315,46 +8169,46 @@ export class KuroCatEngine3D {
     const previewActive = this.peekPreviewEdge !== 'none';
     const scruffActive = !previewActive && (this.isDragging || this.elapsed < this.scruffDemoUntil || this.scruffAmt > 0.35);
     const mood = this.privacyMode
-      ? '隐私防偷窥 🙈'
+      ? 'Che mắt giữ riêng tư'
       : previewActive
         ? this.peekVisualEdge === 'left'
-          ? '松手贴左边偷看 👀'
-          : '松手贴右边偷看 👀'
+          ? 'Thả ra để nép bên trái'
+          : 'Thả ra để nép bên phải'
         : this.dizzyAmt > 0.15
-          ? '被晃晕啦 😵‍💫'
+          ? 'Chóng mặt'
           : scruffActive
-            ? '被拎起后颈皮 🫳'
+            ? 'Bị xách gáy'
           : this.peekAmt > 0.45
           ? this.peekVisualEdge === 'left'
-            ? '左侧贴边偷看 👀'
-            : '右侧贴边偷看 👀'
+            ? 'Nhìn trộm bên trái'
+            : 'Nhìn trộm bên phải'
           : this.boopAmt > 0.15
-            ? '戳鼻头斗鸡眼 🤧'
+            ? 'Bị chạm mũi'
             : this.isCross
-              ? '生气飞机耳 💢'
+              ? 'Giận cụp tai'
               : this.tailGlanceAmt > 0.25
-                ? '被戳尾巴警惕 ⚡'
+                ? 'Bị chạm đuôi'
                 : this.chinAmt > 0.25
-                  ? '挠下巴超享受 💛'
+                  ? 'Được gãi cằm'
                   : this.sleepAmt > 0.5
-                    ? '打瞌睡 Zzz'
+                    ? 'Đang ngủ'
                     : this.idleAct?.kind === 'doze'
-                      ? '点头钓鱼犯困 😵‍💫'
+                      ? 'Gật gù'
                       : this.idleAct?.kind === 'yawn'
-                        ? '打哈欠 🥱'
+                        ? 'Ngáp'
                         : this.idleAct?.kind === 'stretch'
-                          ? '伸大懒腰 🐱'
+                          ? 'Vươn vai'
                           : this.idleAct?.kind === 'groom'
-                            ? '舔爪洗脸 🐾'
+                            ? 'Liếm chân rửa mặt'
                             : this.idleAct?.kind === 'knead'
-                              ? '键盘踩奶 🍞'
+                              ? 'Nhào bàn phím'
                               : this.elapsed < this.curiousUntil
-                                ? '好奇大圆瞳 ✨'
+                                ? 'Tò mò'
                                 : this.petting
-                                  ? '被摸头呼噜中 💛'
+                                  ? 'Được xoa đầu'
                                   : this.desk.isGamepadActive() && (this.gpInputLive || this.elapsed - this.lastGamepadInput < 3.5)
-                                    ? '手柄开黑中 🎮'
-                                    : '平静待机 3D 🐾';
+                                    ? 'Đang chơi game'
+                                    : 'Đang chờ';
     return {
       mood,
       activeIdle: this.idleAct?.kind ?? null,
@@ -9240,7 +9094,7 @@ export class KuroCatEngine3D {
       this.headsetShaderMats.push(m);
     }
 
-    // (a) 🍗 Chicken Treat: Cute sculpted ivory drumstick bone handle peeking from rear foil!
+    // (a) Chicken Treat: Cute sculpted ivory drumstick bone handle peeking from rear foil!
     const boneShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.029, 0.125, 12), boneMat);
     boneShaft.rotation.z = -Math.PI / 2;
     boneShaft.position.set(0.055, 0, 0);
@@ -9253,7 +9107,7 @@ export class KuroCatEngine3D {
     boneKnobB.renderOrder = 31;
     this.treatCharmChicken.add(boneShaft, boneKnobA, boneKnobB);
 
-    // (b) 🍣 Salmon / Fish Treat: Sculpted forked fish tail fin + sleek dorsal fin so the tube reads as a cute 3D fish!
+    // (b) Salmon / Fish Treat: Sculpted forked fish tail fin + sleek dorsal fin so the tube reads as a cute 3D fish!
     const finGeo = new THREE.ConeGeometry(0.072, 0.165, 10);
     finGeo.scale(1.0, 1.0, 0.26);
     const finUp = new THREE.Mesh(finGeo, this.treatFishTailMat);
@@ -9273,7 +9127,7 @@ export class KuroCatEngine3D {
     this.treatFishDorsal.rotation.z = -0.35;
     this.treatFishDorsal.renderOrder = 30;
 
-    // (c) 🦞 Lobster Treat: 3-blade sculpted royal lobster tail fan + twin curved mini crimson lobster pincers!
+    // (c) Lobster Treat: 3-blade sculpted royal lobster tail fan + twin curved mini crimson lobster pincers!
     for (const [dy, rz, mat] of [
       [0.056, -1.16, lobShellMat],
       [0, -Math.PI / 2, lobAccentMat],

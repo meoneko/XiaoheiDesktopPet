@@ -1,6 +1,6 @@
 /**
- * Lightweight global-shared knitting progress & wearable Santa Hat / Christmas Scarf persistence.
- * Zero external dependencies, ~220-byte localStorage footprint, 30s write throttling.
+ * Knitting progress & wearable Santa Hat / Christmas Scarf state. Nothing is stored in the page:
+ * the host owns persistence.
  */
 
 export const KNITTING_STORAGE_KEY = 'kurocat_knitting_v1';
@@ -275,24 +275,11 @@ export function buildKnittingSnapshot(
   };
 }
 
-export function loadKnittingPersisted(storageKey = KNITTING_STORAGE_KEY): KnittingPersistedState {
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return { ...DEFAULT_KNITTING_PERSISTED };
-    return normalizeKnittingPersisted(JSON.parse(raw));
-  } catch {
-    return { ...DEFAULT_KNITTING_PERSISTED };
-  }
+export function loadKnittingPersisted(_storageKey = KNITTING_STORAGE_KEY): KnittingPersistedState {
+  return { ...DEFAULT_KNITTING_PERSISTED };
 }
 
-export function saveKnittingPersisted(state: KnittingPersistedState, storageKey = KNITTING_STORAGE_KEY): void {
-  try {
-    const clean = normalizeKnittingPersisted(state);
-    window.localStorage.setItem(storageKey, JSON.stringify(clean));
-  } catch {
-    // Ignore restricted/private storage environments
-  }
-}
+export function saveKnittingPersisted(_state: KnittingPersistedState, _storageKey = KNITTING_STORAGE_KEY): void {}
 
 export function formatKnittingDuration(totalSeconds: number): string {
   const sec = Math.max(0, Math.floor(totalSeconds));

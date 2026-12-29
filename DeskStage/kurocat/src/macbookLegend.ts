@@ -19,7 +19,7 @@ const icons: Record<string, string> = {
   fn: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2q-10 10 0 20 10-10 0-20Z',
 };
 const paths = new Map<string, Path2D>();
-const symbols: Record<string, string> = { control: '⌃', option: '⌥', command: '⌘' };
+const symbols: Record<string, string> = {};
 const shifted: Record<string, string> = {
   grave: '~',
   '1': '!',
