@@ -137,6 +137,12 @@ Trợ lý không đọc được gì qua MCP: không số lần gõ phím, khôn
 
 ---
 
+## Hình vẽ của nhân vật
+
+Repo không kèm hình vẽ nhân vật. Khi thiếu hình, app tự vẽ mèo bằng nét vector. Muốn dùng hình của bạn, đặt Character Pack (các file PNG, `rig.json`, `anim.json`) vào `Assets/Characters/<id>/`; git bỏ qua PNG trong thư mục này. Bản đóng gói từ máy có hình sẽ kèm theo hình đó.
+
+---
+
 ## 🎨 Tự thêm Skin nhanh không cần sửa code
 
 Tạo file `custom_skins.json` đặt cùng thư mục với `XiaoheiDesktopPet.exe`:
