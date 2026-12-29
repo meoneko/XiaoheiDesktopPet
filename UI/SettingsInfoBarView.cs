@@ -108,7 +108,7 @@ internal sealed class SettingsInfoBarView : StackPanel, IDisposable
         icon.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
         DockPanel.SetDock(icon, Dock.Left);
 
-        var disableButton = SettingsWindow.BuildButton(
+        var disableButton = SettingsControlFactory.BuildButton(
             SettingLabels.QuickDisableSafeMode,
             () => _model.AntiCheatSafeMode = false);
         disableButton.Margin = new Thickness(SettingsWindow.Gap, 0, 0, 0);

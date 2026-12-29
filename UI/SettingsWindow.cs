@@ -2,10 +2,7 @@ using System.ComponentModel;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Threading;
 using Microsoft.Win32;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.UI.Theme;
@@ -21,10 +18,7 @@ public sealed class SettingsWindow : Window
     private const double SidebarWidth = 220;
     private const double PageMargin = 24;
     private const double PageMaxWidth = 640;
-    internal const double Gap = 8;
-    private const double ButtonWidth = 96;
-    private const double ButtonPadding = 4;
-    private const double WarningIconSize = 20;
+    internal const double Gap = SettingsControlFactory.Gap;
 
     private readonly SettingsViewModel _model;
     private readonly TextBlock _folderError = new()
@@ -38,10 +32,10 @@ public sealed class SettingsWindow : Window
     private readonly ConnectorViewModel[] _connectors;
     private readonly Dictionary<SettingsCategory, StackPanel> _pages = new();
     private readonly SettingsSearchIndex _searchIndex = new();
+    private readonly SettingsSearchNavigator _navigator = new();
     private readonly SettingsSidebar _sidebar;
     private readonly SettingsInfoBarView _infoBars;
     private readonly ScrollViewer _pageScroller;
-    private DispatcherTimer? _highlightTimer;
     private AppearancePageView? _appearancePage;
 
     public SettingsWindow(
@@ -78,7 +72,7 @@ public sealed class SettingsWindow : Window
         Content = BuildShell();
 
         _sidebar.CategorySelected += ShowCategory;
-        _sidebar.SearchResultSelected += NavigateToSearchResult;
+        _sidebar.SearchResultSelected += entry => _navigator.Navigate(_sidebar, entry);
         ShowCategory(SettingsCategory.Appearance);
         UpdateSidebarStatuses();
 
@@ -177,13 +171,13 @@ public sealed class SettingsWindow : Window
             SettingLabels.CategoryAppearance,
             SettingsCategory.Appearance,
             "skin mau long meo tieu hac mochi cam tam the",
-            () => FindSectionTarget(_appearancePage, SettingLabels.Skin)));
+            () => SettingsSearchNavigator.FindSectionTarget(_appearancePage, SettingLabels.Skin)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.MiniCount,
             SettingLabels.CategoryAppearance,
             SettingsCategory.Appearance,
             "so luong be nho mini count dan meo",
-            () => FindSectionTarget(_appearancePage, SettingLabels.MiniCount)));
+            () => SettingsSearchNavigator.FindSectionTarget(_appearancePage, SettingLabels.MiniCount)));
         return _appearancePage;
     }
 
@@ -197,25 +191,25 @@ public sealed class SettingsWindow : Window
             SettingLabels.CategoryDisplayAndInteraction,
             SettingsCategory.DisplayAndInteraction,
             "taskbar thanh tac vu ngoi dung mep tren",
-            () => FindSectionTarget(page, SettingLabels.TaskbarPosition)));
+            () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.TaskbarPosition)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.ScreenSpan,
             SettingLabels.CategoryDisplayAndInteraction,
             SettingsCategory.DisplayAndInteraction,
             "man hinh tat ca man hinh chinh multi monitor",
-            () => FindSectionTarget(page, SettingLabels.ScreenSpan)));
+            () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.ScreenSpan)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.MenuStyle,
             SettingLabels.CategoryDisplayAndInteraction,
             SettingsCategory.DisplayAndInteraction,
             "menu bong bong glass card radial wheel vong tron",
-            () => FindSectionTarget(page, SettingLabels.MenuStyle)));
+            () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.MenuStyle)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.KeyboardReaction,
             SettingLabels.CategoryDisplayAndInteraction,
             SettingsCategory.DisplayAndInteraction,
             "ban phim go phim phan ung nhun nhay",
-            () => FindSectionTarget(page, SettingLabels.KeyboardReaction)));
+            () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.KeyboardReaction)));
         return page;
     }
 
@@ -244,37 +238,43 @@ public sealed class SettingsWindow : Window
             SettingLabels.CategoryPrivacyAndSafety,
             SettingsCategory.PrivacyAndSafety,
             "che mat la chan rieng tu mat khau password",
-            () => FindSectionTarget(privacySection, SettingLabels.ManualShield)));
+            () => SettingsSearchNavigator.FindSectionTarget(privacySection, SettingLabels.ManualShield)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.GameGuard,
             SettingLabels.CategoryPrivacyAndSafety,
             SettingsCategory.PrivacyAndSafety,
             "game guard fullscreen 30 fps toan man hinh",
-            () => FindSectionTarget(privacySection, SettingLabels.GameGuardSwitch)));
+            () => SettingsSearchNavigator.FindSectionTarget(privacySection, SettingLabels.GameGuardSwitch)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.SafeMode,
             SettingLabels.CategoryPrivacyAndSafety,
             SettingsCategory.PrivacyAndSafety,
             "anti-cheat safe mode an meo game chong gian lan",
-            () => FindSectionTarget(privacySection, SettingLabels.SafeModeSwitch)));
+            () => SettingsSearchNavigator.FindSectionTarget(privacySection, SettingLabels.SafeModeSwitch)));
+        RegisterSearchEntry(new SettingsSearchEntry(
+            SettingLabels.PasswordNoteTitle,
+            SettingLabels.CategoryPrivacyAndSafety,
+            SettingsCategory.PrivacyAndSafety,
+            "mat khau password o nhap sudo ssh",
+            () => SettingsSearchNavigator.FindSectionTarget(privacySection, SettingLabels.PasswordNoteTitle)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.ProtectedApps,
             SettingLabels.CategoryPrivacyAndSafety,
             SettingsCategory.PrivacyAndSafety,
             "keepass 1password bitwarden ung dung bao ve",
-            () => FindSectionTarget(privacySection, SettingLabels.ProtectedApps)));
+            () => SettingsSearchNavigator.FindSectionTarget(privacySection, SettingLabels.ProtectedApps)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.TerminalApps,
             SettingLabels.CategoryPrivacyAndSafety,
             SettingsCategory.PrivacyAndSafety,
             "terminal cmd pwsh powershell an danh",
-            () => FindSectionTarget(privacySection, SettingLabels.TerminalApps)));
+            () => SettingsSearchNavigator.FindSectionTarget(privacySection, SettingLabels.TerminalApps)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.PasswordStyleOnlyApps,
             SettingLabels.CategoryPrivacyAndSafety,
             SettingsCategory.PrivacyAndSafety,
             "office word excel photoshop do hoa",
-            () => FindSectionTarget(privacySection, SettingLabels.PasswordStyleOnlyApps)));
+            () => SettingsSearchNavigator.FindSectionTarget(privacySection, SettingLabels.PasswordStyleOnlyApps)));
         return page;
     }
 
@@ -288,10 +288,16 @@ public sealed class SettingsWindow : Window
             SettingsCategory.AiCompanion,
             "tro ly ai companion server cong port chuong",
             () => companionSection));
+        RegisterSearchEntry(new SettingsSearchEntry(
+            "Cấu hình cổng & bảo mật",
+            SettingLabels.CategoryAiCompanion,
+            SettingsCategory.AiCompanion,
+            "cong port bao mat",
+            () => SettingsSearchNavigator.FindSectionTarget(companionSection, "Cấu hình cổng & bảo mật")));
 
         if (_connectors.Any(connector => connector.Warning != null))
         {
-            page.Children.Add(BuildNote(McpLabels.Intro));
+            page.Children.Add(SettingsControlFactory.BuildNote(McpLabels.Intro));
         }
 
         foreach (IGrouping<string, ConnectorViewModel> tool in _connectors.GroupBy(connector => connector.Title))
@@ -356,191 +362,6 @@ public sealed class SettingsWindow : Window
         _pageScroller.ScrollToTop();
     }
 
-    private void NavigateToSearchResult(SettingsSearchEntry entry)
-    {
-        _sidebar.Select(entry.Category);
-        FrameworkElement? target = entry.ResolveTarget();
-        if (target == null)
-        {
-            return;
-        }
-
-        Expander? expander = entry.ResolveExpander?.Invoke() ?? FindAncestorExpander(target);
-        if (expander != null && !expander.IsExpanded)
-        {
-            expander.IsExpanded = true;
-        }
-
-        target.UpdateLayout();
-        target.BringIntoView();
-        FocusTarget(target);
-        HighlightTarget(target);
-    }
-
-    private static FrameworkElement FindSectionTarget(FrameworkElement page, string label)
-    {
-        FrameworkElement? match = FindNamedOrHeaderedElement(page, label);
-        return match ?? page;
-    }
-
-    private static FrameworkElement? FindNamedOrHeaderedElement(DependencyObject root, string label)
-    {
-        foreach (DependencyObject child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-        {
-            if (child is GroupBox box && Equals(box.Header, label))
-            {
-                return box;
-            }
-
-            if (child is FrameworkElement element && AutomationProperties.GetName(element) == label)
-            {
-                return element;
-            }
-
-            FrameworkElement? nested = FindNamedOrHeaderedElement(child, label);
-            if (nested != null)
-            {
-                return nested;
-            }
-        }
-
-        return null;
-    }
-
-    private static Expander? FindAncestorExpander(DependencyObject element)
-    {
-        DependencyObject? current = LogicalTreeHelper.GetParent(element);
-        while (current != null)
-        {
-            if (current is Expander expander)
-            {
-                return expander;
-            }
-
-            current = LogicalTreeHelper.GetParent(current);
-        }
-
-        return null;
-    }
-
-    private static void FocusTarget(FrameworkElement target)
-    {
-        Control? toFocus = target is Control control && control.Focusable && control.IsTabStop
-            ? control
-            : FindFirstFocusableControl(target);
-        if (toFocus == null)
-        {
-            target.Focusable = true;
-            if (!target.Focus())
-            {
-                FocusManager.SetFocusedElement(FocusManager.GetFocusScope(target), target);
-            }
-
-            return;
-        }
-
-        if (!toFocus.Focus())
-        {
-            FocusManager.SetFocusedElement(FocusManager.GetFocusScope(toFocus), toFocus);
-        }
-    }
-
-    private static Control? FindFirstFocusableControl(DependencyObject root)
-    {
-        foreach (DependencyObject child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-        {
-            if (child is Control control
-                && control.Focusable
-                && control.IsTabStop
-                && control.Visibility == Visibility.Visible
-                && control.IsEnabled)
-            {
-                return control;
-            }
-
-            Control? nested = FindFirstFocusableControl(child);
-            if (nested != null)
-            {
-                return nested;
-            }
-        }
-
-        return null;
-    }
-
-    private void HighlightTarget(FrameworkElement target)
-    {
-        if (target is not Control && target is not Border)
-        {
-            return;
-        }
-
-        _highlightTimer?.Stop();
-        if (target is Control control)
-        {
-            object? previousBrush = control.ReadLocalValue(Control.BorderBrushProperty);
-            object? previousThickness = control.ReadLocalValue(Control.BorderThicknessProperty);
-            control.SetResourceReference(Control.BorderBrushProperty, FluentThemeKeys.AccentBrush);
-            control.BorderThickness = new Thickness(2);
-            ScheduleRestore(() => RestoreControlBorder(control, previousBrush, previousThickness));
-        }
-        else if (target is Border border)
-        {
-            object? previousBrush = border.ReadLocalValue(Border.BorderBrushProperty);
-            object? previousThickness = border.ReadLocalValue(Border.BorderThicknessProperty);
-            border.SetResourceReference(Border.BorderBrushProperty, FluentThemeKeys.AccentBrush);
-            border.BorderThickness = new Thickness(2);
-            ScheduleRestore(() => RestoreBorder(border, previousBrush, previousThickness));
-        }
-    }
-
-    private void ScheduleRestore(Action restore)
-    {
-        _highlightTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
-        _highlightTimer.Tick += (_, _) =>
-        {
-            _highlightTimer?.Stop();
-            restore();
-        };
-        _highlightTimer.Start();
-    }
-
-    private static void RestoreControlBorder(Control control, object? previousBrush, object? previousThickness)
-    {
-        RestoreProperty(control, Control.BorderBrushProperty, previousBrush);
-        RestoreProperty(control, Control.BorderThicknessProperty, previousThickness);
-    }
-
-    private static void RestoreBorder(Border border, object? previousBrush, object? previousThickness)
-    {
-        RestoreProperty(border, Border.BorderBrushProperty, previousBrush);
-        RestoreProperty(border, Border.BorderThicknessProperty, previousThickness);
-    }
-
-    private static void RestoreProperty(DependencyObject target, DependencyProperty property, object? localValue)
-    {
-        if (localValue == DependencyProperty.UnsetValue)
-        {
-            target.ClearValue(property);
-        }
-        else
-        {
-            target.SetValue(property, localValue);
-        }
-    }
-
-    internal static TextBlock BuildNote(string text)
-    {
-        var block = new TextBlock
-        {
-            Text = text,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, Gap)
-        };
-        block.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextSecondaryBrush);
-        return block;
-    }
-
     private static GroupBox AddSection(Panel sections, string title, params UIElement[] content)
     {
         var body = new StackPanel();
@@ -558,48 +379,6 @@ public sealed class SettingsWindow : Window
         return box;
     }
 
-    internal static StackPanel BuildChoices(IReadOnlyList<SettingChoice> choices)
-    {
-        var panel = new StackPanel();
-        FillChoices(panel, choices);
-        return panel;
-    }
-
-    // Radio buttons sharing a panel form one group.
-    private static void FillChoices(Panel panel, IReadOnlyList<SettingChoice> choices)
-    {
-        KeyboardNavigation.SetDirectionalNavigation(panel, KeyboardNavigationMode.Cycle);
-        panel.Children.Clear();
-        foreach (SettingChoice choice in choices)
-        {
-            var button = new RadioButton();
-            Label(button, choice.Label);
-            button.SetBinding(
-                ToggleButton.IsCheckedProperty,
-                new Binding(nameof(SettingChoice.IsChosen)) { Source = choice, Mode = BindingMode.TwoWay });
-            panel.Children.Add(button);
-        }
-    }
-
-    // A TextBlock, because a plain string would swallow the underscore in a pack name as an access key.
-    private static void Label(ContentControl control, string text)
-    {
-        control.Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
-        control.Margin = new Thickness(0, 0, PageMargin, Gap);
-        control.VerticalContentAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetName(control, text);
-    }
-
-    internal static CheckBox BuildCheckBox(string text, object source, string property)
-    {
-        var box = new CheckBox();
-        Label(box, text);
-        box.SetBinding(
-            ToggleButton.IsCheckedProperty,
-            new Binding(property) { Source = source, Mode = BindingMode.TwoWay });
-        return box;
-    }
-
     private StackPanel BuildDataFolder()
     {
         var path = new TextBox
@@ -611,7 +390,7 @@ public sealed class SettingsWindow : Window
         };
         AutomationProperties.SetName(path, "Đường dẫn thư mục dữ liệu");
 
-        Button open = BuildButton("Mở thư mục", _model.OpenDataFolder);
+        Button open = SettingsControlFactory.BuildButton("Mở thư mục", _model.OpenDataFolder);
         open.Margin = new Thickness(Gap, 0, 0, 0);
         DockPanel.SetDock(open, Dock.Right);
 
@@ -623,58 +402,11 @@ public sealed class SettingsWindow : Window
         _folderError.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.DangerBrush);
 
         var panel = new StackPanel();
-        panel.Children.Add(BuildNote("Chứa tệp cài đặt, tiến độ gõ phím và khóa xác thực Trợ lý AI."));
+        panel.Children.Add(SettingsControlFactory.BuildNote(
+            "Chứa tệp cài đặt, tiến độ gõ phím và khóa xác thực Trợ lý AI."));
         panel.Children.Add(row);
         panel.Children.Add(_folderError);
         return panel;
-    }
-
-    internal static Button BuildButton(string text, Action onClick)
-    {
-        var button = new Button
-        {
-            Content = text,
-            MinWidth = ButtonWidth,
-            Padding = new Thickness(Gap, ButtonPadding, Gap, ButtonPadding)
-        };
-        AutomationProperties.SetName(button, text);
-        button.Click += (_, _) => onClick();
-        return button;
-    }
-
-    internal static FrameworkElement BuildWarning(string text)
-    {
-        UIElement icon = VectorIconElement.Create(
-            VectorIcons.IconWarning,
-            FluentThemeKeys.WarningTextBrush,
-            WarningIconSize,
-            new Thickness(0, 0, Gap, 0));
-        DockPanel.SetDock(icon, Dock.Left);
-
-        var message = new TextBlock
-        {
-            Text = text,
-            TextWrapping = TextWrapping.Wrap,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        message.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.WarningTextBrush);
-
-        var panel = new DockPanel();
-        panel.Children.Add(icon);
-        panel.Children.Add(message);
-
-        var card = new Border
-        {
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(12, 10, 12, 10),
-            Margin = new Thickness(0, 0, 0, Gap),
-            Child = panel
-        };
-        card.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.WarningBackgroundBrush);
-        card.SetResourceReference(Border.BorderBrushProperty, FluentThemeKeys.WarningBorderBrush);
-        return card;
     }
 
     private void OnWindowKeyDown(object sender, KeyEventArgs e)

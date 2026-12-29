@@ -169,7 +169,8 @@ public sealed class SettingsGlobalChromeTests : IDisposable
 
             Button privacyHit = SettingsWindowTree.Descendants(window)
                 .OfType<Button>()
-                .First(button => AutomationProperties.GetName(button).Contains("Chi tiết mật khẩu nâng cao", StringComparison.Ordinal));
+                .First(button => AutomationProperties.GetName(button)
+                    .Contains("Chi tiết mật khẩu nâng cao", StringComparison.Ordinal));
             var invokePrivacy = (IInvokeProvider)UIElementAutomationPeer.CreatePeerForElement(privacyHit)
                 .GetPattern(PatternInterface.Invoke)!;
             invokePrivacy.Invoke();
@@ -194,6 +195,44 @@ public sealed class SettingsGlobalChromeTests : IDisposable
                 .Single(border => border.Name == "SearchResultsPopup");
             Assert.Equal(Visibility.Collapsed, resultsPanel.Visibility);
         });
+    }
+
+    [Fact]
+    public void Quick_search_auto_expands_built_in_collapsed_expanders()
+    {
+        WithWindow((window, _, _, _) =>
+        {
+            TextBox searchBox = SettingsWindowTree.Named<TextBox>(window, SettingLabels.SearchInputName);
+
+            Expander terminalExpander = SettingsWindowTree.Named<Expander>(window, SettingLabels.TerminalApps);
+            Assert.False(terminalExpander.IsExpanded);
+            InvokeSearchResult(window, searchBox, "Terminal", SettingLabels.TerminalApps);
+            Assert.True(terminalExpander.IsExpanded);
+
+            Expander passwordExpander = SettingsWindowTree.Named<Expander>(window, SettingLabels.PasswordNoteTitle);
+            Assert.False(passwordExpander.IsExpanded);
+            InvokeSearchResult(window, searchBox, "mat khau", SettingLabels.PasswordNoteTitle);
+            Assert.True(passwordExpander.IsExpanded);
+
+            Expander portExpander = SettingsWindowTree.Named<Expander>(window, "Cấu hình cổng & bảo mật");
+            Assert.False(portExpander.IsExpanded);
+            InvokeSearchResult(window, searchBox, "port", "Cấu hình cổng & bảo mật");
+            Assert.True(portExpander.IsExpanded);
+        });
+    }
+
+    private static void InvokeSearchResult(SettingsWindow window, TextBox searchBox, string query, string expectedTitle)
+    {
+        searchBox.Text = query;
+        StaThread.Pump();
+
+        Button hit = SettingsWindowTree.Descendants(window)
+            .OfType<Button>()
+            .First(button => AutomationProperties.GetName(button).Contains(expectedTitle, StringComparison.Ordinal));
+        var invoke = (IInvokeProvider)UIElementAutomationPeer.CreatePeerForElement(hit)
+            .GetPattern(PatternInterface.Invoke)!;
+        invoke.Invoke();
+        StaThread.Pump();
     }
 
     private static int FindFreePort()

@@ -74,7 +74,7 @@ public sealed class AppListView : Expander
     private StackPanel BuildBody(string note)
     {
         var body = new StackPanel();
-        body.Children.Add(SettingsWindow.BuildNote(note));
+        body.Children.Add(SettingsControlFactory.BuildNote(note));
 
         AutomationProperties.SetName(_names, _list.Label);
         _names.SetBinding(
@@ -135,7 +135,7 @@ public sealed class AppListView : Expander
 
     private static Button BuildButton(string text, string screenReaderName, Action onClick)
     {
-        Button button = SettingsWindow.BuildButton(text, onClick);
+        Button button = SettingsControlFactory.BuildButton(text, onClick);
         AutomationProperties.SetName(button, screenReaderName);
         button.Margin = new Thickness(0, 0, SettingsWindow.Gap, SettingsWindow.Gap);
         return button;

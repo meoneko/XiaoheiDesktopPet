@@ -68,7 +68,7 @@ internal sealed class AppearancePageView : StackPanel
     private GroupBox BuildSkinCard()
     {
         var body = new StackPanel();
-        body.Children.Add(SettingsWindow.BuildNote(
+        body.Children.Add(SettingsControlFactory.BuildNote(
             "Chọn bộ lông có sẵn hoặc Character Pack tự tạo. Áp dụng ngay lên mèo."));
         body.Children.Add(_skinChoices);
 
@@ -115,7 +115,7 @@ internal sealed class AppearancePageView : StackPanel
 
     private GroupBox BuildMiniCountCard()
     {
-        var subtitle = SettingsWindow.BuildNote("Số bé nhỏ chạy theo và xếp tháp cùng mèo chính.");
+        var subtitle = SettingsControlFactory.BuildNote("Số bé nhỏ chạy theo và xếp tháp cùng mèo chính.");
         subtitle.Margin = new Thickness(0);
 
         var readout = new TextBlock

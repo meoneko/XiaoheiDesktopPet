@@ -52,6 +52,8 @@ public sealed class FluentThemeTests
 
         Assert.Equal(FluentThemeMode.HighContrast, palette.Mode);
         Assert.Equal(SystemColors.WindowColor, palette.WindowBackground);
+        Assert.Equal(SystemColors.WindowColor, palette.CardHover);
+        Assert.Equal(SystemColors.WindowColor, palette.AccentSoft);
         Assert.Equal(SystemColors.WindowTextColor, palette.TextPrimary);
         Assert.Equal(SystemColors.HighlightColor, palette.Accent);
         Assert.Equal(SystemColors.HighlightTextColor, palette.OnAccent);

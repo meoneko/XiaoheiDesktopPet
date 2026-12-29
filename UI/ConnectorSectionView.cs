@@ -19,8 +19,8 @@ public sealed class ConnectorSectionView : StackPanel
         TextWrapping = TextWrapping.Wrap
     };
     private readonly Border _statePill;
-    private readonly TextBlock _server = SettingsWindow.BuildNote(string.Empty);
-    private readonly TextBlock _message = SettingsWindow.BuildNote(string.Empty);
+    private readonly TextBlock _server = SettingsControlFactory.BuildNote(string.Empty);
+    private readonly TextBlock _message = SettingsControlFactory.BuildNote(string.Empty);
     private readonly TextBox _path = new()
     {
         IsReadOnly = true,
@@ -36,10 +36,10 @@ public sealed class ConnectorSectionView : StackPanel
     {
         _model = model;
         _statePill = BuildStatePill(_state);
-        _connect = SettingsWindow.BuildButton(model.ConnectText, () => _ = _model.ConnectAsync());
+        _connect = SettingsControlFactory.BuildButton(model.ConnectText, () => _ = _model.ConnectAsync());
         _connect.SetResourceReference(FrameworkElement.StyleProperty, FluentThemeKeys.PrimaryButtonStyle);
-        _disconnect = SettingsWindow.BuildButton(model.DisconnectText, () => _ = _model.DisconnectAsync());
-        _copy = SettingsWindow.BuildButton(model.CopyText, () => _ = _model.CopyAsync());
+        _disconnect = SettingsControlFactory.BuildButton(model.DisconnectText, () => _ = _model.DisconnectAsync());
+        _copy = SettingsControlFactory.BuildButton(model.CopyText, () => _ = _model.CopyAsync());
 
         AutomationProperties.SetLiveSetting(_state, AutomationLiveSetting.Polite);
         AutomationProperties.SetLiveSetting(_server, AutomationLiveSetting.Assertive);
@@ -95,7 +95,7 @@ public sealed class ConnectorSectionView : StackPanel
 
         var info = new StackPanel();
         info.Children.Add(titleRow);
-        info.Children.Add(SettingsWindow.BuildNote(_model.Reports));
+        info.Children.Add(SettingsControlFactory.BuildNote(_model.Reports));
 
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
         row.Children.Add(actions);
@@ -113,11 +113,11 @@ public sealed class ConnectorSectionView : StackPanel
         pathRow.Children.Add(_path);
 
         var body = new StackPanel();
-        body.Children.Add(SettingsWindow.BuildNote(_model.FileLabel));
+        body.Children.Add(SettingsControlFactory.BuildNote(_model.FileLabel));
         body.Children.Add(pathRow);
         if (_model.Warning is string warning)
         {
-            body.Children.Add(SettingsWindow.BuildNote(warning));
+            body.Children.Add(SettingsControlFactory.BuildNote(warning));
         }
 
         body.Children.Add(_notes);
@@ -152,7 +152,7 @@ public sealed class ConnectorSectionView : StackPanel
         _notes.Children.Clear();
         foreach (string note in _model.Notes)
         {
-            _notes.Children.Add(SettingsWindow.BuildNote(note));
+            _notes.Children.Add(SettingsControlFactory.BuildNote(note));
         }
     }
 

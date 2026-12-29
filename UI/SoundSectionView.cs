@@ -3,6 +3,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.UI.Theme;
@@ -23,7 +24,7 @@ public sealed class SoundSectionView : StackPanel
         Children.Add(BuildThemeCard(model.SoundThemes));
 
         var mixerContent = new StackPanel();
-        mixerContent.Children.Add(SettingsWindow.BuildNote(SettingLabels.ChannelVolumesSubtitle));
+        mixerContent.Children.Add(SettingsControlFactory.BuildNote(SettingLabels.ChannelVolumesSubtitle));
         foreach (SoundChannelSetting channel in model.Channels)
         {
             mixerContent.Children.Add(BuildChannelRow(channel));
@@ -40,7 +41,7 @@ public sealed class SoundSectionView : StackPanel
     private static GroupBox BuildThemeCard(IReadOnlyList<SettingChoice> themes)
     {
         var body = new StackPanel();
-        body.Children.Add(SettingsWindow.BuildNote(SettingLabels.SoundThemeSubtitle));
+        body.Children.Add(SettingsControlFactory.BuildNote(SettingLabels.SoundThemeSubtitle));
 
         var grid = new UniformGrid { Columns = themes.Count };
         KeyboardNavigation.SetDirectionalNavigation(grid, KeyboardNavigationMode.Cycle);
@@ -154,6 +155,7 @@ public sealed class SoundSectionView : StackPanel
             TextAlignment = TextAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
+        Typography.SetNumeralAlignment(value, FontNumeralAlignment.Tabular);
         value.SetBinding(
             TextBlock.TextProperty,
             new Binding(nameof(SoundChannelSetting.VolumeText)) { Source = channel, Mode = BindingMode.OneWay });

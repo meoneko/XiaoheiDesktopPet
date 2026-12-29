@@ -38,7 +38,8 @@ internal sealed class DisplayInteractionPageView : StackPanel
         Children.Add(StageModeAnchor);
         Children.Add(BuildTaskbarCard());
         Children.Add(BuildMenuStyleCard());
-        Children.Add(BuildScreenAndKeyboardCard());
+        Children.Add(BuildScreenSpanCard());
+        Children.Add(BuildKeyboardReactionCard());
     }
 
     private GroupBox BuildTaskbarCard()
@@ -61,7 +62,7 @@ internal sealed class DisplayInteractionPageView : StackPanel
             new Thickness(CardGap / 2, 0, 0, 0)));
 
         var body = new StackPanel();
-        body.Children.Add(SettingsWindow.BuildNote("Chọn độ cao mèo đứng so với thanh tác vụ Windows."));
+        body.Children.Add(SettingsControlFactory.BuildNote("Chọn độ cao mèo đứng so với thanh tác vụ Windows."));
         body.Children.Add(grid);
 
         return new GroupBox
@@ -91,7 +92,7 @@ internal sealed class DisplayInteractionPageView : StackPanel
             new Thickness(CardGap / 2, 0, 0, 0)));
 
         var body = new StackPanel();
-        body.Children.Add(SettingsWindow.BuildNote("Hiển thị khi bấm chuột phải vào mèo."));
+        body.Children.Add(SettingsControlFactory.BuildNote("Hiển thị khi bấm chuột phải vào mèo."));
         body.Children.Add(grid);
 
         return new GroupBox
@@ -101,7 +102,7 @@ internal sealed class DisplayInteractionPageView : StackPanel
         };
     }
 
-    private GroupBox BuildScreenAndKeyboardCard()
+    private GroupBox BuildScreenSpanCard()
     {
         var segmented = BuildSegmentedScreenSpan();
         DockPanel.SetDock(segmented, Dock.Right);
@@ -113,13 +114,15 @@ internal sealed class DisplayInteractionPageView : StackPanel
         screenRow.Children.Add(segmented);
         screenRow.Children.Add(screenInfo);
 
-        var divider = new Border
+        return new GroupBox
         {
-            Height = 1,
-            Margin = new Thickness(0, 12, 0, 12)
+            Header = SettingLabels.ScreenSpan,
+            Content = screenRow
         };
-        divider.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.DividerBrush);
+    }
 
+    private GroupBox BuildKeyboardReactionCard()
+    {
         var keyboardToggle = new CheckBox
         {
             VerticalAlignment = VerticalAlignment.Center
@@ -137,15 +140,10 @@ internal sealed class DisplayInteractionPageView : StackPanel
         keyboardRow.Children.Add(keyboardToggle);
         keyboardRow.Children.Add(keyboardInfo);
 
-        var body = new StackPanel();
-        body.Children.Add(screenRow);
-        body.Children.Add(divider);
-        body.Children.Add(keyboardRow);
-
         return new GroupBox
         {
-            Header = SettingLabels.ScreenSpan,
-            Content = body
+            Header = SettingLabels.KeyboardReaction,
+            Content = keyboardRow
         };
     }
 
@@ -189,7 +187,7 @@ internal sealed class DisplayInteractionPageView : StackPanel
         string subtitle,
         Thickness margin)
     {
-        var sub = SettingsWindow.BuildNote(subtitle);
+        var sub = SettingsControlFactory.BuildNote(subtitle);
         sub.FontSize = 11.5;
         sub.Margin = new Thickness(0, 2, 0, 0);
 
@@ -219,7 +217,7 @@ internal sealed class DisplayInteractionPageView : StackPanel
 
     private static StackPanel BuildRowInfo(string title, string subtitle)
     {
-        var sub = SettingsWindow.BuildNote(subtitle);
+        var sub = SettingsControlFactory.BuildNote(subtitle);
         sub.FontSize = 12;
         sub.Margin = new Thickness(0, 2, 0, 0);
 

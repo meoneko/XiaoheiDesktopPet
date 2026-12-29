@@ -15,7 +15,7 @@ public sealed class CompanionSectionView : StackPanel
     private const string PortExpanderTitle = "Cấu hình cổng & bảo mật";
 
     private readonly CompanionViewModel _model;
-    private readonly TextBlock _error = SettingsWindow.BuildNote(string.Empty);
+    private readonly TextBlock _error = SettingsControlFactory.BuildNote(string.Empty);
     private readonly TextBlock _status;
     private readonly Border _statusPill;
 
@@ -29,13 +29,13 @@ public sealed class CompanionSectionView : StackPanel
         AutomationProperties.SetLiveSetting(_error, AutomationLiveSetting.Assertive);
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        Children.Add(SettingsWindow.BuildCheckBox(
+        Children.Add(SettingsControlFactory.BuildCheckBox(
             SettingLabels.CompanionSwitch, model, nameof(CompanionViewModel.IsEnabled)));
         Children.Add(BuildStatusRow());
         Children.Add(BuildDivider());
-        Children.Add(SettingsWindow.BuildCheckBox(
+        Children.Add(SettingsControlFactory.BuildCheckBox(
             SettingLabels.CompanionFinishedChime, model, nameof(CompanionViewModel.PlaysFinishedChime)));
-        Children.Add(SettingsWindow.BuildNote(SettingLabels.CompanionChimeNote));
+        Children.Add(SettingsControlFactory.BuildNote(SettingLabels.CompanionChimeNote));
         Children.Add(BuildPortExpander());
 
         UpdateStatusPillColors();
@@ -96,7 +96,7 @@ public sealed class CompanionSectionView : StackPanel
         var body = new StackPanel();
         body.Children.Add(BuildPortRow());
         body.Children.Add(_error);
-        body.Children.Add(SettingsWindow.BuildNote(SettingLabels.CompanionNote));
+        body.Children.Add(SettingsControlFactory.BuildNote(SettingLabels.CompanionNote));
 
         var expander = new Expander
         {
@@ -138,7 +138,7 @@ public sealed class CompanionSectionView : StackPanel
         };
         box.LostKeyboardFocus += (_, _) => _model.ApplyPort();
 
-        Button apply = SettingsWindow.BuildButton(SettingLabels.CompanionApplyPort, _model.ApplyPort);
+        Button apply = SettingsControlFactory.BuildButton(SettingLabels.CompanionApplyPort, _model.ApplyPort);
         apply.SetResourceReference(FrameworkElement.StyleProperty, FluentThemeKeys.PrimaryButtonStyle);
 
         var row = new StackPanel
@@ -158,14 +158,14 @@ public sealed class CompanionSectionView : StackPanel
 
     private TextBlock BuildBound(string property)
     {
-        TextBlock text = SettingsWindow.BuildNote(string.Empty);
+        TextBlock text = SettingsControlFactory.BuildNote(string.Empty);
         text.SetBinding(TextBlock.TextProperty, new Binding(property) { Source = _model, Mode = BindingMode.OneWay });
         return text;
     }
 
     private void UpdateStatusPillColors()
     {
-        (string backgroundKey, string foregroundKey) = _model.Status switch
+        (string backgroundKey, string foregroundKey) = _model.ServerStatus switch
         {
             CompanionServerStatus.Running => (FluentThemeKeys.SuccessBackgroundBrush, FluentThemeKeys.SuccessBrush),
             CompanionServerStatus.Off => (FluentThemeKeys.CardSubtleBrush, FluentThemeKeys.TextSecondaryBrush),

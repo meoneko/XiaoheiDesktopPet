@@ -21,12 +21,12 @@ public sealed class TypingSectionView : StackPanel
     {
         if (model.SaveWarning is string warning)
         {
-            Children.Add(SettingsWindow.BuildWarning(warning));
+            Children.Add(SettingsControlFactory.BuildWarning(warning));
         }
 
         Children.Add(BuildStatGrid(model));
-        Children.Add(SettingsWindow.BuildNote(StoredNote));
-        Children.Add(SettingsWindow.BuildNote(ReactionOffNote));
+        Children.Add(SettingsControlFactory.BuildNote(StoredNote));
+        Children.Add(SettingsControlFactory.BuildNote(ReactionOffNote));
 
         _reset = BuildButton("Đặt lại số đếm", () => ShowConfirmation(true));
         _keep = BuildButton("Không", () => ShowConfirmation(false));
@@ -128,7 +128,7 @@ public sealed class TypingSectionView : StackPanel
 
     private static Button BuildButton(string text, Action onClick)
     {
-        Button button = SettingsWindow.BuildButton(text, onClick);
+        Button button = SettingsControlFactory.BuildButton(text, onClick);
         button.HorizontalAlignment = HorizontalAlignment.Left;
         button.Margin = new Thickness(0, 0, SettingsWindow.Gap, 0);
         return button;

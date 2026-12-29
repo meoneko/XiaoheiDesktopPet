@@ -133,8 +133,8 @@ public sealed class PrivacySectionView : StackPanel
     private static Expander BuildPasswordCaveatExpander()
     {
         var notes = new StackPanel();
-        notes.Children.Add(SettingsWindow.BuildNote(ShieldNote));
-        notes.Children.Add(SettingsWindow.BuildNote(PasswordNote));
+        notes.Children.Add(SettingsControlFactory.BuildNote(ShieldNote));
+        notes.Children.Add(SettingsControlFactory.BuildNote(PasswordNote));
 
         var header = new TextBlock
         {

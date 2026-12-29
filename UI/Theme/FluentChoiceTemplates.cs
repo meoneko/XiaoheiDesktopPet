@@ -20,9 +20,13 @@ internal static class FluentChoiceTemplates
         string defaultBgKey = isSkinCard ? FluentThemeKeys.CardBackgroundBrush : FluentThemeKeys.CardSubtleBrush;
 
         var style = new Style(typeof(RadioButton));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
         style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(defaultBgKey)));
-        style.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
+        style.Setters.Add(new Setter(
+            Control.BorderBrushProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
         style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1.5)));
         style.Setters.Add(new Setter(Control.PaddingProperty, padding));
         style.Setters.Add(new Setter(FrameworkElement.CursorProperty, System.Windows.Input.Cursors.Hand));
@@ -90,7 +94,9 @@ internal static class FluentChoiceTemplates
     public static Style CreateSegmentedRadioStyle(Style focusVisual)
     {
         var style = new Style(typeof(RadioButton));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextSecondaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextSecondaryBrush)));
         style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
         style.Setters.Add(new Setter(Control.FontSizeProperty, 12.5));
         style.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Medium));

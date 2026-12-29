@@ -37,10 +37,16 @@ internal static class FluentControlTemplates
     public static Style CreateGroupBoxStyle()
     {
         var style = new Style(typeof(GroupBox));
-        style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardBackgroundBrush)));
-        style.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
+        style.Setters.Add(new Setter(
+            Control.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardBackgroundBrush)));
+        style.Setters.Add(new Setter(
+            Control.BorderBrushProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
         style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(14, 10, 14, 12)));
         style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 12)));
 
@@ -74,7 +80,9 @@ internal static class FluentControlTemplates
     public static Style CreateToggleSwitchStyle(Style focusVisual)
     {
         var style = new Style(typeof(CheckBox));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
         style.Setters.Add(new Setter(FrameworkElement.CursorProperty, System.Windows.Input.Cursors.Hand));
         style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, focusVisual));
         style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty, VerticalAlignment.Center));
@@ -111,9 +119,18 @@ internal static class FluentControlTemplates
         var template = new ControlTemplate(typeof(CheckBox)) { VisualTree = root };
 
         var checkedTrigger = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
-        checkedTrigger.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.AccentBrush), "Track"));
-        checkedTrigger.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.AccentBrush), "Track"));
-        checkedTrigger.Setters.Add(new Setter(Shape.FillProperty, new DynamicResourceExtension(FluentThemeKeys.OnAccentBrush), "Thumb"));
+        checkedTrigger.Setters.Add(new Setter(
+            Border.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.AccentBrush),
+            "Track"));
+        checkedTrigger.Setters.Add(new Setter(
+            Border.BorderBrushProperty,
+            new DynamicResourceExtension(FluentThemeKeys.AccentBrush),
+            "Track"));
+        checkedTrigger.Setters.Add(new Setter(
+            Shape.FillProperty,
+            new DynamicResourceExtension(FluentThemeKeys.OnAccentBrush),
+            "Thumb"));
         checkedTrigger.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Right, "Thumb"));
         template.Triggers.Add(checkedTrigger);
 
@@ -125,7 +142,12 @@ internal static class FluentControlTemplates
         return style;
     }
 
-    public static Style CreateButtonStyle(Style focusVisual, string backgroundKey, string hoverKey, string foregroundKey, string borderKey)
+    public static Style CreateButtonStyle(
+        Style focusVisual,
+        string backgroundKey,
+        string hoverKey,
+        string foregroundKey,
+        string borderKey)
     {
         var style = new Style(typeof(Button));
         style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(backgroundKey)));
@@ -167,10 +189,16 @@ internal static class FluentControlTemplates
     public static Style CreateExpanderStyle(Style focusVisual)
     {
         var style = new Style(typeof(Expander));
-        style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardBackgroundBrush)));
-        style.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
+        style.Setters.Add(new Setter(
+            Control.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardBackgroundBrush)));
+        style.Setters.Add(new Setter(
+            Control.BorderBrushProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
         style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
         style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 12)));
 
         var outer = new FrameworkElementFactory(typeof(Border));
@@ -245,7 +273,10 @@ internal static class FluentControlTemplates
         var template = new ControlTemplate(typeof(ToggleButton)) { VisualTree = border };
 
         var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush), "HeaderChrome"));
+        hover.Setters.Add(new Setter(
+            Border.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush),
+            "HeaderChrome"));
         template.Triggers.Add(hover);
 
         var checkedTrigger = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
@@ -258,7 +289,9 @@ internal static class FluentControlTemplates
     public static Style CreateSidebarNavItemStyle(Style focusVisual)
     {
         var style = new Style(typeof(RadioButton));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
         style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
         style.Setters.Add(new Setter(Control.FontSizeProperty, 13.0));
         style.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Medium));
@@ -293,11 +326,17 @@ internal static class FluentControlTemplates
         var template = new ControlTemplate(typeof(RadioButton)) { VisualTree = border };
 
         var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush), "NavChrome"));
+        hover.Setters.Add(new Setter(
+            Border.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush),
+            "NavChrome"));
         template.Triggers.Add(hover);
 
         var selected = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
-        selected.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardBackgroundBrush), "NavChrome"));
+        selected.Setters.Add(new Setter(
+            Border.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardBackgroundBrush),
+            "NavChrome"));
         selected.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible, "ActiveIndicator"));
         selected.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
         template.Triggers.Add(selected);
@@ -309,9 +348,15 @@ internal static class FluentControlTemplates
     public static Style CreateTextBoxStyle(Style focusVisual)
     {
         var style = new Style(typeof(TextBox));
-        style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.InputBackgroundBrush)));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
-        style.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.InputBorderBrush)));
+        style.Setters.Add(new Setter(
+            Control.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.InputBackgroundBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.BorderBrushProperty,
+            new DynamicResourceExtension(FluentThemeKeys.InputBorderBrush)));
         style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(8, 5, 8, 5)));
         style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, focusVisual));
@@ -321,9 +366,15 @@ internal static class FluentControlTemplates
     public static Style CreateListBoxStyle(Style focusVisual)
     {
         var style = new Style(typeof(ListBox));
-        style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.InputBackgroundBrush)));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
-        style.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.InputBorderBrush)));
+        style.Setters.Add(new Setter(
+            Control.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.InputBackgroundBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.BorderBrushProperty,
+            new DynamicResourceExtension(FluentThemeKeys.InputBorderBrush)));
         style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
         style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, focusVisual));
         return style;
@@ -332,7 +383,9 @@ internal static class FluentControlTemplates
     public static Style CreateRadioButtonStyle(Style focusVisual)
     {
         var style = new Style(typeof(RadioButton));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
         style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, focusVisual));
         return style;
     }
@@ -343,7 +396,9 @@ internal static class FluentControlTemplates
         style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardSubtleBrush)));
         style.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
         style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1.5)));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12, 10, 12, 10)));
         style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
         style.Setters.Add(new Setter(FrameworkElement.CursorProperty, System.Windows.Input.Cursors.Hand));
@@ -364,12 +419,21 @@ internal static class FluentControlTemplates
         var template = new ControlTemplate(typeof(RadioButton)) { VisualTree = border };
 
         var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush), "CardChrome"));
+        hover.Setters.Add(new Setter(
+            Border.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush),
+            "CardChrome"));
         template.Triggers.Add(hover);
 
         var selected = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
-        selected.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.AccentSoftBrush), "CardChrome"));
-        selected.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.AccentBrush), "CardChrome"));
+        selected.Setters.Add(new Setter(
+            Border.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.AccentSoftBrush),
+            "CardChrome"));
+        selected.Setters.Add(new Setter(
+            Border.BorderBrushProperty,
+            new DynamicResourceExtension(FluentThemeKeys.AccentBrush),
+            "CardChrome"));
         template.Triggers.Add(selected);
 
         style.Setters.Add(new Setter(Control.TemplateProperty, template));
@@ -384,7 +448,9 @@ internal static class FluentControlTemplates
         style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardSubtleBrush)));
         style.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
         style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(
+            Control.ForegroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
         style.Setters.Add(new Setter(FrameworkElement.CursorProperty, System.Windows.Input.Cursors.Hand));
         style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, focusVisual));
 
@@ -411,12 +477,21 @@ internal static class FluentControlTemplates
         var template = new ControlTemplate(typeof(CheckBox)) { VisualTree = border };
 
         var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush), "MuteChrome"));
+        hover.Setters.Add(new Setter(
+            Border.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush),
+            "MuteChrome"));
         template.Triggers.Add(hover);
 
         var muted = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
-        muted.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.DangerBackgroundBrush), "MuteChrome"));
-        muted.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.DangerBrush), "MuteChrome"));
+        muted.Setters.Add(new Setter(
+            Border.BackgroundProperty,
+            new DynamicResourceExtension(FluentThemeKeys.DangerBackgroundBrush),
+            "MuteChrome"));
+        muted.Setters.Add(new Setter(
+            Border.BorderBrushProperty,
+            new DynamicResourceExtension(FluentThemeKeys.DangerBrush),
+            "MuteChrome"));
         muted.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.DangerBrush)));
         muted.Setters.Add(new Setter(Path.DataProperty, Geometry.Parse(VectorIcons.IconSpeakerMuted), "SpeakerIcon"));
         template.Triggers.Add(muted);
