@@ -39,6 +39,8 @@ public sealed class ConnectorViewModel : INotifyPropertyChanged, IDisposable
 
     public string Reports => _texts.Reports;
 
+    public ConnectorState? State => _found?.State;
+
     public string StateText => _found?.State switch
     {
         null => ConnectorLabels.Checking,

@@ -219,8 +219,24 @@ public sealed class SettingsWindow : Window
 
         foreach (IGrouping<string, ConnectorViewModel> tool in _connectors.GroupBy(connector => connector.Title))
         {
-            UIElement[] parts = tool.Select(part => (UIElement)new ConnectorSectionView(part)).ToArray();
-            AddSection(page, tool.Key, parts);
+            var rows = new List<UIElement>();
+            foreach (ConnectorViewModel part in tool)
+            {
+                if (rows.Count > 0)
+                {
+                    var divider = new Border
+                    {
+                        Height = 1,
+                        Margin = new Thickness(0, 8, 0, 10)
+                    };
+                    divider.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.DividerBrush);
+                    rows.Add(divider);
+                }
+
+                rows.Add(new ConnectorSectionView(part));
+            }
+
+            AddSection(page, tool.Key, rows.ToArray());
         }
 
         return page;
@@ -347,20 +363,24 @@ public sealed class SettingsWindow : Window
             Text = _model.DataRoot,
             IsReadOnly = true,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, Gap)
+            VerticalContentAlignment = VerticalAlignment.Center
         };
         AutomationProperties.SetName(path, "Đường dẫn thư mục dữ liệu");
 
-        var open = BuildButton("Mở thư mục", _model.OpenDataFolder);
-        open.HorizontalAlignment = HorizontalAlignment.Left;
-        open.Margin = new Thickness(0, 0, 0, Gap);
+        Button open = BuildButton("Mở thư mục", _model.OpenDataFolder);
+        open.Margin = new Thickness(Gap, 0, 0, 0);
+        DockPanel.SetDock(open, Dock.Right);
+
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, Gap) };
+        row.Children.Add(open);
+        row.Children.Add(path);
 
         AutomationProperties.SetLiveSetting(_folderError, AutomationLiveSetting.Assertive);
         _folderError.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.DangerBrush);
 
         var panel = new StackPanel();
-        panel.Children.Add(path);
-        panel.Children.Add(open);
+        panel.Children.Add(BuildNote("Chứa tệp cài đặt, tiến độ gõ phím và khóa xác thực Trợ lý AI."));
+        panel.Children.Add(row);
         panel.Children.Add(_folderError);
         return panel;
     }

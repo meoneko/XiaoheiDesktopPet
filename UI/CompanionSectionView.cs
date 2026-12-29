@@ -3,37 +3,111 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Data;
+using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.UI.Theme;
 
 namespace XiaoheiDesktopPet.UI;
 
 public sealed class CompanionSectionView : StackPanel
 {
-    private const double PortBoxWidth = 80;
+    private const double PortBoxWidth = 88;
+    private const string PortExpanderTitle = "Cấu hình cổng & bảo mật";
 
     private readonly CompanionViewModel _model;
     private readonly TextBlock _error = SettingsWindow.BuildNote(string.Empty);
     private readonly TextBlock _status;
+    private readonly Border _statusPill;
 
     public CompanionSectionView(CompanionViewModel model)
     {
         _model = model;
-        _status = BuildBound(nameof(CompanionViewModel.StatusText));
+        _status = BuildStatusText();
+        _statusPill = BuildStatusPill(_status);
         _error.Visibility = Visibility.Collapsed;
+        _error.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.DangerBrush);
         AutomationProperties.SetLiveSetting(_error, AutomationLiveSetting.Assertive);
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
         Children.Add(SettingsWindow.BuildCheckBox(
             SettingLabels.CompanionSwitch, model, nameof(CompanionViewModel.IsEnabled)));
-        Children.Add(BuildPortRow());
-        Children.Add(_error);
-        Children.Add(_status);
-        Children.Add(BuildBound(nameof(CompanionViewModel.SessionCountText)));
-        Children.Add(SettingsWindow.BuildNote(SettingLabels.CompanionNote));
+        Children.Add(BuildStatusRow());
+        Children.Add(BuildDivider());
         Children.Add(SettingsWindow.BuildCheckBox(
             SettingLabels.CompanionFinishedChime, model, nameof(CompanionViewModel.PlaysFinishedChime)));
         Children.Add(SettingsWindow.BuildNote(SettingLabels.CompanionChimeNote));
+        Children.Add(BuildPortExpander());
 
+        UpdateStatusPillColors();
         _model.PropertyChanged += OnModelChanged;
+    }
+
+    private TextBlock BuildStatusText()
+    {
+        var text = new TextBlock
+        {
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap
+        };
+        text.SetBinding(
+            TextBlock.TextProperty,
+            new Binding(nameof(CompanionViewModel.StatusText)) { Source = _model, Mode = BindingMode.OneWay });
+        return text;
+    }
+
+    private static Border BuildStatusPill(TextBlock status) => new()
+    {
+        CornerRadius = new CornerRadius(10),
+        Padding = new Thickness(10, 3, 10, 3),
+        Margin = new Thickness(0, 0, SettingsWindow.Gap, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = status
+    };
+
+    private WrapPanel BuildStatusRow()
+    {
+        TextBlock sessions = BuildBound(nameof(CompanionViewModel.SessionCountText));
+        sessions.Margin = new Thickness(0);
+        sessions.VerticalAlignment = VerticalAlignment.Center;
+
+        var row = new WrapPanel
+        {
+            Margin = new Thickness(0, 2, 0, 4)
+        };
+        row.Children.Add(_statusPill);
+        row.Children.Add(sessions);
+        return row;
+    }
+
+    private static Border BuildDivider()
+    {
+        var divider = new Border
+        {
+            Height = 1,
+            Margin = new Thickness(0, 10, 0, 10)
+        };
+        divider.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.DividerBrush);
+        return divider;
+    }
+
+    private Expander BuildPortExpander()
+    {
+        var body = new StackPanel();
+        body.Children.Add(BuildPortRow());
+        body.Children.Add(_error);
+        body.Children.Add(SettingsWindow.BuildNote(SettingLabels.CompanionNote));
+
+        var expander = new Expander
+        {
+            Header = PortExpanderTitle,
+            IsExpanded = false,
+            Margin = new Thickness(0, 6, 0, 0),
+            Content = body
+        };
+        expander.SetResourceReference(Control.BackgroundProperty, FluentThemeKeys.CardSubtleBrush);
+        AutomationProperties.SetName(expander, PortExpanderTitle);
+        return expander;
     }
 
     private StackPanel BuildPortRow()
@@ -64,6 +138,9 @@ public sealed class CompanionSectionView : StackPanel
         };
         box.LostKeyboardFocus += (_, _) => _model.ApplyPort();
 
+        Button apply = SettingsWindow.BuildButton(SettingLabels.CompanionApplyPort, _model.ApplyPort);
+        apply.SetResourceReference(FrameworkElement.StyleProperty, FluentThemeKeys.PrimaryButtonStyle);
+
         var row = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -75,7 +152,7 @@ public sealed class CompanionSectionView : StackPanel
             VerticalAlignment = VerticalAlignment.Center
         });
         row.Children.Add(box);
-        row.Children.Add(SettingsWindow.BuildButton(SettingLabels.CompanionApplyPort, _model.ApplyPort));
+        row.Children.Add(apply);
         return row;
     }
 
@@ -84,6 +161,18 @@ public sealed class CompanionSectionView : StackPanel
         TextBlock text = SettingsWindow.BuildNote(string.Empty);
         text.SetBinding(TextBlock.TextProperty, new Binding(property) { Source = _model, Mode = BindingMode.OneWay });
         return text;
+    }
+
+    private void UpdateStatusPillColors()
+    {
+        (string backgroundKey, string foregroundKey) = _model.Status switch
+        {
+            CompanionServerStatus.Running => (FluentThemeKeys.SuccessBackgroundBrush, FluentThemeKeys.SuccessBrush),
+            CompanionServerStatus.Off => (FluentThemeKeys.CardSubtleBrush, FluentThemeKeys.TextSecondaryBrush),
+            _ => (FluentThemeKeys.DangerBackgroundBrush, FluentThemeKeys.DangerBrush)
+        };
+        _statusPill.SetResourceReference(Border.BackgroundProperty, backgroundKey);
+        _status.SetResourceReference(TextBlock.ForegroundProperty, foregroundKey);
     }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -96,6 +185,7 @@ public sealed class CompanionSectionView : StackPanel
         }
         else if (e.PropertyName == nameof(CompanionViewModel.StatusText))
         {
+            UpdateStatusPillColors();
             Raise(_status);
         }
     }

@@ -1,6 +1,7 @@
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
+using XiaoheiDesktopPet.UI.Theme;
 
 namespace XiaoheiDesktopPet.UI;
 
@@ -14,7 +15,7 @@ public sealed class TypingSectionView : StackPanel
 
     private readonly Button _reset;
     private readonly Button _keep;
-    private readonly StackPanel _confirmation;
+    private readonly Border _confirmation;
 
     public TypingSectionView(TypingViewModel model)
     {
@@ -23,13 +24,13 @@ public sealed class TypingSectionView : StackPanel
             Children.Add(SettingsWindow.BuildWarning(warning));
         }
 
-        Children.Add(BuildCount(model, nameof(TypingViewModel.TodayText)));
-        Children.Add(BuildCount(model, nameof(TypingViewModel.TotalText)));
-        Children.Add(BuildText(StoredNote));
-        Children.Add(BuildText(ReactionOffNote));
+        Children.Add(BuildStatGrid(model));
+        Children.Add(SettingsWindow.BuildNote(StoredNote));
+        Children.Add(SettingsWindow.BuildNote(ReactionOffNote));
 
         _reset = BuildButton("Đặt lại số đếm", () => ShowConfirmation(true));
         _keep = BuildButton("Không", () => ShowConfirmation(false));
+        _keep.SetResourceReference(FrameworkElement.StyleProperty, FluentThemeKeys.PrimaryButtonStyle);
         Button confirm = BuildButton(
             "Đặt lại về 0",
             () =>
@@ -37,19 +38,83 @@ public sealed class TypingSectionView : StackPanel
                 model.Reset();
                 ShowConfirmation(false);
             });
+        confirm.SetResourceReference(FrameworkElement.StyleProperty, FluentThemeKeys.DangerButtonStyle);
         AutomationProperties.SetHelpText(_keep, ResetQuestion);
 
         var answers = new StackPanel { Orientation = Orientation.Horizontal };
         answers.Children.Add(_keep);
         answers.Children.Add(confirm);
 
-        _confirmation = new StackPanel { Visibility = Visibility.Collapsed };
+        var question = new TextBlock
+        {
+            Text = ResetQuestion,
+            TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeights.Medium,
+            Margin = new Thickness(0, 0, 0, SettingsWindow.Gap)
+        };
+        question.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextPrimaryBrush);
+
+        var confirmBody = new StackPanel();
+        confirmBody.Children.Add(question);
+        confirmBody.Children.Add(answers);
+
+        _confirmation = new Border
+        {
+            Visibility = Visibility.Collapsed,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(12, 10, 12, 10),
+            Margin = new Thickness(0, 4, 0, 0),
+            Child = confirmBody
+        };
+        _confirmation.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.DangerBackgroundBrush);
+        _confirmation.SetResourceReference(Border.BorderBrushProperty, FluentThemeKeys.DangerBrush);
         AutomationProperties.SetName(_confirmation, "Xác nhận đặt lại");
-        _confirmation.Children.Add(BuildText(ResetQuestion));
-        _confirmation.Children.Add(answers);
 
         Children.Add(_reset);
         Children.Add(_confirmation);
+    }
+
+    private static Grid BuildStatGrid(TypingViewModel model)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        Border todayTile = BuildStatTile("Hôm nay", model, nameof(TypingViewModel.TodayText));
+        Grid.SetColumn(todayTile, 0);
+        grid.Children.Add(todayTile);
+
+        Border totalTile = BuildStatTile("Tổng cộng", model, nameof(TypingViewModel.TotalText));
+        Grid.SetColumn(totalTile, 2);
+        grid.Children.Add(totalTile);
+
+        return grid;
+    }
+
+    private static Border BuildStatTile(string name, TypingViewModel model, string property)
+    {
+        var value = new TextBlock
+        {
+            FontSize = 15,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap
+        };
+        value.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextPrimaryBrush);
+        value.SetBinding(TextBlock.TextProperty, new Binding(property) { Source = model, Mode = BindingMode.OneWay });
+
+        var tile = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(12, 10, 12, 10),
+            Child = value
+        };
+        tile.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.CardSubtleBrush);
+        tile.SetResourceReference(Border.BorderBrushProperty, FluentThemeKeys.CardBorderBrush);
+        AutomationProperties.SetName(tile, name);
+        return tile;
     }
 
     // The safe answer gets the focus, so Enter keeps the counts.
@@ -61,25 +126,11 @@ public sealed class TypingSectionView : StackPanel
         (isAsking ? _keep : _reset).Focus();
     }
 
-    private static TextBlock BuildCount(TypingViewModel model, string property)
-    {
-        var count = BuildText(string.Empty);
-        count.SetBinding(TextBlock.TextProperty, new Binding(property) { Source = model, Mode = BindingMode.OneWay });
-        return count;
-    }
-
-    private static TextBlock BuildText(string text) => new()
-    {
-        Text = text,
-        TextWrapping = TextWrapping.Wrap,
-        Margin = new Thickness(0, 0, 0, SettingsWindow.Gap)
-    };
-
     private static Button BuildButton(string text, Action onClick)
     {
         Button button = SettingsWindow.BuildButton(text, onClick);
         button.HorizontalAlignment = HorizontalAlignment.Left;
-        button.Margin = new Thickness(0, 0, SettingsWindow.Gap, SettingsWindow.Gap);
+        button.Margin = new Thickness(0, 0, SettingsWindow.Gap, 0);
         return button;
     }
 }
