@@ -22,14 +22,11 @@ public sealed class SettingsWindow : Window
     private const double PageMargin = 24;
     private const double PageMaxWidth = 640;
     internal const double Gap = 8;
-    private const double CountTextWidth = 40;
     private const double ButtonWidth = 96;
     private const double ButtonPadding = 4;
     private const double WarningIconSize = 20;
 
     private readonly SettingsViewModel _model;
-    // Arrow keys move by position, so the skins need aligned columns.
-    private readonly UniformGrid _skinChoices = new() { Columns = 2 };
     private readonly TextBlock _folderError = new()
     {
         TextWrapping = TextWrapping.Wrap,
@@ -45,6 +42,7 @@ public sealed class SettingsWindow : Window
     private readonly SettingsInfoBarView _infoBars;
     private readonly ScrollViewer _pageScroller;
     private DispatcherTimer? _highlightTimer;
+    private AppearancePageView? _appearancePage;
 
     public SettingsWindow(
         SettingsViewModel model,
@@ -171,63 +169,53 @@ public sealed class SettingsWindow : Window
 
     private StackPanel BuildAppearancePage()
     {
-        StackPanel page = CreatePage(SettingsCategory.Appearance, SettingLabels.CategoryAppearance);
-        FillChoices(_skinChoices, _model.Skins);
-        GroupBox skinSection = AddSection(page, SettingLabels.Skin, _skinChoices);
-        GroupBox miniSection = AddSection(page, SettingLabels.MiniCount, BuildMiniCount());
+        _appearancePage = new AppearancePageView(_model);
+        _pages[SettingsCategory.Appearance] = _appearancePage;
 
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.Skin,
             SettingLabels.CategoryAppearance,
             SettingsCategory.Appearance,
             "skin mau long meo tieu hac mochi cam tam the",
-            () => skinSection));
+            () => FindSectionTarget(_appearancePage, SettingLabels.Skin)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.MiniCount,
             SettingLabels.CategoryAppearance,
             SettingsCategory.Appearance,
             "so luong be nho mini count dan meo",
-            () => miniSection));
-        return page;
+            () => FindSectionTarget(_appearancePage, SettingLabels.MiniCount)));
+        return _appearancePage;
     }
 
     private StackPanel BuildDisplayAndInteractionPage()
     {
-        StackPanel page = CreatePage(
-            SettingsCategory.DisplayAndInteraction,
-            SettingLabels.CategoryDisplayAndInteraction);
-        GroupBox taskbarSection = AddSection(page, SettingLabels.TaskbarPosition, BuildChoices(_model.TaskbarPositions));
-        GroupBox screenSection = AddSection(page, SettingLabels.ScreenSpan, BuildChoices(_model.ScreenSpans));
-        GroupBox menuSection = AddSection(page, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));
-        GroupBox keyboardSection = AddSection(
-            page,
-            "Bàn phím",
-            BuildCheckBox(SettingLabels.KeyboardReaction, _model, nameof(SettingsViewModel.KeyboardReaction)));
+        var page = new DisplayInteractionPageView(_model);
+        _pages[SettingsCategory.DisplayAndInteraction] = page;
 
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.TaskbarPosition,
             SettingLabels.CategoryDisplayAndInteraction,
             SettingsCategory.DisplayAndInteraction,
             "taskbar thanh tac vu ngoi dung mep tren",
-            () => taskbarSection));
+            () => FindSectionTarget(page, SettingLabels.TaskbarPosition)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.ScreenSpan,
             SettingLabels.CategoryDisplayAndInteraction,
             SettingsCategory.DisplayAndInteraction,
             "man hinh tat ca man hinh chinh multi monitor",
-            () => screenSection));
+            () => FindSectionTarget(page, SettingLabels.ScreenSpan)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.MenuStyle,
             SettingLabels.CategoryDisplayAndInteraction,
             SettingsCategory.DisplayAndInteraction,
             "menu bong bong glass card radial wheel vong tron",
-            () => menuSection));
+            () => FindSectionTarget(page, SettingLabels.MenuStyle)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.KeyboardReaction,
             SettingLabels.CategoryDisplayAndInteraction,
             SettingsCategory.DisplayAndInteraction,
             "ban phim go phim phan ung nhun nhay",
-            () => keyboardSection));
+            () => FindSectionTarget(page, SettingLabels.KeyboardReaction)));
         return page;
     }
 
@@ -360,6 +348,36 @@ public sealed class SettingsWindow : Window
         target.BringIntoView();
         FocusTarget(target);
         HighlightTarget(target);
+    }
+
+    private static FrameworkElement FindSectionTarget(FrameworkElement page, string label)
+    {
+        FrameworkElement? match = FindNamedOrHeaderedElement(page, label);
+        return match ?? page;
+    }
+
+    private static FrameworkElement? FindNamedOrHeaderedElement(DependencyObject root, string label)
+    {
+        foreach (DependencyObject child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            if (child is GroupBox box && Equals(box.Header, label))
+            {
+                return box;
+            }
+
+            if (child is FrameworkElement element && AutomationProperties.GetName(element) == label)
+            {
+                return element;
+            }
+
+            FrameworkElement? nested = FindNamedOrHeaderedElement(child, label);
+            if (nested != null)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private static Expander? FindAncestorExpander(DependencyObject element)
@@ -555,33 +573,6 @@ public sealed class SettingsWindow : Window
         return box;
     }
 
-    private DockPanel BuildMiniCount()
-    {
-        var value = new TextBlock { MinWidth = CountTextWidth, TextAlignment = TextAlignment.Right };
-        value.SetBinding(TextBlock.TextProperty, new Binding(nameof(SettingsViewModel.MiniCountText)) { Source = _model });
-        DockPanel.SetDock(value, Dock.Right);
-
-        var slider = new Slider
-        {
-            Minimum = PetSettings.MinMiniCount,
-            Maximum = PetSettings.MaxMiniCount,
-            TickFrequency = 1,
-            IsSnapToTickEnabled = true,
-            SmallChange = 1,
-            LargeChange = 1,
-            TickPlacement = TickPlacement.BottomRight
-        };
-        AutomationProperties.SetName(slider, SettingLabels.MiniCount);
-        slider.SetBinding(
-            RangeBase.ValueProperty,
-            new Binding(nameof(SettingsViewModel.MiniCount)) { Source = _model, Mode = BindingMode.TwoWay });
-
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, Gap) };
-        row.Children.Add(value);
-        row.Children.Add(slider);
-        return row;
-    }
-
     private StackPanel BuildDataFolder()
     {
         var path = new TextBox
@@ -702,21 +693,7 @@ public sealed class SettingsWindow : Window
         _sidebar.UpdateCompanionStatus(_companion.ServerStatus, _companion.StatusText);
     }
 
-    private void RefillSkins()
-    {
-        RadioButton? focused = _skinChoices.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsKeyboardFocused);
-        FillChoices(_skinChoices, _model.Skins);
-        if (focused == null)
-        {
-            return;
-        }
-
-        string name = AutomationProperties.GetName(focused);
-        RadioButton[] buttons = _skinChoices.Children.OfType<RadioButton>().ToArray();
-        RadioButton? next = buttons.FirstOrDefault(b => AutomationProperties.GetName(b) == name)
-            ?? buttons.FirstOrDefault(b => b.IsChecked == true);
-        next?.Focus();
-    }
+    private void RefillSkins() => _appearancePage?.RefillSkins();
 
     private void ShowFolderError()
     {
