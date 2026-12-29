@@ -38,6 +38,7 @@ public sealed class RuntimeCoordinator
     public TypingProgress Typing { get; }
     public StageMode StageMode { get; } = StageMode.DesktopOnly;
     public InputLevel InputLevel => _input.Level;
+    public bool IsStageVisible => _stage is { IsVisible: true };
     public CompanionHub Companion { get; }
 
     public event Action? SkinsChanged;
