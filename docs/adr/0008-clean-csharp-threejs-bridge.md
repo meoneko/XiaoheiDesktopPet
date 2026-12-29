@@ -20,7 +20,8 @@ The **Desk Stage** uses a dedicated TypeScript entry point (`DeskStage/src/deskM
 - BigFish and Naiwa are patched out of the bundle for licensing reasons; excluding them from the menu is not enough.
 - The two 3D cats, `xiaohei` and `calico`, are our own skin configurations kept outside the vendored source, so an upstream update does not touch them.
 - The page runs under a strict Content Security Policy whose only script exception is `'wasm-unsafe-eval'`, needed by the Meshopt model decoder.
+- The page has no settings panel and plays no sound. Settings, menus, Companion Session badges, and audio stay native, so each exists once.
 - All Desk Activities are lazy-loaded chunks so initial Desk Stage boot stays fast.
-- All UI controls and Companion Session indicators use minimalist vector icons with a text label or shape, rather than Unicode emoji characters or color alone. This includes emoji hard-coded in vendored source.
+- All UI controls use minimalist vector icons with a text label or shape, rather than Unicode emoji characters or color alone. This includes emoji hard-coded in vendored source.
 
 Evidence: `docs/research/kurocat-dual-stage-migration-gaps.md`, sections A1, A2, A6, C4, C7.

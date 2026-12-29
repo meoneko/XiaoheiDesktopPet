@@ -35,6 +35,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 9. As a portable-app user, I want the application to ship as a portable folder with its executable, assets, and data directory side by side, so that I can move or back up the entire setup without losing custom skins, Character Packs, or progress.
 36. As a desktop user, I want opening the Desk Stage and clicking the cat to leave keyboard focus in the app I am using, so that the pet never interrupts my typing.
 37. As a desktop user, I want a clear message with a download link when the WebView2 Runtime is missing, and an automatic recovery when it crashes, so that the 2D pet keeps working either way.
+42. As a Desk Stage user, I want a right-click menu on the 3D cat to lock it, switch cats, open the wardrobe, or close it, so that everyday actions do not need the tray.
 
 ### 3D Desk Stage & Typing Companion
 
@@ -42,7 +43,8 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 11. As a typing-pet user, I want to switch between 65%, 98-key, 108-key, and MacBook desk layouts with glass trackpad and mouse support, so that the 3D desk matches my real hardware setup.
 12. As a typing-pet user, I want key presses, key releases, mouse button clicks, and pointer movement to animate the 3D pet's paws, eyes, and keycaps with low latency, so that the pet feels responsive to my real typing rhythm.
 13. As a typing-pet user, I want to equip and combine 3D wardrobe accessories (hats, glasses, headphones, neckwear) remembered per breed, so that I can personalize each 3D pet.
-14. As a Dual Stage user, I want typing sound effects to come from a single audio source (preferring the Desk Stage while muting 2D keystroke pops), so that I never hear doubled keystroke audio when both stages are open.
+43. As a Desk Stage user, I want the 3D cat to react when I click it, and to move the window by dragging the keyboard or desk, so that petting and moving never get in each other's way.
+14. As a Dual Stage user, I want typing sound effects to come from a single audio source, the C# core, so that I never hear doubled keystroke audio when both stages are open.
 15. As a user, I want separate volume and mute controls for typing sounds, effects, and alerts, and alerts that are never cut off by another sound, so that muting keystrokes does not make me miss an approval chime.
 
 ### Offline Desk Activities
@@ -61,7 +63,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 24. As a developer using MCP-capable agents, I want a Streamable HTTP MCP endpoint on the same local server so agents can actively set pet moods, report milestones, or display brief status notes.
 25. As a developer running multiple parallel agent tasks, I want up to four concurrent Companion Sessions displayed as a clean vertical stack above the pet without obstructing the character, showing distinct states (Coding, Thinking, Waiting Approval, Done, Error) by icon and label as well as color.
 26. As a developer who switches out of the IDE while an agent runs, I want the pet to animate typing while coding, and play a subtle chime and highlight the badge when an agent finishes or, for agents that report it, needs approval, so that I notice sooner.
-27. As a Dual Stage user, I want Companion Session indicators to render on a single priority stage (defaulting to the Desk Stage when open, falling back to the Desktop Stage when closed, and configurable in settings), so that my screen is never cluttered with duplicate status stacks.
+27. As a Dual Stage user, I want Companion Session indicators to render on a single priority stage (defaulting to the Desk Stage when open, falling back to the Desktop Stage when closed), so that my screen is never cluttered with duplicate status stacks.
 28. As a developer, I want settings to install, copy, and remove hook/MCP snippets for each supported AI tool, with a backup of my config and a clear list of what each tool can report, so that connecting my agents is easy and reversible.
 
 ### OS-Level Safeguards (Privacy Shield, Game Guard & Anti-Cheat Safe Mode)
@@ -112,10 +114,17 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 ### Desk Stage
 
 - **Host window (ADR-0007)**: A native WinForms `Form` hosting a `CoreWebView2Controller`, in its own project that alone references the WebView2 package. The pet project keeps zero package references. The window is created only in Desk Only or Dual Stage.
-- **Window behavior**: Transparent through DWM blur-behind with an empty region. It has a locked state (everything clicks through) and an unlocked state where only the pet and controls take clicks, using a cursor poll every 30 ms and a page hit test. Dragging uses `app-region: drag`. Opening it returns focus to the previous window.
+- **Window behavior**: Transparent through DWM blur-behind with an empty region. It has a locked state (everything clicks through) and an unlocked state where only the pet and controls take clicks, using a cursor poll every 30 ms and a page hit test. Dragging uses `app-region: drag` on the keyboard and desk only, because a drag region receives no clicks; clicking the cat pets it. Opening it returns focus to the previous window.
+- **Lock**: Unlocked by default. The tray, the right-click menu, and `Ctrl+Alt+Shift+K` toggle the lock. The shortcut is registered only while the Desk Stage is open. If another application holds it, Settings says so and the tray still unlocks.
+- **First-run defaults**: 65% layout with a mouse, bottom right of the primary monitor just above the taskbar, 100% zoom. Zoom runs from 50% to 200% and is changed in Settings.
+- **Controls**: The tray switches Stage Mode and the lock. A native right-click menu on the cat offers lock, switch cat, open wardrobe, and close. Everything else, including the wardrobe, is in the C# Settings window. The page has no control panel of its own.
+- **Dual Stage roles**: Each stage has its own character choice; on first use the Desk Stage takes the cat the Desktop Stage is not showing. The Desk Stage cat types along, and the Desktop Stage cat roams and does not use its typing pose.
+- **Startup**: The last Stage Mode is restored. The Desktop Stage appears first when it is part of that mode, and the Desk Stage loads after it. New users start in Desktop Only.
 - **WebView2 lifecycle**: A missing runtime keeps Desktop Only running and shows the guidance message. After a browser or render process crash the stage is recreated once; a second crash within a minute returns to Desktop Only with a message. Disposal waits for `BrowserProcessExited` with a timeout.
 - **Web security**: Local assets are served through a virtual host. The page may not navigate or open windows outside it, and the host accepts bridge messages only from that origin. Content Security Policy: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'`.
-- **Web audio**: Browsers keep page audio suspended until a user gesture, so the host resumes the audio context through `ExecuteScriptAsync` after load.
+- **Sound**: The page is silent. The C# core plays every Desk Stage sound with the app's existing sounds and volume channels, so nothing is heard twice. Activities that need page audio, such as the piano, decide this again in their own milestone.
+- **Wardrobe**: Four slots (head, face, neck, headset), one item each, remembered per cat in the Settings Store. Items keep their upstream colors. Items earned by knitting or fishing are shown dimmed with the label "Sắp có" until milestone 4 adds a way to unlock them.
+- **Companion Sessions**: While the Desk Stage is open, the session stack, notes, and moods move to it, and return to the Desktop Stage when it closes. The existing native views draw the stack and notes in a small click-through window that follows the Desk Stage, so their look exists once. The page receives only the pose. The cat types along while an agent is coding, and the user's own keys take priority.
 - **Vendored engine (ADR-0008)**: KuroCat is vendored as one cluster at commit `b83b31b`, with a listed patch set: remove GLB skin import (the only Tauri import in the core cluster), BigFish, Naiwa, hard-coded emoji, and `localStorage` use; add Vietnamese strings.
 - **3D cats**: `xiaohei` and `calico`, using the same ids and Vietnamese names as the 2D skins. Both are plain KuroCat skin configurations, with no new model and no engine change. Xiaohei is black with tall ears, green inner ears, and large white eyes with round black pupils. Tam Thể is cream with one orange and one black side, a banded tail, and dark round eyes. KuroCat's own `black` and `ragdoll` are not offered. First render: [Tam Thể](../research/images/desk-calico.png). Pictures of Xiaohei are not kept in this public repository.
 - **Knitting**: Off by default and exposed as a setting. It keeps the cat awake, which prevents the engine from lowering its frame rate, and costs about 9 times the CPU of a sleeping cat. Knitting time still counts toward its unlocks when on.
@@ -126,8 +135,8 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 
   | Direction | Messages |
   |---|---|
-  | Page to host | `desk_ready`, `load_progress`, `save_progress`, `request_resize`, `activity_changed`, `hit_test_result`, `bridge_error` |
-  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_sessions`, `hit_test`, `close_activity`, `bridge_error` |
+  | Page to host | `desk_ready`, `load_progress`, `save_progress`, `request_resize`, `activity_changed`, `hit_test_result`, `cat_petted`, `bridge_error` |
+  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `close_activity`, `bridge_error` |
 
 - **`input_event`** covers key down/up, mouse button down/up, wheel, and pointer move. Pointer positions are absolute and normalized to the monitor, not deltas.
 
@@ -207,7 +216,7 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 1. **Shared core**: .NET 10, coordinator extraction, Settings and Progress Stores, Privacy Shield, Game Guard, Safe Mode, audio channels, typed-character removal, emoji cleanup.
 2. **AI companion**: Server, Hook Relay, config installer, status stack on the Desktop Stage. MCP follows as a separate step. Needs no 3D work. Cursor and Windsurf are not part of it.
 3. **Desk Stage**: Host window, Host Bridge, 3D cat, keyboards, wardrobe.
-   *Gate*: the prototype passes on Windows 11, above 100% scale, across monitors, and beside the Desktop Stage; the asset inventory is complete for everything bundled.
+   *Gate*: the prototype passes on Windows 10 beside the Desktop Stage and at 150% scale; the asset inventory is complete for everything bundled. Windows 11 and several monitors are checked when a machine is available. Until then the Desk Stage can be turned on there, and Settings says it has not been tried on Windows 11.
 4. **First activities**: Fishing with aquarium, cat café, and the knitting setting.
    *Gate*: each builds from the vendored cluster without Tauri or `localStorage`.
 5. **Later activities**: Piano and teaser wand.
@@ -219,6 +228,7 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 - **Cross-platform builds**: macOS, Linux/Kylin, LoongArch, and Android.
 - **2D Desk Typing Mode & 2D Wardrobe**: Seated 2D typing mode and 2D articulated accessories for Xiaohei (deferred).
 - **OBS Transparent Browser Overlay**: Local OBS streaming endpoint and chroma-key capture window (deferred).
+- **Deferred from the Desk Stage**: A control panel inside the 3D page, recoloring accessories, and choosing which stage shows Companion Sessions.
 - **Rust / Tauri runtime**: No Rust toolchain, Tauri CLI, or `@tauri-apps/*` packages.
 - **BigFish and Naiwa characters**: BigFish has no 3D version and its source project licenses the character's likeness as CC BY-NC-SA 4.0; Naiwa carries a similar likeness risk.
 - **Other KuroCat features**: Answering approvals from the pet (`/ask` bubble), GLB skin import, gamepad and drawing tablet, MIDI import, rhythm mode, piano result posters, night lamp, screen-edge peeking, and token/cost display.
@@ -233,10 +243,10 @@ Each milestone ships on its own. Later milestones do not start until the gate be
   | Piano samples | CC BY 3.0, Alexander Holm | Credit |
   | Chopin Op. 9 No. 2 and Liebestraum scores | CC BY 4.0 | Credit |
   | Piano packs `featured` and `time-machine` | No license found for five modern pieces | Exclude |
-  | Typing and cat sounds | Origin not found | Use synthesized sounds until the author confirms |
-  | Xiaohei likeness (2D and 3D) | Character of *The Legend of Luo Xiaohei* by MTJJ; no public fan-work terms found | Fan work for personal use. Get permission before any public release or commercial use |
+  | Typing and cat sounds | Origin not found | Exclude; the app's own sounds are used |
+  | Xiaohei likeness (2D and 3D) | Character of *The Legend of Luo Xiaohei* by MTJJ; no public fan-work terms found | Fan work for personal use. The repository holds no pictures of the character and no packaged builds are published. Get permission before any public release or commercial use |
 
   This is a reading of the published licenses, not legal advice.
-- **Build tooling**: Node.js is required only at build time to bundle the Desk Stage assets. End users need no Node.js. The WebView2 Runtime is not present on every Windows 10 machine, hence story 37.
+- **Build tooling**: Node.js is required only at build time to bundle the Desk Stage assets, with its own command. The bundle is not committed. `dotnet build` works without Node.js; the Desktop Stage then runs as usual and the Desk Stage reports that its files are missing. End users need no Node.js. The WebView2 Runtime is not present on every Windows 10 machine, hence story 37.
 - **Packaging**: Milestone 3 replaces the README's single-file publish instructions with the portable folder.
 - **Not yet verified**: Windows 11 and higher DPI, UI Automation delay and Firefox password fields, hook startup time of the main executable, hours-long or in-game runs, both stages together, and independent builds of the activities.
