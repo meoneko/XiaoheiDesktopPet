@@ -18,6 +18,7 @@ public static class Win32Interop
     internal const int GWL_STYLE = -16;
     internal const int GWL_EXSTYLE = -20;
     private const uint WS_POPUP = 0x80000000;
+    private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_TOPMOST = 0x00000008;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
@@ -101,6 +102,19 @@ public static class Win32Interop
 
         int exStyle = GetWindowLong(handle, GWL_EXSTYLE);
         exStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        SetWindowLong(handle, GWL_EXSTYLE, exStyle);
+    }
+
+    public static void SetClickThrough(Window window, bool isClickThrough)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        int exStyle = GetWindowLong(handle, GWL_EXSTYLE);
+        exStyle = isClickThrough ? exStyle | WS_EX_TRANSPARENT : exStyle & ~WS_EX_TRANSPARENT;
         SetWindowLong(handle, GWL_EXSTYLE, exStyle);
     }
 

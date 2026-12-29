@@ -28,6 +28,7 @@ public sealed class GameGuard
     private readonly IForegroundAppSource _foreground;
     private readonly Func<bool> _isEnabled;
     private IDesktopStage? _stage;
+    private StageCover? _cover;
     private bool _isRunning;
     private double _lastLookSeconds;
     private double _lastFullscreenSeconds;
@@ -54,6 +55,7 @@ public sealed class GameGuard
         _isRunning = false;
         IsOn = false;
         IsStageCovered = false;
+        _cover = null;
     }
 
     // Looks again on a timer too: going fullscreen in place (F11, a video) raises no foreground event.
@@ -75,6 +77,7 @@ public sealed class GameGuard
         _lastLookSeconds = now;
         UpdateIsOn(now);
         IsStageCovered = false;
+        _cover = null;
         if (_stage is not { IsVisible: true })
         {
             return;
@@ -82,12 +85,20 @@ public sealed class GameGuard
 
         if (IsOn)
         {
-            IsStageCovered = IsCovered(_stage.ReadCover());
+            _cover = _stage.ReadCover();
+            IsStageCovered = IsCovered(_cover);
         }
         else
         {
             _stage.KeepOnTop();
         }
+    }
+
+    // One screen of several can be covered while the stage as a whole is not.
+    public bool IsCoveredAt(Point screenPoint)
+    {
+        return (_cover != null) && _cover.Monitors.Any(
+            monitor => monitor.Contains(screenPoint) && IsCovered(monitor, _cover.WindowsAbove));
     }
 
     // Paced by a running schedule, so a 75 or 144 Hz display still averages 30.
@@ -140,8 +151,8 @@ public sealed class GameGuard
     private static bool Covers(WindowShape window, Rect monitor) => (monitor.Width > 0) && window.Bounds.Contains(monitor);
 
     private static bool IsCovered(StageCover cover)
-    {
-        return (cover.Monitors.Count > 0) && cover.Monitors.All(monitor => cover.WindowsAbove.Any(
-            window => IsApplication(window) && !window.IsSeeThrough && Covers(window, monitor)));
-    }
+        => (cover.Monitors.Count > 0) && cover.Monitors.All(monitor => IsCovered(monitor, cover.WindowsAbove));
+
+    private static bool IsCovered(Rect monitor, IReadOnlyList<WindowShape> windowsAbove)
+        => windowsAbove.Any(window => IsApplication(window) && !window.IsSeeThrough && Covers(window, monitor));
 }

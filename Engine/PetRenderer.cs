@@ -109,6 +109,7 @@ public sealed class PetRenderer
             {
                 _vectorCats.DrawMainCat(dc, pet, skin, _coverEyes);
             }
+            TypingPoseRenderer.Draw(dc, _palette, pet);
         }
         else
         {
@@ -167,7 +168,7 @@ public sealed class PetRenderer
         bool isMoving = (pet.State == PetState.Walking)
             || (pet.State == PetState.Parade)
             || (pet.State == PetState.Recalling)
-            || (Math.Abs(pet.Vx) > 12.0);
+            || (Math.Abs(pet.Vx) > TypingPose.SlidingSpeed);
         if (isMoving && (pack.WalkSheetFrames.Count > 0))
         {
             DrawBakedWalkSheetFrame(dc, pet, pack, flipX);
@@ -347,7 +348,6 @@ public sealed class PetRenderer
 
         dc.Pop();
     }
-
 
     private static Color GetSlingshotPowerColor(double powerFrac)
     {

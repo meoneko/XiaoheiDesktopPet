@@ -19,11 +19,13 @@ public sealed class SingleInstanceLock : IDisposable
 
     // ponytail: junction, subst and UNC spellings of one folder get different locks; resolve the final path
     // if that is ever seen.
-    public static string NameFor(string dataRoot)
+    public static string NameFor(string dataRoot) => $@"Global\{KeyFor(dataRoot)}";
+
+    public static string KeyFor(string dataRoot)
     {
         string normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataRoot)).ToUpperInvariant();
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
-        return $@"Global\XiaoheiDesktopPet-{Convert.ToHexString(hash)}";
+        return $"XiaoheiDesktopPet-{Convert.ToHexString(hash)}";
     }
 
     // Returns null when a pet already runs on this data root, after asking it to come forward.

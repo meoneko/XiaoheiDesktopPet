@@ -38,13 +38,32 @@ public sealed class SettingsWindowHost : ISettingsWindow
             new SystemProcessStarter(),
             () => _runtime.World.Sound.PlayAlert());
         var typing = new TypingViewModel(_runtime.Typing, _runtime.Progress.LoadOutcome);
-        var window = new SettingsWindow(model, typing);
+        var companion = new CompanionViewModel(_runtime.Settings, _runtime.Companion);
+        string dataRoot = _runtime.Settings.DataRoot;
+        int Port() => _runtime.Settings.Current.CompanionPort;
+        ConnectorViewModel Row(ToolConnector tool, Action<string> copy)
+            => new(tool, _runtime.Settings, _runtime.Companion, copy);
+        ConnectorViewModel[] connectors =
+        {
+            Row(ClaudeCodeConnector.ForThisUser(), Clipboard.SetText),
+            Row(ClaudeCodeMcpConnector.ForThisUser(dataRoot, Port), SecretClipboard.SetText),
+            Row(AntigravityConnector.ForThisUser(), Clipboard.SetText),
+            Row(AntigravityMcpConnector.ForThisUser(dataRoot, Port), SecretClipboard.SetText)
+        };
+        var window = new SettingsWindow(model, typing, companion, connectors);
+        // Windows can refuse to activate a new window, and a file may be edited while this one stays open.
+        // Each row reads on its own, so a slow disk under one tool does not hold up the other.
+        void Refresh() => Array.ForEach(connectors, row => _ = row.RefreshAsync());
+        Refresh();
+        window.Activated += (_, _) => Refresh();
         _runtime.SkinsChanged += model.RefreshSkins;
         window.Closed += (_, _) =>
         {
             _runtime.SkinsChanged -= model.RefreshSkins;
             model.Dispose();
             typing.Dispose();
+            companion.Dispose();
+            Array.ForEach(connectors, row => row.Dispose());
             _window = null;
         };
         return window;

@@ -106,7 +106,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 
 - **Privacy Shield Module**: Uses Windows UI Automation (`IsPassword`) on focus changes, plus the Win32 `ES_PASSWORD` style. Office and graphics apps, where UI Automation is known to hang, use the Win32 check only. Once raised, the shield stays until focus leaves the element, so "show password" does not lower it. If a check fails or times out, the element stays at Anonymous Typing. The UI describes this as best effort, not a guarantee.
 - **Game Guard**: Triggers when the foreground window covers a whole monitor, excluding the Windows shell. It does not try to tell games from videos or slideshows; 30 FPS is harmless for those. It never detaches hooks by itself.
-- **Anti-Cheat Safe Mode**: Manual only, toggled from the tray or settings. It unregisters the keyboard hook and Raw Input, stops cursor polling and `GetAsyncKeyState`, hides the Desktop Stage, and disposes the Desk Stage. Turning it off restores the previous Stage Mode. The UI makes no promise about any specific anti-cheat product.
+- **Anti-Cheat Safe Mode**: Manual only, toggled from the tray or settings. It unregisters the keyboard hook and Raw Input, stops cursor polling and `GetAsyncKeyState`, hides the Desktop Stage, and disposes the Desk Stage. Turning it off restores the previous Stage Mode. The UI makes no promise about any specific anti-cheat product. Companion Sessions read no input, so in this mode the server keeps receiving (also after a launch in the mode) and the chimes still play; only the session stack is hidden, with the rest of the pet.
 - **Input reset**: Whenever input stops or resumes (shield, safe mode, hook reinstall, session lock), the host sends `input_reset` so no 3D key stays pressed.
 
 ### Desk Stage
@@ -142,22 +142,26 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 ### Companion Session
 
 - **Enablement**: Off until the user connects a tool or turns it on; it then works in every Stage Mode. The port defaults to `27420` and can be changed. If it is busy (KuroCat uses the same one), settings show the error and the server stays off.
-- **Hook Relay (ADR-0009)**: `XiaoheiDesktopPet.exe --hook --source <agent>` reads stdin, sends source, session id, event, and project folder name, and drops everything else. It always exits 0 within 2 seconds with empty stdout, whether or not the pet is running.
+- **Deferred tools**: Cursor and Windsurf support is deferred out of milestone 2. Their rows below record what is known, not work planned now.
+- **Chimes**: The finished chime has its own switch, apart from the alert channel's volume and mute, which still apply to it.
+- **Hook Relay (ADR-0009)**: `XiaoheiDesktopPet.exe --hook --source <agent>` reads stdin, sends source, session id, event, and project folder name, and drops everything else. It always exits 0 within 2 seconds with empty stdout, whether or not the pet is running; for Antigravity it answers its three events with an empty JSON object.
 - **Agent support**: Each agent has its own mapping to the common states.
 
   | Agent | Route | Approval alert |
   |---|---|---|
   | Claude Code | Command hook | Yes (`PermissionRequest`) |
   | Codex | Command hook; the user must approve it in Codex first | Yes (`PermissionRequest`) |
-  | Windsurf | Command hook | Yes (`PermissionRequest`); documented for the Devin CLI, to be confirmed |
-  | Cursor | Command hook | Not documented, shown as unsupported |
+  | Windsurf (deferred) | Command hook | Yes (`PermissionRequest`); documented for the Devin CLI, to be confirmed |
+  | Cursor (deferred) | Command hook | Not documented, shown as unsupported |
   | Antigravity | Command hook | Not documented, shown as unsupported |
 
 - **Request protection**: All routes require an allowed `Host`, no `Origin` header (403 otherwise), a JSON content type, a body of at most 64 KB, and the per-install token. Text from agents is length-limited and rendered as plain text.
+- **Event request**: `POST http://127.0.0.1:<port>/events` with `Authorization: Bearer <token>` and a JSON object holding `source`, `sessionId`, `event`, and `project`. The token is in the `companion-token` file under the data root. While the server listens, the named memory `Local\<pet instance key>-companion` holds the port; it vanishes with the pet, so a caller that cannot open it sends nothing. Events sent by hand use the source `manual` with `thinking`, `coding`, `waiting-approval`, `done`, `error`, or `end`.
 - **Session stack**: At most four sessions are shown. When a fifth arrives, finished sessions leave first, then the least recently updated. Sessions waiting for approval are never evicted; if all four are waiting, a "+N" count shows the rest.
-- **Expiry**: 180 seconds without an update while active, 6.5 seconds after Done, 8.5 seconds after Error. Waiting Approval stays until the next event, with a 30-minute limit.
+- **Expiry**: 180 seconds without an update while active (60 for Antigravity, which reports nothing when the user cancels a turn), 6.5 seconds after Done, 8.5 seconds after Error. Waiting Approval stays until the next event, with a 30-minute limit.
 - **Config installer**: Backs up the agent's config, merges only its own entries, is safe to run twice, and removes exactly what it added.
-- **MCP**: Ships after the Hook Relay. It supports revision 2026-07-28 and the last `initialize`-based revision before it.
+- **MCP**: `POST http://127.0.0.1:<port>/mcp`, behind the same request protection, answered in plain JSON with no session. It supports revision 2026-07-28 and the last `initialize`-based revision before it (2025-11-25).
+- **MCP tools**: `set_mood` (`happy`, `love`, `celebrate`; face and particles for 6 seconds) and `show_note` (one plain-text note or milestone, at most 140 characters, on screen for 10 seconds, never stored). Each kind is accepted once per 2 seconds. A tool says only whether it was shown. While the pet is hidden, in Anti-Cheat Safe Mode, or covered by an application under Game Guard, nothing is shown then or later, and the Privacy Shield pose wins over a mood.
 
 ### Persistence (ADR-0010)
 
@@ -201,7 +205,7 @@ Reference machine: Windows 10, Intel UHD 630, 100% scale. Measured values come f
 Each milestone ships on its own. Later milestones do not start until the gate before them passes.
 
 1. **Shared core**: .NET 10, coordinator extraction, Settings and Progress Stores, Privacy Shield, Game Guard, Safe Mode, audio channels, typed-character removal, emoji cleanup.
-2. **AI companion**: Server, Hook Relay, config installer, status stack on the Desktop Stage. MCP follows as a separate step. Needs no 3D work.
+2. **AI companion**: Server, Hook Relay, config installer, status stack on the Desktop Stage. MCP follows as a separate step. Needs no 3D work. Cursor and Windsurf are not part of it.
 3. **Desk Stage**: Host window, Host Bridge, 3D cat, keyboards, wardrobe.
    *Gate*: the prototype passes on Windows 11, above 100% scale, across monitors, and beside the Desktop Stage; the asset inventory is complete for everything bundled.
 4. **First activities**: Fishing with aquarium, cat café, and the knitting setting.

@@ -31,11 +31,19 @@ public sealed class SettingsWindow : Window
     };
 
     private readonly TypingViewModel _typing;
+    private readonly CompanionViewModel _companion;
+    private readonly ConnectorViewModel[] _connectors;
 
-    public SettingsWindow(SettingsViewModel model, TypingViewModel typing)
+    public SettingsWindow(
+        SettingsViewModel model,
+        TypingViewModel typing,
+        CompanionViewModel companion,
+        params ConnectorViewModel[] connectors)
     {
+        _connectors = connectors;
         _model = model;
         _typing = typing;
+        _companion = companion;
         Title = $"{SettingLabels.Settings} - Xiaohei Desktop Pet";
         Width = InitialWidth;
         SizeToContent = SizeToContent.Height;
@@ -94,6 +102,18 @@ public sealed class SettingsWindow : Window
             SettingLabels.SafeMode,
             BuildCheckBox(SettingLabels.SafeModeSwitch, _model, nameof(SettingsViewModel.AntiCheatSafeMode)),
             BuildNote(SettingLabels.SafeModeNote));
+        AddSection(sections, SettingLabels.Companion, new CompanionSectionView(_companion));
+        if (_connectors.Any(connector => connector.Warning != null))
+        {
+            sections.Children.Add(BuildNote(McpLabels.Intro));
+        }
+
+        foreach (IGrouping<string, ConnectorViewModel> tool in _connectors.GroupBy(connector => connector.Title))
+        {
+            UIElement[] parts = tool.Select(part => (UIElement)new ConnectorSectionView(part)).ToArray();
+            AddSection(sections, tool.Key, parts);
+        }
+
         AddSection(sections, SettingLabels.MenuStyle, BuildChoices(_model.MenuStyles));
         AddSection(sections, SettingLabels.ScreenSpan, BuildChoices(_model.ScreenSpans));
         AddSection(sections, SettingLabels.TaskbarPosition, BuildChoices(_model.TaskbarPositions));

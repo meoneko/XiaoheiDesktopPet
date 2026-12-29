@@ -12,7 +12,19 @@ namespace XiaoheiDesktopPet;
 public static class Program
 {
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
+    {
+        // First, so that an agent's hook loads no WPF, takes no lock and writes nothing.
+        if (args.Contains(HookRelay.Switch))
+        {
+            HookRelay.Run(args);
+            return;
+        }
+
+        RunPet();
+    }
+
+    private static void RunPet()
     {
         string dataRoot = DataRoot.Resolve(
             AppContext.BaseDirectory,
@@ -52,7 +64,8 @@ public static class Program
             new SoundSynthesizer(audio),
             action => app.Dispatcher.BeginInvoke(action),
             app.Shutdown,
-            runtime => desktopStage = new MainWindow(runtime.World, runtime.Settings, runtime.OpenSettings),
+            runtime => desktopStage = new MainWindow(
+                runtime.World, runtime.Settings, runtime.OpenSettings, runtime.Companion),
             // The window is missing after a launch in Anti-Cheat Safe Mode, where the tray disables what needs it.
             runtime => CreateTrayIcon(runtime, () => desktopStage?.OpenBubbleMenu()),
             runtime => new SettingsWindowHost(runtime));

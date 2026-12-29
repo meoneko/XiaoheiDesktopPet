@@ -50,6 +50,75 @@ dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --
 
 ---
 
+## Theo dõi trợ lý AI (Claude Code, Antigravity)
+
+Pet có thể hiện huy hiệu trạng thái cho các phiên Claude Code và Antigravity dùng file cấu hình đã kết nối, tối đa bốn huy hiệu cùng lúc: đang nghĩ, đang viết mã, chờ duyệt (chỉ Claude Code), xong, lỗi.
+
+### Kết nối
+
+1. Mở **Cài đặt** của pet, tới mục **Claude Code**. Ở đó ghi sẵn file sẽ được sửa: `%USERPROFILE%\.claude\settings.json`, hoặc `settings.json` trong thư mục `CLAUDE_CONFIG_DIR` nếu biến này được đặt.
+2. Bấm **Kết nối**. Pet thêm hook của mình vào file đó và bật việc nhận trạng thái ở mục **Trợ lý AI**. Phiên đang mở thường tự nhận thay đổi; nếu chưa thấy huy hiệu, mở phiên mới.
+
+Muốn tự dán thì bấm **Sao chép đoạn cấu hình**, gộp đoạn đó vào file, rồi tự bật **Nhận trạng thái từ trợ lý AI trên máy này** ở mục **Trợ lý AI**.
+
+Cần Claude Code **2.1.139** trở lên. Phím Esc (ngắt giữa chừng) chỉ được báo từ **2.1.335**; với bản cũ hơn, huy hiệu tự mất sau 3 phút, hoặc 30 phút nếu đang chờ duyệt. Pet đọc phiên bản từ bản cài tìm thấy trong `PATH` mà không chạy nó; bản đi kèm ứng dụng desktop hay tiện ích của IDE không được xét.
+
+### Những gì được gửi
+
+Claude Code khởi động chính file `XiaoheiDesktopPet.exe` với tham số `--hook --source claude-code`. Tiến trình đó chỉ chuyển tiếp bốn thứ tới pet qua `127.0.0.1`: nguồn, mã phiên, tên sự kiện và tên thư mục dự án. Câu hỏi, câu trả lời, lệnh và nội dung file bị bỏ ngay, không gửi đi đâu và không ghi ra đĩa. Hook không bao giờ duyệt hay từ chối thay bạn. Lệnh được cài không chứa token.
+
+### File cấu hình của bạn
+
+- Trước mỗi lần đổi, bản cũ được giữ ngay cạnh file dưới tên `settings.json.<ngày>-<giờ>.bak`. Pet không tự xoá các bản này; chúng có thể chứa khoá API giống như file gốc, hãy xoá khi không cần nữa.
+- Chỉ các mục của pet được thêm hoặc bớt, phần còn lại giữ nguyên từng byte. Một mục rỗng như `"Stop": []` hay `"hooks": {}` được nhận lại nhờ bản sao, nên nếu đã xoá các bản sao thì ngắt kết nối có thể bỏ luôn mục rỗng đó.
+- File không phải JSON hợp lệ, có cấu trúc lạ, đang để chỉ đọc hoặc vừa bị chương trình khác sửa thì được giữ nguyên, và Cài đặt nói rõ lý do.
+
+### Ngắt kết nối
+
+Bấm **Ngắt kết nối** trước khi xoá hoặc chuyển thư mục chứa pet, nếu không Claude Code sẽ báo lỗi hook ở mỗi sự kiện. Nếu đã chuyển thư mục rồi, mở Cài đặt của pet ở chỗ mới và bấm **Sửa đường dẫn**.
+
+---
+
+### Antigravity
+
+Mục **Antigravity** trong Cài đặt dùng cùng các nút và cùng quy tắc giữ file như trên. File được sửa là `%USERPROFILE%\.gemini\config\hooks.json`; theo [tài liệu hook của Antigravity](https://antigravity.google/docs/hooks/), ứng dụng Antigravity, Antigravity IDE và lệnh `agy` cùng đọc file này. Pet thêm một nhóm riêng tên `xiaohei-desktop-pet`, hoặc `xiaohei-desktop-pet-2` nếu tên đó đã có người dùng.
+
+- **Báo được:** đang nghĩ, đang viết mã, xong, lỗi. Huy hiệu tự mất khi Antigravity đưa ra một lý do dừng pet chưa biết mà không kèm lỗi.
+- **Không báo được lúc bạn huỷ lượt:** khi bạn bấm Esc, Antigravity (đã thử với `agy` 1.6.4) không chạy hook nào, nên huy hiệu còn đó tới khi hết hạn. Vì vậy huy hiệu của Antigravity tự mất sau **1 phút** không có tin mới; lượt nào suy nghĩ hay chạy lệnh lâu hơn thế thì huy hiệu tạm mất rồi hiện lại khi có việc mới, và vẫn báo xong như thường.
+- **Không báo được lúc chờ duyệt:** Antigravity không có sự kiện nào cho việc đó, nên không có huy hiệu chờ duyệt và không có chuông. Trong lúc chờ, huy hiệu vẫn ghi đang nghĩ hoặc đang viết mã rồi tự mất sau 1 phút.
+- **Hook chỉ nằm ở `PreInvocation`, `PostToolUse` và `Stop`.** Không có gì ở `PreToolUse`, nơi câu trả lời của hook quyết định việc cho chạy công cụ. Với ba sự kiện kia pet trả về đúng một đối tượng rỗng `{}`: không duyệt, không từ chối, không chèn gì vào cuộc trò chuyện. `Stop` cho phép hook yêu cầu chạy tiếp; pet không bao giờ yêu cầu.
+- **Lệnh nền còn chạy:** khi lượt dừng mà lệnh nền chưa xong, Antigravity coi là chưa xong, nên huy hiệu vẫn ghi đang viết mã và mèo còn gõ theo. Nếu lệnh đó chạy mãi (ví dụ máy chủ phát triển), lượt đó và các lượt sau trong cuộc trò chuyện đều không có chuông xong khi lệnh còn chạy; huy hiệu tự mất sau 1 phút.
+- **Dữ liệu:** pet chỉ chuyển tiếp nguồn, mã phiên, tên sự kiện và tên thư mục đầu tiên của workspace (không có workspace thì tên thư mục đang làm việc). Câu bạn gõ, lệnh, kết quả công cụ và nội dung lỗi bị bỏ ngay.
+- **Đường dẫn của pet:** Antigravity chạy hook qua `cmd.exe`. Đường dẫn có khoảng trắng hoặc ký tự đặc biệt cần `agy` 1.5.8 trở lên (ứng dụng và IDE chưa rõ), nên tốt nhất đặt pet ở thư mục không có chúng. Đường dẫn có dấu `%` hoặc `!` thì pet không cài.
+
+---
+
+### Trợ lý AI điều khiển pet (MCP)
+
+Khi mục **Trợ lý AI** đang bật, cùng máy chủ đó có thêm địa chỉ MCP (Streamable HTTP) `http://127.0.0.1:<cổng>/mcp`, cổng mặc định `27420`. MCP là cách một công cụ AI gọi thêm chức năng từ chương trình khác; ở đây chỉ có hai chức năng bên dưới.
+
+Trong Cài đặt, mỗi công cụ (Claude Code, Antigravity) có hai phần độc lập: **hook** (pet thấy trợ lý đang làm gì) và **MCP** (trợ lý làm mèo vui, để lại ghi chú). Thêm hay gỡ phần này không đụng tới phần kia.
+
+- **Thêm MCP** ghi một mục tên `xiaohei-desktop-pet` vào `mcpServers` và bật máy chủ. Claude Code: `%USERPROFILE%\.claude.json` (hoặc `.claude.json` trong `CLAUDE_CONFIG_DIR`). Antigravity: `%USERPROFILE%\.gemini\config\mcp_config.json`.
+- **Sao chép mục MCP** để tự dán; pet xin Windows không lưu đoạn chép vào lịch sử hay đồng bộ clipboard (chương trình khác vẫn có thể đọc clipboard).
+- **Cập nhật MCP** hiện ra khi bạn đổi cổng, hoặc khi mục đang giữ token khác; chỉ địa chỉ và token được thay.
+- **Gỡ MCP** bỏ đúng mục của pet. Một mục trùng tên mà không phải của pet thì pet không sửa và không gỡ.
+
+**Token nằm ở dạng chữ thường** trong file cấu hình đó và trong các bản cũ `.claude.json.<ngày>-<giờ>.bak` / `mcp_config.json.<ngày>-<giờ>.bak` cạnh nó. Token cho phép gửi trạng thái và ghi chú lên pet, nên đừng chia sẻ hay đưa các file này lên git. Claude Code còn tự giữ bản sao của `.claude.json` trong `%USERPROFILE%\.claude\backups`; bản được lưu lúc đang có mục MCP cũng chứa token. Bản cũ của `.claude.json` còn chứa thông tin tài khoản và trạng thái các dự án của Claude Code; pet không tự xoá bản nào, hãy xoá khi không cần. Muốn token cũ hết hiệu lực thì xoá file `companion-token` trong thư mục dữ liệu rồi mở lại pet.
+
+Claude Code cũng ghi vào `.claude.json` khi đang chạy. Pet kiểm tra lại ngay trước và sau khi ghi và bỏ cuộc nếu file vừa đổi, nhưng khoảng hở rất nhỏ vẫn còn; chắc nhất là đóng Claude Code rồi mới bấm.
+
+Trợ lý làm được hai việc:
+
+- **`set_mood`**: mèo vui (`happy`), thả tim (`love`) hoặc ăn mừng (`celebrate`) trong 6 giây. Chỉ đổi nét mặt và thêm hiệu ứng, không làm mèo nhảy, không đánh thức mèo đang ngủ và không ngắt tư thế gõ phím. Đang che mắt (Privacy Shield) thì vẫn che.
+- **`show_note`**: hiện một ghi chú ngắn hoặc báo một cột mốc (`kind: milestone`) cạnh mèo trong 10 giây. Thẻ luôn có tiêu đề **Trợ lý AI nhắn** hoặc **Trợ lý AI báo cột mốc**, chỉ là chữ thuần, tối đa 140 ký tự, cái mới thay cái cũ. Emoji hiện đơn sắc.
+
+Mỗi loại nhận tối đa một lần trong 2 giây. Trợ lý chỉ nhận lại một câu: đã hiện, pet đang ẩn, gửi quá sớm, pet đang bận, hoặc pet đang đóng. Khi pet đang ẩn (bạn ẩn đi, Chế độ an toàn Anti-Cheat, hoặc Game Guard thấy chỗ của mèo bị che) thì không có gì hiện ra, kể cả về sau.
+
+Trợ lý không đọc được gì qua MCP: không số lần gõ phím, không ứng dụng đang mở, không phiên khác, không cài đặt, không đường dẫn. Công cụ không phát âm thanh, không đổi cài đặt, và ghi chú không được lưu ra đĩa.
+
+---
+
 ## 🛠️ Cấu trúc dự án (để bạn dễ chỉnh sửa)
 
 | Thư mục / File | Vai trò |
@@ -63,6 +132,7 @@ dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --
 | `Services/GlobalKeyboardHook.cs` | Hook bàn phím `WH_KEYBOARD_LL` để pet nhảy theo nhịp gõ phím (không lưu phím). |
 | `Services/SoundSynthesizer.cs` | Chọn âm thanh và kênh (gõ phím, hiệu ứng, cảnh báo); `SoundWaves.cs` tự tổng hợp mẫu âm trong bộ nhớ, `AudioPlayer.cs` trộn và phát qua `waveOut`. |
 | `Services/TrayIconService.cs` | Biểu tượng & menu chuột phải ở Windows System Tray. |
+| `Services/ToolConnector.cs` | Phần chung của việc cài và gỡ hook; `ClaudeCodeConnector.cs` và `AntigravityConnector.cs` lo từng công cụ, `McpConnector.cs` lo mục MCP, `ConfigFile.cs` lo bản sao và ghi an toàn, `JsonText.cs` sửa JSON tại chỗ. |
 | `Services/SkinLoader.cs` | Tự nạp thêm skin từ file `custom_skins.json` đặt cạnh `.exe` nếu có. |
 
 ---

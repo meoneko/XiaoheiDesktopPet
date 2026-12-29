@@ -21,6 +21,7 @@ public sealed class RuntimeCoordinator
     private readonly Func<RuntimeCoordinator, ITrayIcon> _createTrayIcon;
     private readonly Func<RuntimeCoordinator, ISettingsWindow> _createSettingsWindow;
     private readonly PetStudioLauncher _studioLauncher = new();
+    private readonly TypingPose _typingPose = new();
 
     private IDesktopStage? _stage;
     private ITrayIcon? _trayIcon;
@@ -37,6 +38,7 @@ public sealed class RuntimeCoordinator
     public TypingProgress Typing { get; }
     public StageMode StageMode { get; } = StageMode.DesktopOnly;
     public InputLevel InputLevel => _input.Level;
+    public CompanionHub Companion { get; }
 
     public event Action? SkinsChanged;
 
@@ -59,6 +61,7 @@ public sealed class RuntimeCoordinator
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread);
         _guard = new GameGuard(foreground, () => settings.Current.GameGuard);
         _clock = clock;
+        Companion = new CompanionHub(settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, IsPetHidden);
         _packWatcher = packWatcher;
         _postToUiThread = postToUiThread;
         _shutdownApplication = shutdownApplication;
@@ -75,6 +78,7 @@ public sealed class RuntimeCoordinator
             Sound = sound
         };
         World.Sound.Apply(settings.Current);
+        Companion.Sessions.Entered += new CompanionChimes(sound, () => settings.Current.CompanionFinishedChime).Hear;
         _input.ShieldChanged += OnShieldChanged;
         _input.ForegroundChanged += RefreshGuard;
         _input.KeyTyped += OnKeyTyped;
@@ -116,6 +120,7 @@ public sealed class RuntimeCoordinator
 
         _isStopped = true;
         Settings.Changed -= OnSettingsChanged;
+        Companion.Dispose();
         Settings.Dispose();
         Typing.Save();
         Progress.Dispose();
@@ -227,6 +232,11 @@ public sealed class RuntimeCoordinator
         }
 
         World.Sound.Apply(current);
+        if ((current.CompanionServer != previous.CompanionServer) || (current.CompanionPort != previous.CompanionPort))
+        {
+            ApplyCompanion();
+        }
+
         if (current.GameGuard != previous.GameGuard)
         {
             RefreshGuard();
@@ -239,6 +249,10 @@ public sealed class RuntimeCoordinator
 
         _input.Apply(previous, current);
     }
+
+    // It reads no input, so Anti-Cheat Safe Mode leaves it running.
+    private void ApplyCompanion()
+        => Companion.Apply(Settings.Current.CompanionServer, Settings.Current.CompanionPort);
 
     private void ApplySafeMode(bool isOn)
     {
@@ -366,6 +380,7 @@ public sealed class RuntimeCoordinator
 
         _areServicesStarted = true;
         StartObserving();
+        ApplyCompanion();
         _packWatcher.AvailablePacksChanged += OnAvailablePacksChanged;
         _packWatcher.ActivePackReloaded += OnActivePackReloaded;
         _packWatcher.StartWatching();
@@ -398,6 +413,13 @@ public sealed class RuntimeCoordinator
         }
 
         _guard.Tick(now);
+        Companion.Expire();
+        // A hidden window keeps its picture, so it is drawn once more without the note.
+        if (IsPetHidden() && Companion.Cues.Drop())
+        {
+            _stage?.Redraw();
+        }
+
         if (Settings.Current.AntiCheatSafeMode || (_stage is { IsVisible: false }))
         {
             return;
@@ -421,11 +443,24 @@ public sealed class RuntimeCoordinator
         World.CursorPos = cursor;
         _stage.HandlePolledInput(cursor);
         World.Step(dt);
+        _typingPose.Step(World, Companion.Sessions.IsAnyCoding, dt);
+        Companion.Cues.Step(World, now);
         // Only drawing slows down: the world keeps every frame, so nothing in it changes pace.
         if (!_guard.IsStageCovered && _guard.IsFrameDue(now))
         {
             _stage.Redraw();
         }
+    }
+
+    // Every way the user cannot see the pet.
+    private bool IsPetHidden()
+    {
+        if (Settings.Current.AntiCheatSafeMode || (_stage is not { IsVisible: true }) || _guard.IsStageCovered)
+        {
+            return true;
+        }
+
+        return _guard.IsOn && _guard.IsCoveredAt(_stage.ToScreen(new Point(World.MainCat.X, World.MainCat.CenterY)));
     }
 
     private bool TryShowStage()
