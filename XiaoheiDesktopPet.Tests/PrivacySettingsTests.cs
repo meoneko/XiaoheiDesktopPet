@@ -207,6 +207,66 @@ public sealed class PrivacySettingsTests : IDisposable
         });
     }
 
+    [Fact]
+    public void Password_detection_caveat_expander_is_collapsed_by_default()
+    {
+        WithWindow((window, _) =>
+        {
+            Expander caveat = SettingsWindowTree.Named<Expander>(window, SettingLabels.PasswordNoteTitle);
+
+            Assert.False(caveat.IsExpanded);
+        });
+    }
+
+    [Fact]
+    public void Process_list_expanders_are_collapsed_by_default_and_update_count_badges_live()
+    {
+        WithWindow((window, store) =>
+        {
+            Expander protectedCard = SettingsWindowTree.Named<Expander>(window, SettingLabels.ProtectedApps);
+            Expander terminalCard = SettingsWindowTree.Named<Expander>(window, SettingLabels.TerminalApps);
+            Expander officeCard = SettingsWindowTree.Named<Expander>(window, SettingLabels.PasswordStyleOnlyApps);
+
+            Assert.False(protectedCard.IsExpanded);
+            Assert.False(terminalCard.IsExpanded);
+            Assert.False(officeCard.IsExpanded);
+
+            TextBlock protectedBadge = SettingsWindowTree.Named<TextBlock>(
+                protectedCard, $"Số lượng: {SettingLabels.ProtectedApps}");
+            TextBlock terminalBadge = SettingsWindowTree.Named<TextBlock>(
+                terminalCard, $"Số lượng: {SettingLabels.TerminalApps}");
+            TextBlock officeBadge = SettingsWindowTree.Named<TextBlock>(
+                officeCard, $"Số lượng: {SettingLabels.PasswordStyleOnlyApps}");
+
+            int initialProtected = DefaultApps.Protected.Names.Count;
+            Assert.Equal(SettingLabels.AppCount(initialProtected), protectedBadge.Text);
+            Assert.Equal(SettingLabels.AppCount(DefaultApps.Terminals.Names.Count), terminalBadge.Text);
+            Assert.Equal(SettingLabels.AppCount(DefaultApps.PasswordStyleOnly.Names.Count), officeBadge.Text);
+
+            TextBox entry = SettingsWindowTree.Named<TextBox>(
+                protectedCard, "Tên tiến trình thêm vào: " + SettingLabels.ProtectedApps);
+            entry.Text = "vault.exe";
+            Click(SettingsWindowTree.Named<Button>(protectedCard, "Thêm vào " + SettingLabels.ProtectedApps));
+            StaThread.Pump();
+            Assert.Equal(SettingLabels.AppCount(initialProtected + 1), protectedBadge.Text);
+
+            ListBox list = SettingsWindowTree.Named<ListBox>(protectedCard, SettingLabels.ProtectedApps);
+            list.SelectedItem = "vault";
+            Click(SettingsWindowTree.Named<Button>(protectedCard, "Bỏ khỏi " + SettingLabels.ProtectedApps));
+            StaThread.Pump();
+            Assert.Equal(SettingLabels.AppCount(initialProtected), protectedBadge.Text);
+
+            store.Update(s => s with { ProtectedApps = new AppList(Array.Empty<string>()) });
+            StaThread.Pump();
+            Assert.Equal(SettingLabels.AppCount(0), protectedBadge.Text);
+
+            Click(SettingsWindowTree.Named<Button>(
+                protectedCard, "Khôi phục mặc định: " + SettingLabels.ProtectedApps));
+            StaThread.Pump();
+            Assert.Equal(SettingLabels.AppCount(initialProtected), protectedBadge.Text);
+        });
+    }
+
     private SettingsStore OpenStore() => new(_dataRoot.Path, new ManualDebounceScheduler());
 
     private static SettingsViewModel OpenViewModel(SettingsStore store)

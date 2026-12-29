@@ -223,5 +223,25 @@ public sealed class CompanionSettingsTests : IDisposable
         });
     }
 
+    [Fact]
+    public void Port_and_security_details_start_collapsed_inside_an_expander()
+    {
+        StaThread.Run(() =>
+        {
+            using SettingsStore store = OpenStore();
+            using var model = new CompanionViewModel(store, _rig.Hub);
+            var section = new CompanionSectionView(model);
+            StaThread.Pump();
+
+            Expander portExpander = SettingsWindowTree.Named<Expander>(section, "Cấu hình cổng & bảo mật");
+            Assert.False(portExpander.IsExpanded);
+
+            TextBox portBox = SettingsWindowTree.Named<TextBox>((DependencyObject)portExpander.Content, SettingLabels.CompanionPort);
+            Button apply = SettingsWindowTree.Named<Button>((DependencyObject)portExpander.Content, SettingLabels.CompanionApplyPort);
+            Assert.Equal("27420", portBox.Text);
+            Assert.NotNull(apply);
+        });
+    }
+
     private SettingsStore OpenStore() => new(_rig.DataRoot.Path, new ManualDebounceScheduler());
 }

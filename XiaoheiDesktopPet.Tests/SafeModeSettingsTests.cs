@@ -2,10 +2,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.UI.Theme;
 using Xunit;
 using Drawing = System.Drawing;
 
@@ -78,6 +81,33 @@ public sealed class SafeModeSettingsTests : IDisposable
             .Count(i => pet.GetPixel(i % pet.Width, i / pet.Width) != safe.GetPixel(i % pet.Width, i / pet.Width));
 
         Assert.True(changed > pixels / 2);
+    }
+
+    [Fact]
+    public void Anti_cheat_safe_mode_renders_in_a_visible_amber_warning_card()
+    {
+        StaThread.Run(() =>
+        {
+            using SettingsStore store = OpenStore();
+            using var model = new SettingsViewModel(
+                store, () => new[] { new PetSkin() }, () => new PetSkin(), new FakeProcessStarter(), () => { });
+            using var progress = new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler());
+            using var typing = new TypingViewModel(
+                new TypingProgress(progress, new FakeTimeProvider()), progress.LoadOutcome);
+            var window = new SettingsWindow(model, typing, IdleCompanion.For(store));
+            StaThread.Pump();
+
+            Border card = SettingsWindowTree.Named<Border>(window, SettingLabels.SafeMode);
+            var warningBg = (SolidColorBrush)window.FindResource(FluentThemeKeys.WarningBackgroundBrush);
+            var warningBorder = (SolidColorBrush)window.FindResource(FluentThemeKeys.WarningBorderBrush);
+
+            Assert.Equal(warningBg.Color, ((SolidColorBrush)card.Background).Color);
+            Assert.Equal(warningBorder.Color, ((SolidColorBrush)card.BorderBrush).Color);
+            Assert.NotNull(SettingsWindowTree.Named<CheckBox>(card, SettingLabels.SafeModeSwitch));
+            Assert.Contains(
+                SettingsWindowTree.Descendants(card).OfType<TextBlock>(),
+                block => block.Text == SettingLabels.SafeModeNote);
+        });
     }
 
     private SettingsStore OpenStore() => new(_dataRoot.Path, new ManualDebounceScheduler());

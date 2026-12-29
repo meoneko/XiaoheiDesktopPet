@@ -5,11 +5,32 @@ namespace XiaoheiDesktopPet.UI;
 public static class SettingLabels
 {
     public const string Settings = "Cài đặt";
+    public const string CategoryAppearance = "Ngoại hình";
+    public const string CategoryDisplayAndInteraction = "Hiển thị & Tương tác";
+    public const string CategorySound = "Âm thanh";
+    public const string CategoryPrivacyAndSafety = "Riêng tư & An toàn";
+    public const string CategoryAiCompanion = "Trợ lý AI";
+    public const string CategoryDataAndSystem = "Dữ liệu & Hệ thống";
+    public const string SearchPlaceholder = "Tìm cài đặt...";
+    public const string SearchInputName = "Tìm cài đặt";
+    public const string SearchClear = "Xóa tìm kiếm";
+    public const string SearchNoResults = "Không tìm thấy cài đặt phù hợp";
+    public const string PrivacyStatusDotName = "Trạng thái Riêng tư & An toàn";
+    public const string CompanionStatusDotName = "Trạng thái Trợ lý AI";
+    public const string PrivacyStatusActiveTooltip = "Lá chắn riêng tư hoặc Chế độ an toàn Anti-Cheat đang bật";
+    public const string QuickDisableSafeMode = "Tắt chế độ an toàn";
+    public const string SafeModeBannerTitle = "Chế độ an toàn Anti-Cheat đang bật";
+    public const string SafeModeBannerBody = " — mèo đang ẩn và ngừng đọc bàn phím, chuột.";
     public const string Skin = "Đổi Skin / Màu lông";
     public const string MiniCount = "Số lượng bé nhỏ (3–12)";
     public const string Sound = "Âm thanh";
     public const string TraySound = "Âm thanh gõ phím & hiệu ứng";
     public const string SoundTheme = "Bộ âm gõ phím";
+    public const string SoundThemeSubtitle = "Chọn chất âm khi mèo phản ứng theo nhịp gõ.";
+    public const string ChannelVolumes = "Âm lượng theo kênh";
+    public const string ChannelVolumesSubtitle = "Bấm biểu tượng loa để tắt/mở tiếng nhanh từng kênh.";
+    public const string AlertTestTitle = "Kiểm tra âm cảnh báo";
+    public const string AlertTestDescription = "Dùng cho chuông Trợ lý AI khi làm xong hoặc chờ duyệt.";
     public const string TypingChannel = "gõ phím";
     public const string EffectsChannel = "hiệu ứng";
     public const string AlertChannel = "cảnh báo";
@@ -23,6 +44,10 @@ public static class SettingLabels
     public const string MuteTypingAndEffects = "Tắt tiếng gõ phím & hiệu ứng";
     public const string KeyboardReaction = "Phản ứng khi gõ phím";
     public const string ManualShield = "Che mắt mèo (lá chắn riêng tư)";
+    public const string ManualShieldSummary =
+        "Tạm ngừng phản ứng, âm gõ phím và đếm phím. Tự động bật khi ở ô mật khẩu hoặc ứng dụng được bảo vệ.";
+    public const string PasswordNoteTitle = "Lưu ý nhận diện ô mật khẩu";
+    public const string AdvancedAppLists = "Danh sách ứng dụng nâng cao";
     public const string ShieldByHand = "Đang che mắt: bạn đã bật lá chắn";
     public const string ShieldByApp = "Đang che mắt: ứng dụng được bảo vệ";
     public const string ShieldByPassword = "Đang che mắt: ô mật khẩu";
@@ -86,6 +111,8 @@ public static class SettingLabels
     public static string CompanionSessionCount(int count) => $"Số phiên đang theo dõi: {count}";
 
     public static string MiniCountValue(int count) => $"{count} bé";
+
+    public static string AppCount(int count) => $"{count} ứng dụng";
 
     public static string MuteChannel(string channel) => $"Tắt tiếng {channel}";
 
