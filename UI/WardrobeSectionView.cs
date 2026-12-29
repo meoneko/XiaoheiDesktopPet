@@ -11,6 +11,8 @@ public sealed class WardrobeSectionView : GroupBox
     public WardrobeSectionView(WardrobeViewModel model)
     {
         _model = model;
+        // The card style is keyed to the base type, which a derived control does not get by itself.
+        SetResourceReference(StyleProperty, typeof(GroupBox));
         Header = SettingLabels.Wardrobe;
         Fill();
         model.CatChanged += Fill;

@@ -121,7 +121,9 @@ public sealed class WardrobeTests : IDisposable
 
             StackPanel page = SettingsWindowTree.Named<StackPanel>(window, "Trang: Hiển thị & Tương tác");
             Assert.Equal(Visibility.Visible, page.Visibility);
-            Assert.Single(SettingsWindowTree.Descendants(page).OfType<WardrobeSectionView>());
+            WardrobeSectionView section = Assert.Single(
+                SettingsWindowTree.Descendants(page).OfType<WardrobeSectionView>());
+            Assert.Same(window.FindResource(typeof(GroupBox)), section.Style);
         });
     }
 
