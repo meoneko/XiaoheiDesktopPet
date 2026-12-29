@@ -15,4 +15,5 @@ public sealed record ConnectorSnapshot(ConnectorState State)
     // The command needs quotes, which not every version of a tool may get right.
     public bool HasQuotedPath { get; init; }
     public string? OtherExe { get; init; }
+    public bool HasOtherToken { get; init; }
 }

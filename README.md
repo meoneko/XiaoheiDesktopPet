@@ -94,7 +94,18 @@ Mục **Antigravity** trong Cài đặt dùng cùng các nút và cùng quy tắ
 
 ### Trợ lý AI điều khiển pet (MCP)
 
-Khi mục **Trợ lý AI** đang bật, cùng máy chủ đó có thêm địa chỉ MCP (Streamable HTTP) `http://127.0.0.1:<cổng>/mcp`, cổng mặc định `27420`. Mỗi yêu cầu phải kèm `Authorization: Bearer <token>`, token nằm trong file `companion-token` ở thư mục dữ liệu của pet. Cài đặt chưa có nút kết nối phần này; muốn dùng thì tự khai báo trong công cụ. Token đó cho phép gửi trạng thái và ghi chú lên pet, nên đừng chép nó vào file được đưa lên git.
+Khi mục **Trợ lý AI** đang bật, cùng máy chủ đó có thêm địa chỉ MCP (Streamable HTTP) `http://127.0.0.1:<cổng>/mcp`, cổng mặc định `27420`. MCP là cách một công cụ AI gọi thêm chức năng từ chương trình khác; ở đây chỉ có hai chức năng bên dưới.
+
+Trong Cài đặt, mỗi công cụ (Claude Code, Antigravity) có hai phần độc lập: **hook** (pet thấy trợ lý đang làm gì) và **MCP** (trợ lý làm mèo vui, để lại ghi chú). Thêm hay gỡ phần này không đụng tới phần kia.
+
+- **Thêm MCP** ghi một mục tên `xiaohei-desktop-pet` vào `mcpServers` và bật máy chủ. Claude Code: `%USERPROFILE%\.claude.json` (hoặc `.claude.json` trong `CLAUDE_CONFIG_DIR`). Antigravity: `%USERPROFILE%\.gemini\config\mcp_config.json`.
+- **Sao chép mục MCP** để tự dán; pet xin Windows không lưu đoạn chép vào lịch sử hay đồng bộ clipboard (chương trình khác vẫn có thể đọc clipboard).
+- **Cập nhật MCP** hiện ra khi bạn đổi cổng, hoặc khi mục đang giữ token khác; chỉ địa chỉ và token được thay.
+- **Gỡ MCP** bỏ đúng mục của pet. Một mục trùng tên mà không phải của pet thì pet không sửa và không gỡ.
+
+**Token nằm ở dạng chữ thường** trong file cấu hình đó và trong các bản cũ `.claude.json.<ngày>-<giờ>.bak` / `mcp_config.json.<ngày>-<giờ>.bak` cạnh nó. Token cho phép gửi trạng thái và ghi chú lên pet, nên đừng chia sẻ hay đưa các file này lên git. Bản cũ của `.claude.json` còn chứa thông tin tài khoản và trạng thái các dự án của Claude Code; pet không tự xoá bản nào, hãy xoá khi không cần. Muốn token cũ hết hiệu lực thì xoá file `companion-token` trong thư mục dữ liệu rồi mở lại pet.
+
+Claude Code cũng ghi vào `.claude.json` khi đang chạy. Pet kiểm tra lại ngay trước và sau khi ghi và bỏ cuộc nếu file vừa đổi, nhưng khoảng hở rất nhỏ vẫn còn; chắc nhất là đóng Claude Code rồi mới bấm.
 
 Trợ lý làm được hai việc:
 
@@ -120,7 +131,7 @@ Trợ lý không đọc được gì qua MCP: không số lần gõ phím, khôn
 | `Services/GlobalKeyboardHook.cs` | Hook bàn phím `WH_KEYBOARD_LL` để pet nhảy theo nhịp gõ phím (không lưu phím). |
 | `Services/SoundSynthesizer.cs` | Chọn âm thanh và kênh (gõ phím, hiệu ứng, cảnh báo); `SoundWaves.cs` tự tổng hợp mẫu âm trong bộ nhớ, `AudioPlayer.cs` trộn và phát qua `waveOut`. |
 | `Services/TrayIconService.cs` | Biểu tượng & menu chuột phải ở Windows System Tray. |
-| `Services/ToolConnector.cs` | Phần chung của việc cài và gỡ hook; `ClaudeCodeConnector.cs` và `AntigravityConnector.cs` lo từng công cụ, `ConfigFile.cs` lo bản sao và ghi an toàn, `JsonText.cs` sửa JSON tại chỗ. |
+| `Services/ToolConnector.cs` | Phần chung của việc cài và gỡ hook; `ClaudeCodeConnector.cs` và `AntigravityConnector.cs` lo từng công cụ, `McpConnector.cs` lo mục MCP, `ConfigFile.cs` lo bản sao và ghi an toàn, `JsonText.cs` sửa JSON tại chỗ. |
 | `Services/SkinLoader.cs` | Tự nạp thêm skin từ file `custom_skins.json` đặt cạnh `.exe` nếu có. |
 
 ---

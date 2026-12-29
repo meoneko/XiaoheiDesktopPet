@@ -41,21 +41,26 @@ public sealed class AntigravityConnector : ToolConnector
     public static AntigravityConnector ForThisUser()
     {
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string data = Path.Combine(profile, DataName);
         return new AntigravityConnector(
             ConfigDirectoryFrom(profile),
             Environment.ProcessPath ?? string.Empty,
-            new[]
-            {
-                Path.Combine(local, "Programs", "antigravity", "Antigravity.exe"),
-                Path.Combine(local, "Programs", "Antigravity IDE", "Antigravity IDE.exe"),
-                Path.Combine(local, "agy", "bin", "agy.exe"),
-                Path.Combine(data, "antigravity"),
-                Path.Combine(data, "antigravity-cli"),
-                Path.Combine(data, "antigravity-ide")
-            },
+            InstallTraces(profile),
             TimeProvider.System);
+    }
+
+    internal static IReadOnlyList<string> InstallTraces(string profile)
+    {
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string data = Path.Combine(profile, DataName);
+        return new[]
+        {
+            Path.Combine(local, "Programs", "antigravity", "Antigravity.exe"),
+            Path.Combine(local, "Programs", "Antigravity IDE", "Antigravity IDE.exe"),
+            Path.Combine(local, "agy", "bin", "agy.exe"),
+            Path.Combine(data, "antigravity"),
+            Path.Combine(data, "antigravity-cli"),
+            Path.Combine(data, "antigravity-ide")
+        };
     }
 
     // Null rather than a folder that depends on where the pet was started.

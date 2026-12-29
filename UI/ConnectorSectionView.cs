@@ -25,14 +25,14 @@ public sealed class ConnectorSectionView : StackPanel
     public ConnectorSectionView(ConnectorViewModel model)
     {
         _model = model;
-        _connect = SettingsWindow.BuildButton(ConnectorLabels.Connect, () => _ = _model.ConnectAsync());
-        _disconnect = SettingsWindow.BuildButton(ConnectorLabels.Disconnect, () => _ = _model.DisconnectAsync());
-        _copy = SettingsWindow.BuildButton(ConnectorLabels.Copy, () => _ = _model.CopyAsync());
+        _connect = SettingsWindow.BuildButton(model.ConnectText, () => _ = _model.ConnectAsync());
+        _disconnect = SettingsWindow.BuildButton(model.DisconnectText, () => _ = _model.DisconnectAsync());
+        _copy = SettingsWindow.BuildButton(model.CopyText, () => _ = _model.CopyAsync());
         _state.FontWeight = FontWeights.Bold;
         AutomationProperties.SetLiveSetting(_state, AutomationLiveSetting.Polite);
         AutomationProperties.SetLiveSetting(_server, AutomationLiveSetting.Assertive);
         AutomationProperties.SetLiveSetting(_message, AutomationLiveSetting.Assertive);
-        AutomationProperties.SetName(_path, ConnectorLabels.FileName);
+        AutomationProperties.SetName(_path, model.FileLabel);
 
         var buttons = new WrapPanel();
         foreach (Button button in new[] { _connect, _disconnect, _copy })
@@ -41,11 +41,21 @@ public sealed class ConnectorSectionView : StackPanel
             buttons.Children.Add(button);
         }
 
+        TextBlock heading = SettingsWindow.BuildNote(model.Heading);
+        heading.FontWeight = FontWeights.Bold;
+        heading.TextDecorations = TextDecorations.Underline;
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+        Children.Add(heading);
         Children.Add(_state);
         Children.Add(_server);
         Children.Add(SettingsWindow.BuildNote(model.Reports));
-        Children.Add(SettingsWindow.BuildNote(ConnectorLabels.FileName));
+        Children.Add(SettingsWindow.BuildNote(model.FileLabel));
         Children.Add(_path);
+        if (model.Warning is string warning)
+        {
+            Children.Add(SettingsWindow.BuildNote(warning));
+        }
+
         Children.Add(buttons);
         Children.Add(_message);
         Children.Add(_notes);

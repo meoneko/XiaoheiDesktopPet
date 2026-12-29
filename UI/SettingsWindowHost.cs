@@ -39,13 +39,17 @@ public sealed class SettingsWindowHost : ISettingsWindow
             () => _runtime.World.Sound.PlayAlert());
         var typing = new TypingViewModel(_runtime.Typing, _runtime.Progress.LoadOutcome);
         var companion = new CompanionViewModel(_runtime.Settings, _runtime.Companion);
-        ConnectorViewModel[] connectors = new ToolConnector[]
-            {
-                ClaudeCodeConnector.ForThisUser(),
-                AntigravityConnector.ForThisUser()
-            }
-            .Select(tool => new ConnectorViewModel(tool, _runtime.Settings, _runtime.Companion, Clipboard.SetText))
-            .ToArray();
+        string dataRoot = _runtime.Settings.DataRoot;
+        int Port() => _runtime.Settings.Current.CompanionPort;
+        ConnectorViewModel Row(ToolConnector tool, Action<string> copy)
+            => new(tool, _runtime.Settings, _runtime.Companion, copy);
+        ConnectorViewModel[] connectors =
+        {
+            Row(ClaudeCodeConnector.ForThisUser(), Clipboard.SetText),
+            Row(ClaudeCodeMcpConnector.ForThisUser(dataRoot, Port), SecretClipboard.SetText),
+            Row(AntigravityConnector.ForThisUser(), Clipboard.SetText),
+            Row(AntigravityMcpConnector.ForThisUser(dataRoot, Port), SecretClipboard.SetText)
+        };
         var window = new SettingsWindow(model, typing, companion, connectors);
         // Windows can refuse to activate a new window, and a file may be edited while this one stays open.
         // Each row reads on its own, so a slow disk under one tool does not hold up the other.
