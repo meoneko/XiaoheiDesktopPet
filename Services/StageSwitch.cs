@@ -13,6 +13,7 @@ internal sealed class StageSwitch
     private readonly TimeProvider _time;
     private readonly Func<IDesktopStage?> _createDesktop;
     private readonly Func<IDeskStage?> _createDesk;
+    private readonly Func<PetSkin> _skin;
     private readonly Action<Action> _postToUiThread;
     private readonly Action _raiseStages;
     private readonly Action<string, string?> _notify;
@@ -32,6 +33,7 @@ internal sealed class StageSwitch
         TimeProvider time,
         Func<IDesktopStage?> createDesktop,
         Func<IDeskStage?> createDesk,
+        Func<PetSkin> skin,
         Action<Action> postToUiThread,
         Action raiseStages,
         Action<string, string?> notify)
@@ -40,6 +42,7 @@ internal sealed class StageSwitch
         _time = time;
         _createDesktop = createDesktop;
         _createDesk = createDesk;
+        _skin = skin;
         _postToUiThread = postToUiThread;
         _raiseStages = raiseStages;
         _notify = notify;
@@ -117,6 +120,9 @@ internal sealed class StageSwitch
         Ready();
     }
 
+    // The skin files can change under the same skin.
+    public void RefreshSkin() => _bridge?.SendSettings();
+
     public void Close()
     {
         _isDeskAllowed = false;
@@ -142,7 +148,7 @@ internal sealed class StageSwitch
         }
 
         Desk = desk;
-        _bridge = new HostBridge(_settings, desk.Post);
+        _bridge = new HostBridge(_settings, _skin, desk.Post);
         desk.MessageReceived += _bridge.Receive;
         desk.Open(
             () =>

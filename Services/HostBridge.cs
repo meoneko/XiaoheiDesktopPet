@@ -15,11 +15,13 @@ public sealed class HostBridge : IDisposable
     private const string UnknownVersionReason = "unknown_version";
 
     private readonly SettingsStore _settings;
+    private readonly Func<PetSkin> _skin;
     private readonly Action<string> _send;
 
-    public HostBridge(SettingsStore settings, Action<string> send)
+    public HostBridge(SettingsStore settings, Func<PetSkin> skin, Action<string> send)
     {
         _settings = settings;
+        _skin = skin;
         _send = send;
         settings.Changed += OnSettingsChanged;
     }
@@ -50,8 +52,6 @@ public sealed class HostBridge : IDisposable
         }
         else
         {
-            // From the first use on, the desk cat no longer follows the 2D skin.
-            _settings.Update(settings => settings with { DeskCat = settings.DeskCatId });
             SendSettings();
         }
     }
@@ -84,14 +84,41 @@ public sealed class HostBridge : IDisposable
 
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
-        if (current.DeskCatId != previous.DeskCatId)
+        if (current.SkinId != previous.SkinId)
         {
             SendSettings();
         }
     }
 
-    private void SendSettings()
-        => Send(SettingsSyncType, new JsonObject { ["cat"] = _settings.Current.DeskCatId });
+    public void SendSettings()
+        => Send(SettingsSyncType, new JsonObject { ["skin"] = Describe(_skin()) });
+
+    private static JsonObject Describe(PetSkin skin)
+    {
+        var description = new JsonObject
+        {
+            ["id"] = skin.Id,
+            ["name"] = skin.Name,
+            ["fur"] = Hex(skin.BodyColor),
+            ["innerEar"] = Hex(skin.InnerEarColor),
+            ["pupil"] = Hex(skin.PupilColor),
+            ["blush"] = Hex(skin.BlushColor)
+        };
+        if (skin.HasTabbyStripes)
+        {
+            description["stripe"] = Hex(skin.StripeColor);
+        }
+
+        if (skin.HasCalicoPatches)
+        {
+            description["patchA"] = Hex(skin.PatchColorA);
+            description["patchB"] = Hex(skin.PatchColorB);
+        }
+
+        return description;
+    }
+
+    private static string Hex(Color color) => $"#{color.R:x2}{color.G:x2}{color.B:x2}";
 
     private void Refuse(string reason, string type)
         => Send(ErrorType, new JsonObject { ["reason"] = reason, ["type"] = type });

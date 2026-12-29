@@ -1,7 +1,6 @@
 import './desk.css';
 import { KuroCatEngine3D } from '../kurocat/src/catEngine3d';
 import { DEFAULT_CAT_NAME_TAG } from '../kurocat/src/catNameTag';
-import { findDeskCat } from './deskCats';
 import { connectHostBridge } from './hostBridge';
 
 declare global {
@@ -22,9 +21,8 @@ addEventListener('resize', () => engine.resize());
 
 connectHostBridge(window.chrome.webview, {
   onSettings({ cat }) {
-    const skin = findDeskCat(cat)!;
-    engine.setCatSkin(skin);
-    engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: skin.name, withBell: true });
+    engine.setCatSkin(cat);
+    engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
     engine.resize();
     engine.start();
   },

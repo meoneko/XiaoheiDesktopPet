@@ -41,5 +41,4 @@ followed the missing yowl.
 | 7 | `knittingState.ts` | Loading gives the defaults and saving does nothing | No `localStorage`; the host owns persistence, and knitting arrives with a later milestone |
 | 8 | `catEngine3d.ts`, `furShader3d.ts` | Remove Chinese quotes from comments, most of them inside shader source strings | Those in shader strings ship in the bundle |
 
-The engine still compares skin ids with `naiwa` and `dafeiyu`. No skin with either id can reach
-it, and no model, picture, sound or code of those characters is bundled.
+The engine still compares skin ids with `naiwa` and `dafeiyu`. Our skin ids never equal either, and no model, picture, sound or code of those characters is bundled.
