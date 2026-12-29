@@ -103,7 +103,7 @@ Trong Cài đặt, mỗi công cụ (Claude Code, Antigravity) có hai phần đ
 - **Cập nhật MCP** hiện ra khi bạn đổi cổng, hoặc khi mục đang giữ token khác; chỉ địa chỉ và token được thay.
 - **Gỡ MCP** bỏ đúng mục của pet. Một mục trùng tên mà không phải của pet thì pet không sửa và không gỡ.
 
-**Token nằm ở dạng chữ thường** trong file cấu hình đó và trong các bản cũ `.claude.json.<ngày>-<giờ>.bak` / `mcp_config.json.<ngày>-<giờ>.bak` cạnh nó. Token cho phép gửi trạng thái và ghi chú lên pet, nên đừng chia sẻ hay đưa các file này lên git. Bản cũ của `.claude.json` còn chứa thông tin tài khoản và trạng thái các dự án của Claude Code; pet không tự xoá bản nào, hãy xoá khi không cần. Muốn token cũ hết hiệu lực thì xoá file `companion-token` trong thư mục dữ liệu rồi mở lại pet.
+**Token nằm ở dạng chữ thường** trong file cấu hình đó và trong các bản cũ `.claude.json.<ngày>-<giờ>.bak` / `mcp_config.json.<ngày>-<giờ>.bak` cạnh nó. Token cho phép gửi trạng thái và ghi chú lên pet, nên đừng chia sẻ hay đưa các file này lên git. Claude Code còn tự giữ bản sao của `.claude.json` trong `%USERPROFILE%\.claude\backups`; bản được lưu lúc đang có mục MCP cũng chứa token. Bản cũ của `.claude.json` còn chứa thông tin tài khoản và trạng thái các dự án của Claude Code; pet không tự xoá bản nào, hãy xoá khi không cần. Muốn token cũ hết hiệu lực thì xoá file `companion-token` trong thư mục dữ liệu rồi mở lại pet.
 
 Claude Code cũng ghi vào `.claude.json` khi đang chạy. Pet kiểm tra lại ngay trước và sau khi ghi và bỏ cuộc nếu file vừa đổi, nhưng khoảng hở rất nhỏ vẫn còn; chắc nhất là đóng Claude Code rồi mới bấm.
 
