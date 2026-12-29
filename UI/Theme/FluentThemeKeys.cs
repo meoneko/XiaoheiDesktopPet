@@ -38,4 +38,7 @@ public static class FluentThemeKeys
     public const string SelectableCardRadioStyle = "Fluent.SelectableCardRadioStyle";
     public const string MuteToggleButtonStyle = "Fluent.MuteToggleButtonStyle";
     public const string FocusVisualStyle = "Fluent.FocusVisualStyle";
+    public const string SkinCardRadioStyle = "Fluent.SkinCardRadioStyle";
+    public const string IllustrationCardRadioStyle = "Fluent.IllustrationCardRadioStyle";
+    public const string SegmentedRadioStyle = "Fluent.SegmentedRadioStyle";
 }
