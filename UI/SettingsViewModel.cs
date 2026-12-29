@@ -25,6 +25,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<SettingChoice> MenuStyles { get; }
     public IReadOnlyList<SettingChoice> StageModes { get; }
     public bool IsDeskUntried { get; }
+    public WardrobeViewModel Wardrobe { get; }
     public IReadOnlyList<SettingChoice> ScreenSpans { get; }
     public IReadOnlyList<SettingChoice> TaskbarPositions { get; }
     public IReadOnlyList<SoundChannelSetting> Channels { get; }
@@ -121,6 +122,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _processStarter = processStarter;
         _skinThumbnailProvider = skinThumbnailProvider ?? ResolveDefaultSkinThumbnail;
 
+        Wardrobe = new WardrobeViewModel(settings, skinOnScreen);
         _listedSkins = ListSkins();
         Skins = BuildSkinChoices();
         SoundThemes = new[]
@@ -297,6 +299,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         ProtectedApps.Refresh();
         PasswordStyleOnlyApps.Refresh();
 
+        Wardrobe.Refresh();
         RefreshChoices(
             Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions).Concat(StageModes));
     }

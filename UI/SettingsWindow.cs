@@ -194,6 +194,7 @@ public sealed class SettingsWindow : Window
             SettingsCategory.DisplayAndInteraction,
             "che do hien thi meo 2d meo 3d ca hai",
             () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.StageModeTitle)));
+        RegisterSearchEntry(WardrobeSectionView.SearchEntry(page));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.Desk,
             SettingLabels.CategoryDisplayAndInteraction,

@@ -1,6 +1,7 @@
 import './desk.css';
 import { KuroCatEngine3D } from '../kurocat/src/catEngine3d';
 import { DEFAULT_CAT_NAME_TAG } from '../kurocat/src/catNameTag';
+import { AccessoryStage3D } from '../kurocat/src/wardrobeAccessories';
 import { hitZone } from './deskHitTest';
 import { connectHostBridge } from './hostBridge';
 
@@ -15,18 +16,21 @@ const engine = new KuroCatEngine3D(canvas, { embedded: false });
 engine.showKeyBubbles = false;
 engine.setRenderStyle('3d');
 engine.setPurrAllowed(false);
-engine.setCollar('red');
 engine.setKeyboardConfig('65', 'cat');
 // Knitting keeps the cat awake, at many times the CPU of a sleeping one.
 engine.setKnittingEnabled(false);
 addEventListener('resize', () => engine.resize());
 
+const wardrobe = new AccessoryStage3D(engine);
 let isShown = false;
 const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
 
 const bridge = connectHostBridge(window.chrome.webview, {
-  onSettings({ cat }) {
+  onSettings({ cat, loadout }) {
     engine.setCatSkin(cat);
+    wardrobe.apply(loadout);
+    // The wardrobe takes the collar off; the bell stays unless something else is worn at the neck.
+    engine.setCollar(loadout.neck ? 'none' : 'red');
     engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
     engine.resize();
     engine.start();

@@ -1,3 +1,4 @@
+using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
 namespace XiaoheiDesktopPet.UI;
@@ -79,6 +80,21 @@ public static class SettingLabels
     public const string DeskShortcutTaken =
         "Ứng dụng khác đang giữ phím " + DeskShortcut.Keys + " nên phím này chưa dùng được. Hãy khóa và mở khóa " +
         "ở đây hoặc ở biểu tượng khay hệ thống.";
+    public const string Wardrobe = "Tủ đồ của mèo 3D";
+    public const string OpenWardrobe = "Mở tủ đồ";
+    public const string WearNothing = "Không";
+    public static readonly IReadOnlyList<(WardrobeSlot Slot, string Name)> WardrobeSlots = new[]
+    {
+        (WardrobeSlot.Head, "Trên đầu"),
+        (WardrobeSlot.Face, "Trên mặt"),
+        (WardrobeSlot.Neck, "Ở cổ"),
+        (WardrobeSlot.Headset, "Tai nghe")
+    };
+
+    public static string WardrobeNote(string catName) => $"Trang phục riêng của {catName}.";
+
+    public static string ComingSoon(string itemName) => $"{itemName} - Sắp có";
+
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";
     public const string RadialCatWheel = "Vòng tròn game (Radial Cat Wheel)";

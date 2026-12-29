@@ -27,6 +27,13 @@ public sealed class SettingsWindowHost : ISettingsWindow
         _window.Activate();
     }
 
+    public void OpenWardrobe()
+    {
+        Open();
+        // Open always leaves a window behind.
+        WardrobeSectionView.ShowIn(_window!);
+    }
+
     public void Close() => _window?.Close();
 
     private SettingsWindow CreateWindow()
