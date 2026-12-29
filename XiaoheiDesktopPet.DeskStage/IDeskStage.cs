@@ -16,6 +16,9 @@ public interface IDeskStage
     // Zero while there is no window.
     nint Handle { get; }
 
+    // Where the window is, in the coordinates of the calling thread; null until it shows its page.
+    Rectangle? Bounds { get; }
+
     // Known once the stage has opened.
     bool IsLockShortcutTaken { get; }
 

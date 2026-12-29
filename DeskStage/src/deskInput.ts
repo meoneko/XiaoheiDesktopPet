@@ -2,6 +2,8 @@
 const NEUTRAL_KEY = 0;
 // F and J, taken in turn, so that both paws type and neither says what the user typed.
 const STAND_INS = [0x46, 0x4a];
+// The keyboard does not come back between two words of the user's own typing.
+const USER_PAUSE_MS = 2000;
 
 export type DeskInputEvent =
   | { kind: 'key'; key: number; down: boolean }
@@ -18,12 +20,21 @@ export interface TypingCat {
   onGlobalMouseMove(x: number, y: number): void;
 }
 
-export function createDeskInput(cat: TypingCat, hasKey: (vk: number) => boolean = () => true) {
+export function createDeskInput(
+  cat: TypingCat,
+  hasKey: (vk: number) => boolean = () => true,
+  now: () => number = () => performance.now(),
+) {
   const keys = new Set<number>();
   const buttons = new Set<string>();
   const standing: number[] = [];
   const stoodIn = new Map<number, number>();
   let turn = 0;
+  let isAgentCoding = false;
+  let isShielded = false;
+  let userTypedAt = -Infinity;
+  let agentKey: number | undefined;
+
   const nextStandIn = () => STAND_INS[turn++ % STAND_INS.length];
 
   // The engine ignores a key its board does not have, so a fixed key types in its place.
@@ -38,6 +49,13 @@ export function createDeskInput(cat: TypingCat, hasKey: (vk: number) => boolean 
       stoodIn.delete(key);
     }
     return vk;
+  };
+
+  const releaseAgent = () => {
+    if (agentKey !== undefined) {
+      cat.onKeyUp(agentKey);
+      agentKey = undefined;
+    }
   };
 
   const press = (key: number, down: boolean) => {
@@ -63,8 +81,31 @@ export function createDeskInput(cat: TypingCat, hasKey: (vk: number) => boolean 
   };
 
   return {
+    // Types for a coding agent, one key down or up at each tick.
+    setAgentCoding(isCoding: boolean) {
+      isAgentCoding = isCoding;
+      if (!isCoding) {
+        releaseAgent();
+      }
+    },
+    setShield(isOn: boolean) {
+      isShielded = isOn;
+      if (isOn) {
+        releaseAgent();
+      }
+    },
+    tick() {
+      if (agentKey !== undefined) {
+        releaseAgent();
+      } else if (isAgentCoding && !isShielded && (keys.size === 0) && (now() - userTypedAt >= USER_PAUSE_MS)) {
+        agentKey = nextStandIn();
+        cat.onKeyDown(agentKey);
+      }
+    },
     apply(event: DeskInputEvent) {
       if (event.kind === 'key') {
+        releaseAgent();
+        userTypedAt = now();
         press(event.key, event.down);
       } else if (event.kind === 'wheel') {
         cat.onMouseWheel(event.delta);

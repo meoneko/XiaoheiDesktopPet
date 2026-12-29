@@ -17,8 +17,12 @@ const INPUT_EVENT_TYPE = 'input_event';
 const INPUT_RESET_TYPE = 'input_reset';
 const PRIVACY_CHANGED_TYPE = 'privacy_changed';
 const GAME_GUARD_CHANGED_TYPE = 'game_guard_changed';
+const COMPANION_POSE_TYPE = 'companion_pose';
+const MOODS = ['happy', 'love', 'celebrate'] as const;
 const ERROR_TYPE = 'bridge_error';
 const MALFORMED_REASON = 'malformed';
+
+export type Mood = (typeof MOODS)[number];
 
 export interface BridgeMessage {
   version: number;
@@ -48,6 +52,7 @@ export function connectHostBridge(
     onInputReset(): void;
     onPrivacy(isShielded: boolean): void;
     onGameGuard(isOn: boolean, isCovered: boolean): void;
+    onCompanionPose(isTyping: boolean, mood?: Mood): void;
   },
 ): { catPetted(): void; menuRequested(): void } {
   const send = (type: string, payload: object) => host.postMessage({ version: PROTOCOL_VERSION, type, payload });
@@ -90,6 +95,13 @@ export function connectHostBridge(
       const { on, covered } = (payload ?? {}) as Record<string, unknown>;
       if (typeof on === 'boolean' && typeof covered === 'boolean') {
         handlers.onGameGuard(on, covered);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === COMPANION_POSE_TYPE) {
+      const { typing, mood } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof typing === 'boolean' && (mood === undefined || MOODS.includes(mood as Mood))) {
+        handlers.onCompanionPose(typing, mood as Mood | undefined);
       } else {
         refuse(MALFORMED_REASON);
       }

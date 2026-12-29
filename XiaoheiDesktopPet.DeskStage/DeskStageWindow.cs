@@ -39,9 +39,12 @@ public sealed class DeskStageWindow : IDeskStage
     private bool _isCounted;
     private bool _isClosed;
     private bool _isPlacing;
+    private bool _isShown;
 
     public bool IsLockShortcutTaken { get; private set; }
     public nint Handle => (_isClosed || (_form == null)) ? 0 : _form.Handle;
+
+    public Rectangle? Bounds => (_isShown && (Handle != 0)) ? NativeMethods.BoundsOf(Handle) : null;
 
     public event Action<string>? MessageReceived;
     public event Action<DeskPlace>? Moved;
@@ -291,6 +294,7 @@ public sealed class DeskStageWindow : IDeskStage
         }
 
         ReturnFocus();
+        _isShown = true;
         _onOpened?.Invoke();
     }
 

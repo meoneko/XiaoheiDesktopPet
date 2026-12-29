@@ -40,6 +40,11 @@ public sealed class CompanionStackView : FrameworkElement
     public void UseScreens(IReadOnlyList<MonitorFloorBand> screens) => _screens = screens;
 
     public void Follow(PetWorld world, double pixelsPerDip)
+        => Follow(
+            CompanionStackPlacement.CatArea(world), world.MainCat.X,
+            CompanionStackPlacement.ScreenOf(world, _screens), pixelsPerDip);
+
+    public void Follow(Rect cat, double catX, Rect screen, double pixelsPerDip)
     {
         if (pixelsPerDip != _pixelsPerDip)
         {
@@ -48,7 +53,7 @@ public sealed class CompanionStackView : FrameworkElement
         }
 
         Build();
-        Move(world);
+        Move(cat, catX, screen);
     }
 
     public bool Covers(Point point)
@@ -106,7 +111,7 @@ public sealed class CompanionStackView : FrameworkElement
         }
     }
 
-    private void Move(PetWorld world)
+    private void Move(Rect cat, double catX, Rect screen)
     {
         if (_shown == 0)
         {
@@ -121,14 +126,12 @@ public sealed class CompanionStackView : FrameworkElement
         }
 
         var size = new Size(widest, (_shown * (CompanionBadgeLook.Height + Spacing)) - Spacing);
-        Rect screen = CompanionStackPlacement.ScreenOf(world, _screens);
-        CompanionStackSpot spot = CompanionStackPlacement.Place(
-            CompanionStackPlacement.CatArea(world), size, screen, _side);
+        CompanionStackSpot spot = CompanionStackPlacement.Place(cat, size, screen, _side);
         _side = spot.Side;
         Rect bounds = Rect.Empty;
         for (int index = 0; index < _shown; index++)
         {
-            double left = Snap(CompanionStackPlacement.BadgeLeft(spot, world.MainCat.X, _widths[index], screen));
+            double left = Snap(CompanionStackPlacement.BadgeLeft(spot, catX, _widths[index], screen));
             double top = Snap(spot.Area.Bottom - (index * (CompanionBadgeLook.Height + Spacing))
                 - CompanionBadgeLook.Height);
             _visuals[index].Offset = new Vector(left, top);

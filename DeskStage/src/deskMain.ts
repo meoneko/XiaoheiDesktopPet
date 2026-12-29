@@ -28,13 +28,22 @@ const wardrobe = new AccessoryStage3D(engine);
 let isShown = false;
 let isCovered = false;
 const input = createDeskInput(engine, (vk) => resolveKeyByVk(vk, layout) !== null);
+// About four strokes a second.
+setInterval(input.tick, 120);
+const playMood = {
+  happy: () => engine.triggerHappyDemo(6),
+  love: () => engine.callCatByName(),
+  celebrate: () => engine.triggerCheerDemo(),
+};
 const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
 
 const bridge = connectHostBridge(window.chrome.webview, {
   onSettings({ cat, loadout, keyboard }) {
-    layout = keyboard;
-    engine.setKeyboardConfig(layout, 'cat');
-    engine.setTrackpad(layout === 'macbook');
+    if (keyboard !== layout) {
+      layout = keyboard;
+      engine.setKeyboardConfig(layout, 'cat');
+      engine.setTrackpad(layout === 'macbook');
+    }
     engine.setCatSkin(cat);
     wardrobe.apply(loadout);
     // The wardrobe takes the collar off; the bell stays unless something else is worn at the neck.
@@ -48,7 +57,16 @@ const bridge = connectHostBridge(window.chrome.webview, {
   },
   onInput: input.apply,
   onInputReset: input.reset,
-  onPrivacy: (isShielded) => engine.setPrivacyMode(isShielded),
+  onPrivacy(isShielded) {
+    input.setShield(isShielded);
+    engine.setPrivacyMode(isShielded);
+  },
+  onCompanionPose(isTyping, mood) {
+    input.setAgentCoding(isTyping);
+    if (mood) {
+      playMood[mood]();
+    }
+  },
   onGameGuard(isOn, covered) {
     // 0 leaves the frame rate to the engine.
     engine.setFpsCap(isOn ? 30 : 0);

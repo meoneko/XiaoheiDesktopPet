@@ -74,6 +74,9 @@ internal static class NativeMethods
             : null;
     }
 
+    public static Rectangle? BoundsOf(nint window)
+        => GetWindowRect(window, out NativeRect area) ? area.ToRectangle() : null;
+
     // False when another application holds the combination.
     public static bool HoldLockShortcut(nint window)
         => RegisterHotKey(window, LockShortcutId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, LockShortcutKey);

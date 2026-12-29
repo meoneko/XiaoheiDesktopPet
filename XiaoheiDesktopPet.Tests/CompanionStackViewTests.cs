@@ -254,6 +254,36 @@ public sealed class CompanionStackViewTests
         }
     }
 
+    // The window of the Desk Stage takes the place of the cat.
+    [Theory]
+    [InlineData(1400, 600, 420, 440)]
+    [InlineData(0, 0, 840, 880)]
+    [InlineData(1700, 600, 210, 220)]
+    public void Around_a_window_the_badges_and_the_note_stay_clear_of_it_and_on_the_screen(
+        double left, double top, double width, double height)
+    {
+        Report("a", CompanionState.Coding);
+        var window = new Rect(left, top, width, height);
+        var screen = new Rect(0, 0, 1920, 1040);
+        var cues = new CompanionCues();
+        cues.Show(new CompanionCue(null, new CompanionNote("Done", IsMilestone: false)), 100);
+
+        StaThread.Run(() =>
+        {
+            var badges = new CompanionStackView(_stack);
+            var note = new CompanionNoteView(cues);
+            badges.Follow(window, left + (width / 2), screen, 1);
+            note.Follow(window, screen, 1, badges.ShownBounds);
+
+            foreach (Rect shown in new[] { badges.ShownBounds, note.ShownArea })
+            {
+                Assert.True(screen.Contains(shown), shown.ToString());
+                Rect overlap = Rect.Intersect(shown, window);
+                Assert.True(overlap.IsEmpty || (overlap.Width * overlap.Height == 0), shown.ToString());
+            }
+        });
+    }
+
     private void Report(string id, CompanionState state, string project = "demo", string source = "manual")
     {
         _sessions.Apply(new CompanionEvent(source, id, state, project), ++_now);
