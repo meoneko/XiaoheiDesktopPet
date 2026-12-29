@@ -4,3 +4,5 @@ obj/
 *.user
 *.suo
 .scratch/
+Assets/Characters/**/*.png
+StudioProjects/
