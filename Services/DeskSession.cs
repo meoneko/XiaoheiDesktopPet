@@ -27,7 +27,7 @@ public sealed class DeskSession : IDisposable
         desk.Moved += OnMoved;
         desk.LockShortcutPressed += ToggleLock;
         settings.Changed += OnSettingsChanged;
-        desk.Place(settings.Current.DeskPlace, settings.Current.DeskZoom);
+        Place(settings.Current);
     }
 
     public void Tick()
@@ -50,12 +50,14 @@ public sealed class DeskSession : IDisposable
 
     private void OnMoved(DeskPlace place) => _settings.Update(settings => settings with { DeskPlace = place });
 
+    private void Place(PetSettings settings) => Desk.Place(settings.DeskPlace, settings.DeskZoom, settings.DeskLayout);
+
     // A new place needs nothing: only the window itself moves it.
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
-        if (current.DeskZoom != previous.DeskZoom)
+        if ((current.DeskZoom != previous.DeskZoom) || (current.DeskLayout != previous.DeskLayout))
         {
-            Desk.Place(current.DeskPlace, current.DeskZoom);
+            Place(current);
         }
 
         if (current.DeskLocked)

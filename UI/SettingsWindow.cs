@@ -202,6 +202,12 @@ public sealed class SettingsWindow : Window
             "meo 3d ban phim khoa bam xuyen co phong to thu nho zoom",
             () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.Desk)));
         RegisterSearchEntry(new SettingsSearchEntry(
+            SettingLabels.DeskLayoutTitle,
+            SettingLabels.CategoryDisplayAndInteraction,
+            SettingsCategory.DisplayAndInteraction,
+            "meo 3d ban phim 65 98 108 macbook trackpad ban di chuot",
+            () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.Desk)));
+        RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.TaskbarPosition,
             SettingLabels.CategoryDisplayAndInteraction,
             SettingsCategory.DisplayAndInteraction,

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Text.Json.Nodes;
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 using Xunit;
@@ -53,6 +54,18 @@ public sealed class HostBridgeTests : IDisposable
 
         JsonNode payload = JsonNode.Parse(Assert.Single(_sent))!["payload"]!;
         Assert.Equal("""{"neck":"red-bowtie"}""", payload["outfit"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(DeskLayout.Full98, "98")]
+    [InlineData(DeskLayout.Full108, "108")]
+    [InlineData(DeskLayout.MacBook, "macbook")]
+    public void A_change_of_layout_is_sent_at_once(DeskLayout layout, string keyboard)
+    {
+        _settings.Update(settings => settings with { DeskLayout = layout });
+
+        JsonNode payload = JsonNode.Parse(Assert.Single(_sent))!["payload"]!;
+        Assert.Equal(keyboard, (string?)payload["keyboard"]);
     }
 
     [Theory]

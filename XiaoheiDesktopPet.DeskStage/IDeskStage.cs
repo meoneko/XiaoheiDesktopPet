@@ -21,7 +21,7 @@ public interface IDeskStage
 
     void Open(Action onOpened, Action<DeskStageFailure> onFailed);
 
-    void Place(DeskPlace? place, int zoom);
+    void Place(DeskPlace? place, int zoom, DeskLayout layout);
 
     // Where the cursor is as fractions of the window, or null while it is outside.
     PointF? ReadPointer();

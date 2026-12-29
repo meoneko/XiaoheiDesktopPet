@@ -26,6 +26,7 @@ public sealed record PetSettings
     public PetSettings WithDeskLockToggled() => this with { DeskLocked = !DeskLocked };
     public OutfitList Outfits { get; init; } = OutfitList.Empty;
     public int DeskZoom { get; init; } = DeskPlacement.FullZoom;
+    public DeskLayout DeskLayout { get; init; }
     // Null until the user first drags the Desk Stage.
     public DeskPlace? DeskPlace { get; init; }
     public BubbleMenuStyle MenuStyle { get; init; } = BubbleMenuStyle.NekoGlassCard;

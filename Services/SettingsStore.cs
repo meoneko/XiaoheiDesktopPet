@@ -92,6 +92,7 @@ public sealed class SettingsStore : IDisposable
         };
         document[Key(nameof(PetSettings.DeskLocked))] = settings.DeskLocked;
         document[Key(nameof(PetSettings.DeskZoom))] = settings.DeskZoom;
+        document[Key(nameof(PetSettings.DeskLayout))] = settings.DeskLayout.ToString();
         document[Key(nameof(PetSettings.Outfits))] = ToObject(settings.Outfits);
         if (settings.DeskPlace is DeskPlace place)
         {
@@ -133,6 +134,7 @@ public sealed class SettingsStore : IDisposable
             MenuStyle = EnumValue(document, nameof(PetSettings.MenuStyle), defaults.MenuStyle),
             DeskLocked = Value(document, nameof(PetSettings.DeskLocked), defaults.DeskLocked),
             DeskZoom = Value(document, nameof(PetSettings.DeskZoom), defaults.DeskZoom),
+            DeskLayout = EnumValue(document, nameof(PetSettings.DeskLayout), defaults.DeskLayout),
             Outfits = ReadOutfits(document[Key(nameof(PetSettings.Outfits))] as JsonObject),
             DeskPlace = ReadPlace(document[Key(nameof(PetSettings.DeskPlace))] as JsonObject),
             StageMode = EnumValue(document, nameof(PetSettings.StageMode), defaults.StageMode),

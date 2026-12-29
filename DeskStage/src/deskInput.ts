@@ -18,19 +18,37 @@ export interface TypingCat {
   onGlobalMouseMove(x: number, y: number): void;
 }
 
-export function createDeskInput(cat: TypingCat) {
+export function createDeskInput(cat: TypingCat, hasKey: (vk: number) => boolean = () => true) {
   const keys = new Set<number>();
   const buttons = new Set<string>();
   const standing: number[] = [];
+  const stoodIn = new Map<number, number>();
   let turn = 0;
+  const nextStandIn = () => STAND_INS[turn++ % STAND_INS.length];
+
+  // The engine ignores a key its board does not have, so a fixed key types in its place.
+  const onBoard = (key: number, down: boolean) => {
+    if (!stoodIn.has(key) && (!down || hasKey(key))) {
+      return key;
+    }
+    const vk = stoodIn.get(key) ?? nextStandIn();
+    if (down) {
+      stoodIn.set(key, vk);
+    } else {
+      stoodIn.delete(key);
+    }
+    return vk;
+  };
 
   const press = (key: number, down: boolean) => {
-    let vk: number | undefined = key;
+    let vk: number | undefined;
     if (key === NEUTRAL_KEY) {
-      vk = down ? STAND_INS[turn++ % STAND_INS.length] : standing.shift();
+      vk = down ? nextStandIn() : standing.shift();
       if (down) {
         standing.push(vk!);
       }
+    } else {
+      vk = onBoard(key, down);
     }
     if (vk === undefined) {
       return;
@@ -66,6 +84,7 @@ export function createDeskInput(cat: TypingCat) {
       keys.clear();
       buttons.clear();
       standing.length = 0;
+      stoodIn.clear();
     },
   };
 }

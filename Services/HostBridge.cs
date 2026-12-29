@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 using PointF = System.Drawing.PointF;
 
@@ -166,7 +167,8 @@ public sealed class HostBridge : IDisposable
 
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
-        if ((current.SkinId != previous.SkinId) || !current.Outfits.Equals(previous.Outfits))
+        if ((current.SkinId != previous.SkinId) || (current.DeskLayout != previous.DeskLayout)
+            || !current.Outfits.Equals(previous.Outfits))
         {
             SendSettings();
         }
@@ -182,8 +184,22 @@ public sealed class HostBridge : IDisposable
             payload["outfit"] = Describe(worn);
         }
 
+        DeskLayout layout = _settings.Current.DeskLayout;
+        if (layout != DeskLayout.Compact65)
+        {
+            payload["keyboard"] = KeyboardId(layout);
+        }
+
         Send(SettingsSyncType, payload);
     }
+
+    // The names the page of the stage has for the layouts other than its own default.
+    private static string KeyboardId(DeskLayout layout) => layout switch
+    {
+        DeskLayout.Full98 => "98",
+        DeskLayout.Full108 => "108",
+        _ => "macbook"
+    };
 
     private static JsonObject Describe(Outfit outfit)
     {
