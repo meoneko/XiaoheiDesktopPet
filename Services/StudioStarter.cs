@@ -19,7 +19,7 @@ public sealed class StudioStarter : IStudioStarter
         return true;
     }
 
-    // Asked to close like its own X button, because it may be in the middle of writing a pack.
+    // Asked to close like its own X button, so that it can ask about unsaved work.
     public void CloseStarted()
     {
         foreach (Process process in _started)

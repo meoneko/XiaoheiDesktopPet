@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         MiniView.PartOverridesChanged += (_, _) => RefreshPartOverridesList();
         WalkBakerTab.Initialize(_workspace, walkBakerService, message => StatusTextBlock.Text = message);
         LivePreviewTab.AttachWorkspace(_workspace);
+        MarkAsSaved();
     }
 
     /// <summary>
@@ -83,6 +84,7 @@ public partial class MainWindow : Window
         PreviewSurface.InvalidateVisual();
 
         StatusTextBlock.Text = $"Đã mở gói nhân vật '{info.DisplayName}' ({info.LoadedPartCount} ảnh bộ phận).";
+        MarkAsSaved();
     }
 
     /// <summary>
@@ -111,6 +113,7 @@ public partial class MainWindow : Window
 
         StatusTextBlock.Text =
             $"Đã mở dự án '{opened.Manifest.DisplayName}' ({opened.LoadedPartOverrideCount} bộ phận ghi đè).";
+        MarkAsSaved();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -252,51 +255,6 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusTextBlock.Text = $"Không thể mở dự án: {ex.Message}";
-        }
-    }
-
-    private void OnSaveProjectClick(object sender, RoutedEventArgs e)
-    {
-        string? targetDir = _currentProjectDirectory;
-        if (string.IsNullOrWhiteSpace(targetDir))
-        {
-            string defaultRoot = StudioProjectService.ResolveDefaultProjectsRoot();
-            string charId = string.IsNullOrWhiteSpace(CharacterIdTextBox.Text)
-                ? StudioProjectManifest.DefaultCharacterId
-                : CharacterIdTextBox.Text.Trim();
-            string suggestedDir = Path.Combine(defaultRoot, charId);
-
-            OpenFolderDialog dialog = CreateOpenFolderDialog(
-                "Chọn thư mục lưu Studio Project (ngoài thư mục Characters)",
-                suggestedDir,
-                defaultRoot);
-
-            if (dialog.ShowDialog(this) != true)
-            {
-                return;
-            }
-
-            targetDir = dialog.FolderName;
-        }
-
-        try
-        {
-            _workspace.RefreshPreview(ReadCleanupOptionsFromInputs());
-            WalkBakerTab.SyncToWorkspace();
-            StudioProjectManifest manifest = _projectService.SaveProject(
-                targetDir,
-                _workspace,
-                CharacterIdTextBox.Text,
-                DisplayNameTextBox.Text,
-                badgeColorHex: _currentBadgeColorHex,
-                charactersRootDirectory: OutputFolderTextBox.Text);
-            _currentProjectDirectory = Path.GetFullPath(targetDir);
-
-            StatusTextBlock.Text = $"Đã lưu Studio Project '{manifest.DisplayName}' tại: {_currentProjectDirectory}";
-        }
-        catch (Exception ex)
-        {
-            StatusTextBlock.Text = $"Không thể lưu dự án: {ex.Message}";
         }
     }
 
