@@ -186,16 +186,18 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 
 Reference machine: Windows 10, Intel UHD 630, 100% scale. Measured values come from the prototype running the real KuroCat cat with simulated keys, for 14 to 20 seconds per state.
 
-| Measure | Target | Prototype |
-|---|---|---|
-| Typing, any layout | at least 55 FPS | 60 FPS |
-| Key received by page to frame drawn, p95 | at most 33 ms (50 ms under Game Guard) | 17 ms (32 ms) |
-| CPU while typing | at most 60% of one core | 44–51% |
-| CPU asleep, knitting off | at most 5% of one core | 3% |
-| WebView2 private memory, no activity open | at most 300 MB | 189–221 MB |
-| Open Desk Stage | at most 5 s | 3–4 s |
-| Release after closing | at most 5 s | 0.5–2.6 s, simple test scene |
-| Desktop Only | No WebView2 process; startup and memory no worse than before this work | Baseline to be recorded in milestone 1 |
+| Measure | Target | Prototype | Finished stage, 2026-12-29 |
+|---|---|---|---|
+| Typing, any layout | at least 55 FPS | 60 FPS | Open: 32 FPS, every frame the remote display offered |
+| Key received by page to frame drawn, p95 | at most 33 ms (50 ms under Game Guard) | 17 ms (32 ms) | 32 ms at 32 FPS; Game Guard not measured |
+| CPU while typing | at most 60% of one core | 44–51% | Open: 24–33% at 32 FPS |
+| CPU asleep, knitting off | at most 5% of one core | 3% | 4% (2–5%) |
+| WebView2 private memory, no activity open | at most 300 MB | 189–221 MB | 180–208 MB |
+| Open Desk Stage | at most 5 s | 3–4 s | 0.7–1.5 s |
+| Release after closing | at most 5 s | 0.5–2.6 s, simple test scene | Open: 0.6 s after the process was killed, normal close not measured |
+| Desktop Only | No WebView2 process; startup and memory no worse than before this work | Baseline to be recorded in milestone 1 | No WebView2; opens in 0.8 s, 39–49 MB; before: 0.8–1.1 s, 49 MB |
+
+The finished stage was measured over Remote Desktop, whose display ran at 32 Hz even without the pet. Typing was Dual Stage with simulated keys for 5 minutes, both pets counted. The frame rate and typing CPU have to be measured again on the physical screen at 60 Hz.
 
 ## Testing Decisions
 
