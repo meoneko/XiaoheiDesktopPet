@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace XiaoheiDesktopPet.Tests;
+
+public sealed class DeskStageContentTests
+{
+    private static readonly string[] AssetsNeverBundled =
+        { ".mp3", ".wav", ".ogg", ".m4a", ".glb", ".gltf", ".webp" };
+
+    // Names of the files of the excluded characters; the engine's own comparisons of skin ids stay.
+    private static readonly Regex ExcludedContent = new(
+        @"@tauri-apps|localStorage|naiwa[\w-]*\.(glb|webp|mp3|json)|eyeShell|notail_|bigfish|Keys hidden|keys hidden",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex ChineseText = new(@"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", RegexOptions.Compiled);
+
+    private static readonly Regex Comments = new(@"/\*.*?\*/|(?<![:\\'""])//[^\n]*", RegexOptions.Singleline);
+
+    [Fact]
+    public void The_page_sources_hold_nothing_that_must_not_be_bundled()
+    {
+        string[] files = DeskStageFiles.Under("DeskStage")
+            .Where(file => !file.StartsWith("DeskStage/dist/", StringComparison.Ordinal))
+            .Where(file => !file.EndsWith(".md", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Contains("DeskStage/kurocat/src/catEngine3d.ts", files);
+        AssertClean(files, text => Comments.Replace(text, string.Empty));
+    }
+
+    [BuiltPageFact]
+    public void The_built_page_holds_nothing_that_must_not_be_bundled()
+    {
+        AssertClean(DeskStageFiles.Under("DeskStage/dist").ToArray(), text => text);
+    }
+
+    private static void AssertClean(IReadOnlyCollection<string> files, Func<string, string> withoutComments)
+    {
+        var offenders = new List<string>();
+        foreach (string file in files)
+        {
+            if (AssetsNeverBundled.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)
+                || Regex.IsMatch(Path.GetFileName(file), "naiwa|dafeiyu|bigfish", RegexOptions.IgnoreCase))
+            {
+                offenders.Add($"{file}: a file that is never bundled");
+                continue;
+            }
+
+            string text = File.ReadAllText(Path.Combine(DeskStageFiles.Root, file));
+            Match excluded = ExcludedContent.Match(text);
+            if (excluded.Success)
+            {
+                offenders.Add($"{file}: {excluded.Value}");
+            }
+
+            if (ChineseText.IsMatch(withoutComments(text)))
+            {
+                offenders.Add($"{file}: Chinese text");
+            }
+
+            if (text.Split('\n').Any(EmojiScanner.ContainsEmoji))
+            {
+                offenders.Add($"{file}: emoji");
+            }
+        }
+
+        Assert.True(offenders.Count == 0, string.Join("\n", offenders));
+    }
+}

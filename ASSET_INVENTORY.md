@@ -1,0 +1,36 @@
+# Asset inventory
+
+Everything the pet ships has a row here, and a test fails when it does not. Notices of other people's
+work are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Files of the repository
+
+| Files | What | Origin | License |
+|---|---|---|---|
+| `DeskStage/index.html`, `DeskStage/src/**` | The Desk Stage page, the Host Bridge and the two 3D cats | This project | This project's |
+| `DeskStage/kurocat/src/*.ts`, `DeskStage/kurocat/src/handoverLite/*` | 3D cat, keyboards and wardrobe, with their procedural models and textures | KuroCat at `b83b31b`, patched and in part stubbed (`DeskStage/kurocat/PATCHES.md`) | MIT |
+| `Assets/Characters/*/rig.json` | Where the parts of a 2D character join | This project | This project's |
+| `Assets/Characters/*/*.png`, `Assets/Characters/*/*.json` | Character Pack pictures | The user's own; not in the repository | Not distributed by this project |
+
+The 3D cat Tiểu Hắc, like the 2D one, is a likeness of a character of *The Legend of Luo Xiaohei* by
+MTJJ: fan work for personal use. The repository holds no picture of the character and no packaged
+build is published. Get permission before any public release or commercial use.
+
+## Built files of the Desk Stage
+
+| Files | What | Origin | License |
+|---|---|---|---|
+| `DeskStage/dist/index.html` | The page | `DeskStage/index.html` | This project's |
+| `DeskStage/dist/assets/*.css` | Its style | `DeskStage/src/desk.css` | This project's |
+| `DeskStage/dist/assets/*.js` | Its code | `DeskStage/src`, `DeskStage/kurocat/src`, three.js and Vite's chunk loader | This project's and MIT |
+
+The page bundles no picture, model, font or sound file.
+
+## Packages
+
+| Package | What | License |
+|---|---|---|
+| `npm:three` | three.js 0.187.0, including its meshoptimizer decoder | MIT |
+| `npm:vite` | The small loader Vite adds for lazy chunks | MIT |
+| `nuget:Microsoft.Web.WebView2` | WebView2 SDK assemblies and loader, 1.0.4443.33 | BSD 3-Clause |
+| `dotnet:runtime` | .NET 10 runtime and desktop libraries, only in a self-contained build | MIT |
