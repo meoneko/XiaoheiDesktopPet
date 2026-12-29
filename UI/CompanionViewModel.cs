@@ -31,6 +31,8 @@ public sealed class CompanionViewModel : INotifyPropertyChanged, IDisposable
 
     public CompanionServerStatus Status => _hub.Status;
 
+    public CompanionServerStatus ServerStatus => _hub.Status;
+
     public string SessionCountText => SettingLabels.CompanionSessionCount(_hub.Sessions.All.Count);
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -104,6 +106,7 @@ public sealed class CompanionViewModel : INotifyPropertyChanged, IDisposable
             _announcedStatus = StatusText;
             Announce(nameof(StatusText));
             Announce(nameof(Status));
+            Announce(nameof(ServerStatus));
         }
 
         Announce(nameof(SessionCountText));

@@ -11,6 +11,16 @@ public static class SettingLabels
     public const string CategoryPrivacyAndSafety = "Riêng tư & An toàn";
     public const string CategoryAiCompanion = "Trợ lý AI";
     public const string CategoryDataAndSystem = "Dữ liệu & Hệ thống";
+    public const string SearchPlaceholder = "Tìm cài đặt...";
+    public const string SearchInputName = "Tìm cài đặt";
+    public const string SearchClear = "Xóa tìm kiếm";
+    public const string SearchNoResults = "Không tìm thấy cài đặt phù hợp";
+    public const string PrivacyStatusDotName = "Trạng thái Riêng tư & An toàn";
+    public const string CompanionStatusDotName = "Trạng thái Trợ lý AI";
+    public const string PrivacyStatusActiveTooltip = "Lá chắn riêng tư hoặc Chế độ an toàn Anti-Cheat đang bật";
+    public const string QuickDisableSafeMode = "Tắt chế độ an toàn";
+    public const string SafeModeBannerTitle = "Chế độ an toàn Anti-Cheat đang bật";
+    public const string SafeModeBannerBody = " — mèo đang ẩn và ngừng đọc bàn phím, chuột.";
     public const string Skin = "Đổi Skin / Màu lông";
     public const string MiniCount = "Số lượng bé nhỏ (3–12)";
     public const string Sound = "Âm thanh";
