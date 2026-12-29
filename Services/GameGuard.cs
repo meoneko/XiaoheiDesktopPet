@@ -1,3 +1,4 @@
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 
 namespace XiaoheiDesktopPet.Services;
@@ -27,6 +28,7 @@ public sealed class GameGuard
 
     private readonly IForegroundAppSource _foreground;
     private readonly Func<bool> _isEnabled;
+    private readonly Func<IDeskStage?> _deskStage;
     private IDesktopStage? _stage;
     private StageCover? _cover;
     private bool _isRunning;
@@ -37,8 +39,9 @@ public sealed class GameGuard
     public bool IsOn { get; private set; }
     public bool IsStageCovered { get; private set; }
 
-    public GameGuard(IForegroundAppSource foreground, Func<bool> isEnabled)
+    public GameGuard(IForegroundAppSource foreground, Func<bool> isEnabled, Func<IDeskStage?> deskStage)
     {
+        _deskStage = deskStage;
         _foreground = foreground;
         _isEnabled = isEnabled;
     }
@@ -78,19 +81,17 @@ public sealed class GameGuard
         UpdateIsOn(now);
         IsStageCovered = false;
         _cover = null;
-        if (_stage is not { IsVisible: true })
+        IDesktopStage? shown = _stage is { IsVisible: true } ? _stage : null;
+        if (!IsOn)
         {
-            return;
+            shown?.KeepOnTop();
+            // After the 2D pet, because the Desk Stage window goes right beneath it.
+            _deskStage()?.KeepOnTop();
         }
-
-        if (IsOn)
+        else if (shown != null)
         {
-            _cover = _stage.ReadCover();
+            _cover = shown.ReadCover();
             IsStageCovered = IsCovered(_cover);
-        }
-        else
-        {
-            _stage.KeepOnTop();
         }
     }
 

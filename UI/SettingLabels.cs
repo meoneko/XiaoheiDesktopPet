@@ -30,6 +30,20 @@ public static class SettingLabels
     public const string ProtectedApps = "Ứng dụng được bảo vệ (che mắt)";
     public const string TerminalApps = "Terminal (gõ ẩn danh)";
     public const string PasswordStyleOnlyApps = "Office và đồ họa (chỉ kiểm tra kiểu mật khẩu của Windows)";
+    public const string StageModeTitle = "Chế độ hiển thị";
+    public const string DesktopOnly = "Chỉ mèo 2D trên thanh Taskbar";
+    public const string DeskOnly = "Chỉ mèo 3D bên bàn phím";
+    public const string DualStage = "Cả mèo 2D và mèo 3D";
+    public const string DeskUntriedOnWindows11 =
+        "Mèo 3D chưa được thử trên Windows 11: nền trong suốt hoặc việc bấm xuyên qua cửa sổ có thể chưa đúng.";
+    public const string DeskRuntimeLink = "https://developer.microsoft.com/microsoft-edge/webview2/";
+    public const string DeskRuntimeMissing =
+        "Chưa mở được mèo 3D vì máy thiếu Microsoft Edge WebView2 Runtime. Bấm vào đây để tải: " + DeskRuntimeLink;
+    public const string DeskPageMissing =
+        "Thiếu tệp giao diện của mèo 3D nên chỉ hiện mèo 2D. Hãy tạo tệp bằng lệnh npm run build trong " +
+        "thư mục DeskStage.";
+    public const string DeskKeepsCrashing =
+        "Mèo 3D bị lỗi hai lần trong một phút nên đã chuyển về chỉ mèo 2D.";
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";
     public const string RadialCatWheel = "Vòng tròn game (Radial Cat Wheel)";

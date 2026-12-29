@@ -38,6 +38,22 @@ public sealed class ArchitectureBoundaryTests
     }
 
     [Fact]
+    public void Only_the_desk_stage_project_references_webview2()
+    {
+        string repoRoot = RepositoryPathLocator.FindRepoRoot();
+
+        string[] referencing = Directory
+            .EnumerateFiles(repoRoot, "*.csproj", SearchOption.AllDirectories)
+            .Where(path => XDocument.Load(path).Descendants("PackageReference").Any(reference =>
+                ((string?)reference.Attribute("Include") ?? string.Empty)
+                    .StartsWith("Microsoft.Web.WebView2", StringComparison.OrdinalIgnoreCase)))
+            .Select(path => Path.GetFileNameWithoutExtension(path))
+            .ToArray();
+
+        Assert.Equal(new[] { "XiaoheiDesktopPet.DeskStage" }, referencing);
+    }
+
+    [Fact]
     public void Shared_contracts_project_has_zero_external_or_wpf_dependencies()
     {
         string repoRoot = RepositoryPathLocator.FindRepoRoot();
