@@ -39,6 +39,8 @@ public sealed class RuntimeCoordinator
     public InputLevel InputLevel => _input.Level;
     public CompanionHub Companion { get; }
 
+    public DeskShortcut DeskShortcut => _stages.Shortcut;
+
     private IDesktopStage? Desktop => _stages.Desktop;
 
     public event Action? SkinsChanged;
@@ -64,7 +66,8 @@ public sealed class RuntimeCoordinator
         _guard = new GameGuard(foreground, () => settings.Current.GameGuard, () => _stages!.Desk);
         _stages = new StageSwitch(
             settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), () => World!.CurrentSkin,
-            postToUiThread, RefreshGuard, (message, link) => _trayIcon?.ShowNotice(message, link));
+            postToUiThread, RefreshGuard, (message, link) => _trayIcon?.ShowNotice(message, link),
+            () => World!.Sound.PlayPoke());
         _clock = clock;
         Companion = new CompanionHub(settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, IsPetHidden);
         _packWatcher = packWatcher;
@@ -405,6 +408,7 @@ public sealed class RuntimeCoordinator
         }
 
         _guard.Tick(now);
+        _stages.Tick();
         Companion.Expire();
         // A hidden window keeps its picture, so it is drawn once more without the note.
         if (IsPetHidden() && Companion.Cues.Drop())

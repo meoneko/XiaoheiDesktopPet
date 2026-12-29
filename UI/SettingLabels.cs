@@ -44,6 +44,16 @@ public static class SettingLabels
         "thư mục DeskStage.";
     public const string DeskKeepsCrashing =
         "Mèo 3D bị lỗi hai lần trong một phút nên đã chuyển về chỉ mèo 2D.";
+    public const string Desk = "Mèo 3D bên bàn phím";
+    public const string LockDesk = "Khóa mèo 3D (bấm xuyên qua)";
+    public const string CloseDesk = "Đóng mèo 3D";
+    public const string DeskZoom = "Cỡ mèo 3D";
+    public const string DeskNote =
+        "Kéo bàn phím hoặc bàn để đặt chỗ, bấm vào mèo để vuốt ve. Khi khóa, mọi cú bấm đi xuyên qua; mở khóa ở " +
+        "đây, ở biểu tượng khay hệ thống hoặc bằng " + DeskShortcut.Keys + ".";
+    public const string DeskShortcutTaken =
+        "Ứng dụng khác đang giữ phím " + DeskShortcut.Keys + " nên phím này chưa dùng được. Hãy khóa và mở khóa " +
+        "ở đây hoặc ở biểu tượng khay hệ thống.";
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";
     public const string RadialCatWheel = "Vòng tròn game (Radial Cat Wheel)";
@@ -100,6 +110,8 @@ public static class SettingLabels
     public static string CompanionSessionCount(int count) => $"Số phiên đang theo dõi: {count}";
 
     public static string MiniCountValue(int count) => $"{count} bé";
+
+    public static string PercentValue(int percent) => $"{percent}%";
 
     public static string MuteChannel(string channel) => $"Tắt tiếng {channel}";
 

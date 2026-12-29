@@ -7,6 +7,10 @@ body {
   user-select: none;
 }
 
+body.draggable {
+  app-region: drag;
+}
+
 #stage,
 #stage canvas {
   display: block;

@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Interop;
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 
 namespace XiaoheiDesktopPet.UI;
@@ -17,6 +18,8 @@ public sealed class SettingsWindow : Window
     private const double PageMargin = 16;
     internal const double Gap = 8;
     private const double CountTextWidth = 40;
+    private const double ZoomSmallStep = 5;
+    private const double ZoomLargeStep = 25;
     private const double ButtonWidth = 96;
     private const double ButtonPadding = 4;
     private const double WarningIconSize = 20;
@@ -84,6 +87,7 @@ public sealed class SettingsWindow : Window
         }
 
         AddSection(sections, SettingLabels.StageModeTitle, BuildStageModes());
+        AddSection(sections, SettingLabels.Desk, BuildDesk());
         FillChoices(_skinChoices, _model.Skins);
         AddSection(sections, SettingLabels.Skin, _skinChoices);
         AddSection(sections, SettingLabels.MiniCount, BuildMiniCount());
@@ -201,26 +205,65 @@ public sealed class SettingsWindow : Window
         return box;
     }
 
+    private UIElement[] BuildDesk()
+    {
+        var taken = BuildNote(SettingLabels.DeskShortcutTaken);
+        taken.FontWeight = FontWeights.Bold;
+        taken.SetBinding(
+            VisibilityProperty,
+            new Binding(nameof(SettingsViewModel.IsDeskShortcutTaken))
+            {
+                Source = _model,
+                Converter = new BooleanToVisibilityConverter()
+            });
+
+        DockPanel zoom = BuildSlider(
+            new Slider
+            {
+                Minimum = DeskPlacement.MinZoom,
+                Maximum = DeskPlacement.MaxZoom,
+                TickFrequency = ZoomSmallStep,
+                SmallChange = ZoomSmallStep,
+                LargeChange = ZoomLargeStep
+            },
+            SettingLabels.DeskZoom,
+            nameof(SettingsViewModel.DeskZoom),
+            nameof(SettingsViewModel.DeskZoomText));
+
+        return new UIElement[]
+        {
+            BuildNote(SettingLabels.DeskNote),
+            BuildCheckBox(SettingLabels.LockDesk, _model, nameof(SettingsViewModel.DeskLocked)),
+            taken,
+            BuildNote(SettingLabels.DeskZoom),
+            zoom
+        };
+    }
+
     private DockPanel BuildMiniCount()
+        => BuildSlider(
+            new Slider
+            {
+                Minimum = PetSettings.MinMiniCount,
+                Maximum = PetSettings.MaxMiniCount,
+                TickFrequency = 1,
+                SmallChange = 1,
+                LargeChange = 1,
+                TickPlacement = TickPlacement.BottomRight
+            },
+            SettingLabels.MiniCount,
+            nameof(SettingsViewModel.MiniCount),
+            nameof(SettingsViewModel.MiniCountText));
+
+    private DockPanel BuildSlider(Slider slider, string name, string property, string textProperty)
     {
         var value = new TextBlock { MinWidth = CountTextWidth, TextAlignment = TextAlignment.Right };
-        value.SetBinding(TextBlock.TextProperty, new Binding(nameof(SettingsViewModel.MiniCountText)) { Source = _model });
+        value.SetBinding(TextBlock.TextProperty, new Binding(textProperty) { Source = _model });
         DockPanel.SetDock(value, Dock.Right);
 
-        var slider = new Slider
-        {
-            Minimum = PetSettings.MinMiniCount,
-            Maximum = PetSettings.MaxMiniCount,
-            TickFrequency = 1,
-            IsSnapToTickEnabled = true,
-            SmallChange = 1,
-            LargeChange = 1,
-            TickPlacement = TickPlacement.BottomRight
-        };
-        AutomationProperties.SetName(slider, SettingLabels.MiniCount);
-        slider.SetBinding(
-            RangeBase.ValueProperty,
-            new Binding(nameof(SettingsViewModel.MiniCount)) { Source = _model, Mode = BindingMode.TwoWay });
+        slider.IsSnapToTickEnabled = true;
+        AutomationProperties.SetName(slider, name);
+        slider.SetBinding(RangeBase.ValueProperty, new Binding(property) { Source = _model, Mode = BindingMode.TwoWay });
 
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, Gap) };
         row.Children.Add(value);

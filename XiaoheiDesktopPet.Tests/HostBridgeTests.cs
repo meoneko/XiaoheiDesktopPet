@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Text.Json.Nodes;
 using XiaoheiDesktopPet.Models;
@@ -69,6 +70,43 @@ public sealed class HostBridgeTests : IDisposable
         _settings.Update(settings => settings with { SkinId = "mochi" });
 
         Assert.Equal("mochi", (string?)SentSkin()["id"]);
+    }
+
+    [Fact]
+    public void The_page_is_asked_what_is_at_a_fraction_of_the_window()
+    {
+        _bridge.AskWhatIsAt(7, new PointF(0.25f, 0.75f));
+
+        AssertSent("""{"version":1,"type":"hit_test","payload":{"id":7,"x":0.25,"y":0.75}}""");
+    }
+
+    [Theory]
+    [InlineData("cat", true)]
+    [InlineData("desk", true)]
+    [InlineData("none", false)]
+    public void An_answer_says_whether_something_of_the_desk_is_there(string zone, bool isSolid)
+    {
+        var answers = new List<(int, bool)>();
+        _bridge.HitTested += (question, solid) => answers.Add((question, solid));
+
+        _bridge.Receive($$$"""{"version":1,"type":"hit_test_result","payload":{"id":7,"zone":"{{{zone}}}"}}""");
+
+        Assert.Equal((7, isSolid), Assert.Single(answers));
+        Assert.Empty(_sent);
+    }
+
+    [Theory]
+    [InlineData("""{"version":1,"type":"hit_test_result"}""")]
+    [InlineData("""{"version":1,"type":"hit_test_result","payload":{"id":"7","zone":"cat"}}""")]
+    [InlineData("""{"version":1,"type":"hit_test_result","payload":{"id":7,"zone":"sky"}}""")]
+    [InlineData("""{"version":1,"type":"hit_test_result","payload":{"id":7}}""")]
+    public void An_answer_that_cannot_be_read_is_refused(string message)
+    {
+        _bridge.HitTested += (_, _) => Assert.Fail("Nothing was answered.");
+
+        _bridge.Receive(message);
+
+        AssertSent(Error("malformed", "hit_test_result"));
     }
 
     [Fact]

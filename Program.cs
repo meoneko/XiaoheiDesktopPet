@@ -54,13 +54,15 @@ public static class Program
         var audio = new AudioPlayer(new WaveOutOutput(), TimeProvider.System);
         audio.Start();
         MainWindow? desktopStage = null;
+        var settings = new SettingsStore(dataRoot, new TimerDebounceScheduler());
+        var deskMenu = new DeskMenu(settings, () => SpritePackLoader.Skins, action => app.Dispatcher.BeginInvoke(action));
         var coordinator = new RuntimeCoordinator(
             keyboard,
             new Win32ForegroundApp(),
             new Win32FocusSource(),
             new WpfFrameClock(),
             SpritePackLoader.Manager,
-            new SettingsStore(dataRoot, new TimerDebounceScheduler()),
+            settings,
             new ProgressStore(dataRoot, new TimerDebounceScheduler()),
             TimeProvider.System,
             new SoundSynthesizer(audio),
@@ -75,7 +77,8 @@ public static class Program
             () => new DeskStageWindow(
                 Path.Combine(dataRoot, DeskPage.UserDataFolderName),
                 Path.Combine(AppContext.BaseDirectory, DeskPage.FolderName),
-                window => Win32Interop.KeepDeskStageOnTop(window, desktopStage)));
+                window => Win32Interop.KeepDeskStageOnTop(window, desktopStage),
+                deskMenu.Build));
 
         coordinator.Start();
         instance.OnSecondLaunch(coordinator.BringForward);

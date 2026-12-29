@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 
@@ -22,20 +23,32 @@ public sealed class DeskStageWindow : IDeskStage
     private readonly string _userDataFolder;
     private readonly string _pageFolder;
     private readonly Action<nint> _keepOnTop;
+    private readonly Func<ContextMenuStrip> _createMenu;
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
 
     private DeskForm? _form;
     private CoreWebView2Controller? _controller;
     private Action? _onOpened;
     private Action<DeskStageFailure>? _onFailed;
+    private ContextMenuStrip? _menu;
+    private DeskPlace? _place;
+    private int _zoom = DeskPlacement.FullZoom;
     private nint _previousForeground;
     private int _browserProcessId;
     private bool _isCounted;
     private bool _isClosed;
+    private bool _isPlacing;
+
+    public bool IsLockShortcutTaken { get; private set; }
 
     public event Action<string>? MessageReceived;
+    public event Action<DeskPlace>? Moved;
+    public event Action? LockShortcutPressed;
 
-    public DeskStageWindow(string userDataFolder, string pageFolder, Action<nint> keepOnTop)
+    public DeskStageWindow(
+        string userDataFolder, string pageFolder, Action<nint> keepOnTop, Func<ContextMenuStrip> createMenu)
     {
+        _createMenu = createMenu;
         _userDataFolder = userDataFolder;
         _pageFolder = pageFolder;
         _keepOnTop = keepOnTop;
@@ -73,9 +86,48 @@ public sealed class DeskStageWindow : IDeskStage
         }
     }
 
-    public void KeepOnTop()
+    public void Place(DeskPlace? place, int zoom)
+    {
+        _place = place;
+        _zoom = zoom;
+        ApplyPlace();
+    }
+
+    public PointF? ReadPointer()
+    {
+        if (_isClosed || (_form == null) || !_form.Visible || _form.IsBeingMoved)
+        {
+            return null;
+        }
+
+        // A click or a drag can bring the window to the front; the keyboard goes straight back.
+        if (_menu is not { Visible: true })
+        {
+            ReturnFocus();
+            _previousForeground = NativeMethods.GetForegroundWindow();
+        }
+
+        using (ThreadDpi.PerMonitor())
+        {
+            return NativeMethods.CursorWithin(_form.Handle);
+        }
+    }
+
+    public void SetClickThrough(bool isClickThrough)
     {
         if (!_isClosed && (_form != null))
+        {
+            NativeMethods.SetClickThrough(_form.Handle, isClickThrough);
+        }
+    }
+
+    // Posted, so the menu is made outside the per-monitor context of this window and matches the tray menu.
+    public void OpenMenu() => _dispatcher.BeginInvoke(ShowMenu);
+
+    public void KeepOnTop()
+    {
+        // Raising the window now would put it over its own menu.
+        if (!_isClosed && (_form != null) && (_menu is not { Visible: true }))
         {
             _keepOnTop(_form.Handle);
         }
@@ -112,9 +164,11 @@ public sealed class DeskStageWindow : IDeskStage
         }
 
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        _menu?.Close();
         CloseController(_controller);
         if (_form != null)
         {
+            NativeMethods.ReleaseLockShortcut(_form.Handle);
             _form.Dispose();
         }
 
@@ -142,6 +196,7 @@ public sealed class DeskStageWindow : IDeskStage
         _controller = controller;
         _browserProcessId = browserProcessId;
         controller.DefaultBackgroundColor = Color.Transparent;
+        controller.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = true;
         FitPage();
         controller.IsVisible = true;
         ReturnFocus();
@@ -152,8 +207,14 @@ public sealed class DeskStageWindow : IDeskStage
     {
         var form = new DeskForm();
         nint window = form.Handle;
-        form.Bounds = DeskPlacement.BottomRight(NativeMethods.PrimaryWorkArea(), NativeMethods.GetDpiForWindow(window));
+        form.Bounds = DeskPlacement.Restore(_place, DeskMonitors.All(), _zoom);
         NativeMethods.MakeTransparent(window);
+        // Until the page says what is under the cursor, nothing of the window takes a click.
+        NativeMethods.SetClickThrough(window, true);
+        IsLockShortcutTaken = !NativeMethods.HoldLockShortcut(window);
+        form.ShortcutPressed += () => _dispatcher.BeginInvoke(() => LockShortcutPressed?.Invoke());
+        form.MenuRequested += OpenMenu;
+        form.Moved += OnMoved;
         form.DpiChanged += OnDpiChanged;
         form.SizeChanged += (_, _) => FitPage();
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -180,6 +241,37 @@ public sealed class DeskStageWindow : IDeskStage
         page.ProcessFailed += OnProcessFailed;
         page.NavigationCompleted += OnNavigationCompleted;
         page.Navigate(DeskPage.Url);
+    }
+
+    private void OnMoved()
+    {
+        _place = DeskPlacement.PlaceOf(_form!.Bounds, DeskMonitors.All());
+        DeskPlace place = _place;
+        _dispatcher.BeginInvoke(() => Moved?.Invoke(place));
+    }
+
+    private void ShowMenu()
+    {
+        if (_isClosed || (_form == null) || (_menu is { Visible: true }))
+        {
+            return;
+        }
+
+        nint window = _form.Handle;
+        nint previous = NativeMethods.GetForegroundWindow();
+        ContextMenuStrip menu = _createMenu();
+        _menu = menu;
+        // Without the front, a click outside does not close a menu. It is held only while the menu is up.
+        NativeMethods.TakeForeground(window);
+        menu.Closed += (_, _) =>
+        {
+            nint front = NativeMethods.GetForegroundWindow();
+            if ((previous != window) && ((front == window) || (front == menu.Handle)))
+            {
+                NativeMethods.SetForegroundWindow(previous);
+            }
+        };
+        menu.Show(Control.MousePosition);
     }
 
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -247,15 +339,27 @@ public sealed class DeskStageWindow : IDeskStage
     private void OnDpiChanged(object? sender, DpiChangedEventArgs e)
     {
         e.Cancel = true;
-        _form!.Bounds = new Rectangle(e.SuggestedRectangle.Location, DeskPlacement.SizeAt(e.DeviceDpiNew));
+        // While the window is being put in its place, the size for the new scale is already being set.
+        if (!_isPlacing)
+        {
+            _form!.Bounds = new Rectangle(e.SuggestedRectangle.Location, DeskPlacement.SizeAt(e.DeviceDpiNew, _zoom));
+        }
     }
 
-    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => ApplyPlace();
+
+    private void ApplyPlace()
     {
+        if (_isClosed || (_form == null))
+        {
+            return;
+        }
+
         using (ThreadDpi.PerMonitor())
         {
-            _form!.Bounds = DeskPlacement.BottomRight(
-                NativeMethods.PrimaryWorkArea(), NativeMethods.GetDpiForWindow(_form.Handle));
+            _isPlacing = true;
+            _form.Bounds = DeskPlacement.Restore(_place, DeskMonitors.All(), _zoom);
+            _isPlacing = false;
         }
     }
 

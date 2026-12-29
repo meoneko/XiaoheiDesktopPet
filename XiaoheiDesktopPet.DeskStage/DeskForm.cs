@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -9,7 +10,22 @@ internal sealed class DeskForm : Form
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
     private const int WM_MOUSEACTIVATE = 0x0021;
+    private const int WM_CONTEXTMENU = 0x007B;
+    private const int WM_ENTERSIZEMOVE = 0x0231;
+    private const int WM_EXITSIZEMOVE = 0x0232;
+    private const int WM_HOTKEY = 0x0312;
     private const int MA_NOACTIVATE = 3;
+
+    private Point _locationBeforeMove;
+
+    public bool IsBeingMoved { get; private set; }
+
+    public event Action? Moved;
+
+    // A right click on a drag region; the page hears of the others.
+    public event Action? MenuRequested;
+
+    public event Action? ShortcutPressed;
 
     public DeskForm()
     {
@@ -18,6 +34,8 @@ internal sealed class DeskForm : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
+        // A double click on a drag region would otherwise fill the screen.
+        MaximizeBox = false;
     }
 
     protected override bool ShowWithoutActivation => true;
@@ -36,10 +54,31 @@ internal sealed class DeskForm : Form
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == WM_MOUSEACTIVATE)
+        switch (m.Msg)
         {
-            m.Result = MA_NOACTIVATE;
-            return;
+            case WM_MOUSEACTIVATE:
+                m.Result = MA_NOACTIVATE;
+                return;
+            case WM_CONTEXTMENU:
+                // Not passed on, so Windows shows no window menu of its own.
+                MenuRequested?.Invoke();
+                return;
+            case WM_HOTKEY:
+                ShortcutPressed?.Invoke();
+                return;
+            case WM_ENTERSIZEMOVE:
+                IsBeingMoved = true;
+                _locationBeforeMove = Location;
+                break;
+            case WM_EXITSIZEMOVE:
+                IsBeingMoved = false;
+                // A click on a drag region starts a move too, and must not count as one.
+                if (Location != _locationBeforeMove)
+                {
+                    Moved?.Invoke();
+                }
+
+                break;
         }
 
         base.WndProc(ref m);

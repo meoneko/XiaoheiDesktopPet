@@ -31,6 +31,7 @@ public sealed class TrayIconService : ITrayIcon
     private readonly List<(WinForms.ToolStripMenuItem Item, Func<PetSettings, bool> IsChosen)> _settingItems = new();
     // These need a pet on screen.
     private readonly List<WinForms.ToolStripItem> _petItems = new();
+    private WinForms.ToolStripItem? _lockDeskItem;
     private readonly Icon _petIcon = CreateIcon(isSafeMode: false);
     private readonly Icon _safeModeIcon = CreateIcon(isSafeMode: true);
     private string? _shieldReason;
@@ -154,6 +155,12 @@ public sealed class TrayIconService : ITrayIcon
         stageModeItem.DropDownItems.Add(StageModeItem(SettingLabels.DualStage, StageMode.DualStage));
         menu.Items.Add(stageModeItem);
 
+        WinForms.ToolStripMenuItem lockDeskItem = SettingItem(
+            SettingLabels.LockDesk, s => s.DeskLocked, s => s with { DeskLocked = !s.DeskLocked });
+        lockDeskItem.Tag = IconPin;
+        _lockDeskItem = lockDeskItem;
+        menu.Items.Add(lockDeskItem);
+
         // Multi-monitor span mode
         var monitorItem = new WinForms.ToolStripMenuItem(SettingLabels.ScreenSpan) { Tag = IconMonitor };
         monitorItem.DropDownItems.Add(SettingItem(
@@ -271,6 +278,11 @@ public sealed class TrayIconService : ITrayIcon
         foreach (WinForms.ToolStripItem item in _petItems)
         {
             item.Enabled = !settings.AntiCheatSafeMode && settings.HasDesktopStage;
+        }
+
+        if (_lockDeskItem != null)
+        {
+            _lockDeskItem.Enabled = !settings.AntiCheatSafeMode && (settings.StageMode != StageMode.DesktopOnly);
         }
 
         RebuildSkinsSubMenu();

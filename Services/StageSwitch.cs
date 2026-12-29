@@ -20,10 +20,12 @@ internal sealed class StageSwitch
     private bool _showsDesktopAfterwards;
     private bool _isDeskAllowed;
     private long? _lastCrash;
-    private HostBridge? _bridge;
+    private readonly Action _petted;
+    private DeskSession? _session;
 
     public IDesktopStage? Desktop { get; private set; }
-    public IDeskStage? Desk { get; private set; }
+    public IDeskStage? Desk => _session?.Desk;
+    public DeskShortcut Shortcut { get; } = new();
     public bool HasDesktop => _settings.Current.HasDesktopStage;
 
     private StageMode Mode => _settings.Current.StageMode;
@@ -36,8 +38,10 @@ internal sealed class StageSwitch
         Func<PetSkin> skin,
         Action<Action> postToUiThread,
         Action raiseStages,
-        Action<string, string?> notify)
+        Action<string, string?> notify,
+        Action petted)
     {
+        _petted = petted;
         _settings = settings;
         _time = time;
         _createDesktop = createDesktop;
@@ -121,7 +125,9 @@ internal sealed class StageSwitch
     }
 
     // The skin files can change under the same skin.
-    public void RefreshSkin() => _bridge?.SendSettings();
+    public void RefreshSkin() => _session?.SendSettings();
+
+    public void Tick() => _session?.Tick();
 
     public void Close()
     {
@@ -147,14 +153,13 @@ internal sealed class StageSwitch
             return;
         }
 
-        Desk = desk;
-        _bridge = new HostBridge(_settings, _skin, desk.Post);
-        desk.MessageReceived += _bridge.Receive;
+        _session = new DeskSession(desk, _settings, _time, _skin, _petted);
         desk.Open(
             () =>
             {
                 if (desk == Desk)
                 {
+                    Shortcut.Report(desk.IsLockShortcutTaken);
                     _raiseStages();
                 }
             },
@@ -164,11 +169,10 @@ internal sealed class StageSwitch
 
     private void CloseDesk()
     {
-        IDeskStage? desk = Desk;
-        Desk = null;
-        _bridge?.Dispose();
-        _bridge = null;
-        desk?.Close();
+        DeskSession? session = _session;
+        _session = null;
+        session?.Dispose();
+        Shortcut.Report(false);
     }
 
     private void OnDeskFailed(IDeskStage desk, DeskStageFailure failure)

@@ -1,6 +1,7 @@
 import './desk.css';
 import { KuroCatEngine3D } from '../kurocat/src/catEngine3d';
 import { DEFAULT_CAT_NAME_TAG } from '../kurocat/src/catNameTag';
+import { hitZone } from './deskHitTest';
 import { connectHostBridge } from './hostBridge';
 
 declare global {
@@ -9,7 +10,8 @@ declare global {
   }
 }
 
-const engine = new KuroCatEngine3D(document.querySelector('canvas')!, { embedded: false });
+const canvas = document.querySelector('canvas')!;
+const engine = new KuroCatEngine3D(canvas, { embedded: false });
 engine.showKeyBubbles = false;
 engine.setRenderStyle('3d');
 engine.setPurrAllowed(false);
@@ -19,11 +21,32 @@ engine.setKeyboardConfig('65', 'cat');
 engine.setKnittingEnabled(false);
 addEventListener('resize', () => engine.resize());
 
-connectHostBridge(window.chrome.webview, {
+let isShown = false;
+const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
+
+const bridge = connectHostBridge(window.chrome.webview, {
   onSettings({ cat }) {
     engine.setCatSkin(cat);
     engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
     engine.resize();
     engine.start();
+    isShown = true;
   },
+  onHitTest(x, y) {
+    const zone = zoneAt(x, y);
+    // A drag region moves the window and gets no click, so it is one only while the cursor is over the desk.
+    document.body.classList.toggle('draggable', zone === 'desk');
+    return zone;
+  },
+});
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat') return;
+  // The paws are not among the parts the engine knows as the cat.
+  if (!engine.onCatTapAtClientPoint(event.clientX, event.clientY)) engine.applyRemoteTap('body');
+  bridge.catPetted();
+});
+addEventListener('contextmenu', (event) => {
+  event.preventDefault();
+  bridge.menuRequested();
 });

@@ -4151,6 +4151,10 @@ export class KuroCatEngine3D {
 
   // ---- Public API ----
 
+  public get hitTargets(): { scene: THREE.Scene; camera: THREE.Camera; desk: THREE.Object3D } {
+    return { scene: this.scene, camera: this.camera, desk: this.desk.deskGroup };
+  }
+
   public resize(): void {
     const parent = this.canvas.parentElement;
     const rawW = parent ? parent.clientWidth : (this.canvas.clientWidth || 640);

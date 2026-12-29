@@ -15,6 +15,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     private readonly Func<PetSkin> _skinOnScreen;
     private readonly IProcessStarter _processStarter;
     private readonly Action _playAlert;
+    private readonly DeskShortcut _deskShortcut;
     private (string Id, string Name)[] _listedSkins;
 
     public IReadOnlyList<SettingChoice> Skins { get; private set; }
@@ -72,6 +73,22 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         set => _settings.Update(settings => settings with { AntiCheatSafeMode = value });
     }
 
+    public bool DeskLocked
+    {
+        get => _settings.Current.DeskLocked;
+        set => _settings.Update(settings => settings with { DeskLocked = value });
+    }
+
+    public int DeskZoom
+    {
+        get => _settings.Current.DeskZoom;
+        set => _settings.Update(settings => settings with { DeskZoom = value });
+    }
+
+    public string DeskZoomText => SettingLabels.PercentValue(DeskZoom);
+
+    public bool IsDeskShortcutTaken => _deskShortcut.IsTaken;
+
     public string DataRoot => _settings.DataRoot;
 
     public string? SaveWarning => _settings.LoadOutcome is FileLoadOutcome.NewerVersion or FileLoadOutcome.Inaccessible
@@ -88,8 +105,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         Func<PetSkin> skinOnScreen,
         IProcessStarter processStarter,
         Action playAlert,
-        Version? windowsVersion = null)
+        Version? windowsVersion = null,
+        DeskShortcut? deskShortcut = null)
     {
+        _deskShortcut = deskShortcut ?? new DeskShortcut();
+        _deskShortcut.Changed += OnDeskShortcutChanged;
         IsDeskUntried = (windowsVersion ?? Environment.OSVersion.Version).Build >= FirstWindows11Build;
         _playAlert = playAlert;
         _settings = settings;
@@ -206,7 +226,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         Announce(nameof(FolderError));
     }
 
-    public void Dispose() => _settings.Changed -= OnSettingsChanged;
+    public void Dispose()
+    {
+        _settings.Changed -= OnSettingsChanged;
+        _deskShortcut.Changed -= OnDeskShortcutChanged;
+    }
+
+    private void OnDeskShortcutChanged() => Announce(nameof(IsDeskShortcutTaken));
 
     private (string Id, string Name)[] ListSkins()
     {
@@ -243,6 +269,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         {
             channel.Refresh();
         }
+        Announce(nameof(DeskLocked));
+        Announce(nameof(DeskZoom));
+        Announce(nameof(DeskZoomText));
         Announce(nameof(KeyboardReaction));
         Announce(nameof(ManualShield));
         Announce(nameof(GameGuard));
