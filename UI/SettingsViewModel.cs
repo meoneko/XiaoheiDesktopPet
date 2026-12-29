@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Windows.Media.Imaging;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
@@ -13,6 +14,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     private readonly Func<PetSkin> _skinOnScreen;
     private readonly IProcessStarter _processStarter;
     private readonly Action _playAlert;
+    private readonly Func<string, BitmapSource?> _skinThumbnailProvider;
     private (string Id, string Name)[] _listedSkins;
 
     public IReadOnlyList<SettingChoice> Skins { get; private set; }
@@ -83,13 +85,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         Func<IReadOnlyList<PetSkin>> availableSkins,
         Func<PetSkin> skinOnScreen,
         IProcessStarter processStarter,
-        Action playAlert)
+        Action playAlert,
+        Func<string, BitmapSource?>? skinThumbnailProvider = null)
     {
         _playAlert = playAlert;
         _settings = settings;
         _availableSkins = availableSkins;
         _skinOnScreen = skinOnScreen;
         _processStarter = processStarter;
+        _skinThumbnailProvider = skinThumbnailProvider ?? ResolveDefaultSkinThumbnail;
 
         _listedSkins = ListSkins();
         Skins = BuildSkinChoices();
@@ -192,6 +196,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         }
 
         Announce(nameof(FolderError));
+    }
+
+    public PetSkin? FindSkinByName(string name)
+    {
+        return _availableSkins().FirstOrDefault(skin => string.Equals(skin.Name, name, StringComparison.Ordinal));
+    }
+
+    public BitmapSource? ResolveSkinThumbnail(string skinId) => _skinThumbnailProvider(skinId);
+
+    private static BitmapSource? ResolveDefaultSkinThumbnail(string skinId)
+    {
+        CharacterSpritePack? pack = SpritePackLoader.GetPack(skinId);
+        return pack?.MainHead ?? pack?.MainHeadCore ?? pack?.MainIdle;
     }
 
     public void Dispose() => _settings.Changed -= OnSettingsChanged;
