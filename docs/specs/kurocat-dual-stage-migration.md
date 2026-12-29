@@ -194,7 +194,7 @@ Reference machine: Windows 10, Intel UHD 630, 100% scale. Measured values come f
 | CPU asleep, knitting off | at most 5% of one core | 3% | 4% (2–5%) |
 | WebView2 private memory, no activity open | at most 300 MB | 189–221 MB | 180–208 MB |
 | Open Desk Stage | at most 5 s | 3–4 s | 0.7–1.5 s |
-| Release after closing | at most 5 s | 0.5–2.6 s, simple test scene | Open: 0.6 s after the process was killed, normal close not measured |
+| Release after closing | at most 5 s | 0.5–2.6 s, simple test scene | Up to 0.9 s, from three normal closes |
 | Desktop Only | No WebView2 process; startup and memory no worse than before this work | Baseline to be recorded in milestone 1 | No WebView2; opens in 0.8 s, 39–49 MB; before: 0.8–1.1 s, 49 MB |
 
 The finished stage was measured over Remote Desktop, whose display ran at 32 Hz even without the pet. Typing was Dual Stage with simulated keys for 5 minutes, both pets counted. The frame rate and typing CPU have to be measured again on the physical screen at 60 Hz.
