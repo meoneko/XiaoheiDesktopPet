@@ -109,6 +109,21 @@ describe('desk input', () => {
     expect(page.down.size).toBe(1);
   });
 
+  it('lets a mood play out before it types for an agent again', () => {
+    const page = desk();
+    page.input.setAgentCoding(true);
+    page.input.tick();
+
+    page.input.restAgent();
+    page.wait(5_900);
+    page.input.tick();
+    expect([...page.down]).toEqual([]);
+    page.wait(100);
+    page.input.tick();
+
+    expect(page.down.size).toBe(1);
+  });
+
   it('does not type for an agent behind the Privacy Shield', () => {
     const page = desk();
     page.input.setAgentCoding(true);

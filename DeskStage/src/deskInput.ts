@@ -4,6 +4,8 @@ const NEUTRAL_KEY = 0;
 const STAND_INS = [0x46, 0x4a];
 // The keyboard does not come back between two words of the user's own typing.
 const USER_PAUSE_MS = 2000;
+// A key press cuts short the act of the cat that shows a mood.
+const MOOD_MS = 6000;
 
 export type DeskInputEvent =
   | { kind: 'key'; key: number; down: boolean }
@@ -33,6 +35,7 @@ export function createDeskInput(
   let isAgentCoding = false;
   let isShielded = false;
   let userTypedAt = -Infinity;
+  let agentRestsUntil = -Infinity;
   let agentKey: number | undefined;
 
   const nextStandIn = () => STAND_INS[turn++ % STAND_INS.length];
@@ -80,6 +83,9 @@ export function createDeskInput(
     }
   };
 
+  const isAgentFree = () =>
+    isAgentCoding && !isShielded && keys.size === 0 && now() - userTypedAt >= USER_PAUSE_MS && now() >= agentRestsUntil;
+
   return {
     // Types for a coding agent, one key down or up at each tick.
     setAgentCoding(isCoding: boolean) {
@@ -94,10 +100,14 @@ export function createDeskInput(
         releaseAgent();
       }
     },
+    restAgent() {
+      agentRestsUntil = now() + MOOD_MS;
+      releaseAgent();
+    },
     tick() {
       if (agentKey !== undefined) {
         releaseAgent();
-      } else if (isAgentCoding && !isShielded && (keys.size === 0) && (now() - userTypedAt >= USER_PAUSE_MS)) {
+      } else if (isAgentFree()) {
         agentKey = nextStandIn();
         cat.onKeyDown(agentKey);
       }

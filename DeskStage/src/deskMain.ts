@@ -64,6 +64,7 @@ const bridge = connectHostBridge(window.chrome.webview, {
   onCompanionPose(isTyping, mood) {
     input.setAgentCoding(isTyping);
     if (mood) {
+      input.restAgent();
       playMood[mood]();
     }
   },
