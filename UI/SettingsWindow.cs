@@ -138,7 +138,7 @@ public sealed class SettingsWindow : Window
 
     private StackPanel BuildDeskCats()
     {
-        StackPanel choices = BuildChoices(_model.DeskCats);
+        StackPanel choices = BuildChoices(_model.DeskCatChoices);
         // The 2D skins can have the same names, so a screen reader is told which cat this one picks.
         foreach (RadioButton choice in choices.Children.OfType<RadioButton>())
         {

@@ -2,11 +2,11 @@ import './desk.css';
 import { KuroCatEngine3D } from '../kurocat/src/catEngine3d';
 import { DEFAULT_CAT_NAME_TAG } from '../kurocat/src/catNameTag';
 import { findDeskCat } from './deskCats';
-import { connectHostBridge, type BridgeHost } from './hostBridge';
+import { connectHostBridge } from './hostBridge';
 
 declare global {
   interface Window {
-    chrome: { webview: BridgeHost };
+    chrome: { webview: Parameters<typeof connectHostBridge>[0] };
   }
 }
 

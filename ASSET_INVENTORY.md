@@ -7,8 +7,8 @@ work are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 | Files | What | Origin | License |
 |---|---|---|---|
-| `DeskStage/index.html`, `DeskStage/src/**` | The Desk Stage page, the Host Bridge and the two 3D cats | This project | This project's |
-| `DeskStage/kurocat/src/*.ts`, `DeskStage/kurocat/src/handoverLite/*` | 3D cat, keyboards and wardrobe, with their procedural models and textures | KuroCat at `b83b31b`, patched and in part stubbed (`DeskStage/kurocat/PATCHES.md`) | MIT |
+| `DeskStage/index.html`, `DeskStage/src/*.ts`, `DeskStage/src/*.css` | The Desk Stage page, the Host Bridge and the two 3D cats | This project | This project's |
+| `DeskStage/kurocat/src/*.ts`, `DeskStage/kurocat/src/handoverLite/*.ts`, `DeskStage/kurocat/src/handoverLite/yowl.json` | 3D cat, keyboards and wardrobe, with their procedural models and textures | KuroCat at `b83b31b`, patched and in part stubbed (`DeskStage/kurocat/PATCHES.md`) | MIT |
 | `Assets/Characters/*/rig.json` | Where the parts of a 2D character join | This project | This project's |
 | `Assets/Characters/*/*.png`, `Assets/Characters/*/*.json` | Character Pack pictures | The user's own; not in the repository | Not distributed by this project |
 

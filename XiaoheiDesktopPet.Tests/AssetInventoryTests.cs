@@ -37,7 +37,7 @@ public sealed class AssetInventoryTests
             .ToArray();
         string[] nuget = ShippedProjects
             .SelectMany(project => XDocument.Parse(Read(project)).Descendants("PackageReference"))
-            .Select(reference => (string)reference.Attribute("Include")!)
+            .Select(reference => (string?)reference.Attribute("Include") ?? string.Empty)
             .ToArray();
 
         Assert.NotEmpty(npm);

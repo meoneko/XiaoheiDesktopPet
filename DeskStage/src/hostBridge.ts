@@ -1,7 +1,10 @@
 import { findDeskCat } from './deskCats';
 
 const PROTOCOL_VERSION = 1;
+const DESK_READY_TYPE = 'desk_ready';
+const SETTINGS_SYNC_TYPE = 'settings_sync';
 const ERROR_TYPE = 'bridge_error';
+const MALFORMED_REASON = 'malformed';
 
 export interface BridgeMessage {
   version: number;
@@ -9,20 +12,13 @@ export interface BridgeMessage {
   payload: object;
 }
 
-export interface DeskSettings {
-  cat: string;
-}
-
-export interface BridgeHost {
-  postMessage(message: BridgeMessage): void;
-  addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
-}
-
-export interface BridgeHandlers {
-  onSettings(settings: DeskSettings): void;
-}
-
-export function connectHostBridge(host: BridgeHost, handlers: BridgeHandlers): void {
+export function connectHostBridge(
+  host: {
+    postMessage(message: BridgeMessage): void;
+    addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
+  },
+  handlers: { onSettings(settings: { cat: string }): void },
+): void {
   const send = (type: string, payload: object) => host.postMessage({ version: PROTOCOL_VERSION, type, payload });
 
   const receive = (data: unknown) => {
@@ -33,21 +29,21 @@ export function connectHostBridge(host: BridgeHost, handlers: BridgeHandlers): v
     if (type === ERROR_TYPE) {
       console.warn('The host refused a message.', payload);
     } else if (typeof type !== 'string') {
-      refuse('malformed');
+      refuse(MALFORMED_REASON);
     } else if (version !== PROTOCOL_VERSION) {
       refuse('unknown_version');
-    } else if (type !== 'settings_sync') {
+    } else if (type !== SETTINGS_SYNC_TYPE) {
       refuse('unknown_type');
     } else {
-      const cat = (payload as Partial<DeskSettings> | undefined)?.cat;
+      const cat = (payload as { cat?: string } | undefined)?.cat;
       if (findDeskCat(cat)) {
         handlers.onSettings({ cat: cat! });
       } else {
-        refuse('malformed');
+        refuse(MALFORMED_REASON);
       }
     }
   };
 
   host.addEventListener('message', (event) => receive(event.data));
-  send('desk_ready', {});
+  send(DESK_READY_TYPE, {});
 }

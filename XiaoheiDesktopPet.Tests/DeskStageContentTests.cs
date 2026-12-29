@@ -12,9 +12,9 @@ public sealed class DeskStageContentTests
     private static readonly string[] AssetsNeverBundled =
         { ".mp3", ".wav", ".ogg", ".m4a", ".glb", ".gltf", ".webp" };
 
-    // Names of the files of the excluded characters; the engine's own comparisons of skin ids stay.
+    // The engine still compares skin ids with the excluded characters, so only their files are matched.
     private static readonly Regex ExcludedContent = new(
-        @"@tauri-apps|localStorage|naiwa[\w-]*\.(glb|webp|mp3|json)|eyeShell|notail_|bigfish|Keys hidden|keys hidden",
+        @"@tauri-apps|localStorage|naiwa[\w-]*\.(glb|webp|mp3|json)|eyeShell|notail_|bigfish|keys hidden|(?-i:MAGURO|SASAMI|SALMON|KATSUO|LOBSTER)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex ChineseText = new(@"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", RegexOptions.Compiled);

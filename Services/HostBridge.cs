@@ -10,6 +10,9 @@ public sealed class HostBridge : IDisposable
     private const string DeskReadyType = "desk_ready";
     private const string SettingsSyncType = "settings_sync";
     private const string ErrorType = "bridge_error";
+    private const string MalformedReason = "malformed";
+    private const string UnknownTypeReason = "unknown_type";
+    private const string UnknownVersionReason = "unknown_version";
 
     private readonly SettingsStore _settings;
     private readonly Action<string> _send;
@@ -35,15 +38,15 @@ public sealed class HostBridge : IDisposable
 
         if (type == null)
         {
-            Refuse("malformed", string.Empty);
+            Refuse(MalformedReason, string.Empty);
         }
         else if (!isKnownVersion)
         {
-            Refuse("unknown_version", type);
+            Refuse(UnknownVersionReason, type);
         }
         else if (type != DeskReadyType)
         {
-            Refuse("unknown_type", type);
+            Refuse(UnknownTypeReason, type);
         }
         else
         {

@@ -5,7 +5,8 @@ Upstream: <https://github.com/qianyiai/KuroCat> at commit
 
 `src/` holds only the files the 3D cat, its keyboards and its wardrobe need, at their upstream
 paths. Every other file of the cluster is upstream's, unchanged. Our own code, the cats'
-configurations included, lives in `../src/`. The import commit holds the untouched files and the
+configurations included, lives in `../src/`.
+Nothing imports `wardrobeAccessories.ts` yet, so `../tsconfig.json` names it to keep it type-checked. The import commit holds the untouched files and the
 next commit the patches, so `git diff` between them is the patch set.
 
 To move to a newer upstream commit: copy the same files, restore the stubs below, reapply the
@@ -36,9 +37,9 @@ followed the missing yowl.
 | 3 | `catSkins.ts` | Remove `DEFAULT_BUILTIN_CATS` | Holds BigFish and Naiwa, Chinese names and emoji; nothing reads it |
 | 4 | `catEngine3d.ts`, `catNameTag.ts`, `tailKeyTypes.ts`, `treatTypes.ts`, `wardrobeAccessories.ts` | Chinese and English interface text in Vietnamese; upstream authors, descriptions and tags emptied | Interface text is Vietnamese only |
 | 5 | `catEngine3d.ts`, `treatTypes.ts`, `wardrobeAccessories.ts` | Remove emoji, also from comments | No emoji anywhere |
-| 6 | `keyboardLayout.ts`, `macbookLayout.ts`, `macbookLegend.ts` | Key symbols the app counts as emoji become words (`ctrl`, `alt`, `cmd`, `menu`) or a plain arrow | No emoji anywhere (story 35) |
+| 6 | `keyboardLayout.ts`, `macbookLayout.ts`, `macbookLegend.ts` | Key symbols the app counts as emoji become words (`ctrl`, `alt`, `opt`, `cmd`, `caps`, `delete`, `menu`) or a plain arrow, also in comments; the variation selector after the return arrow and the MacBook legend's symbol table are emptied out | No emoji anywhere (story 35) |
 | 7 | `knittingState.ts` | Loading gives the defaults and saving does nothing | No `localStorage`; the host owns persistence, and knitting arrives with a later milestone |
-| 8 | `catEngine3d.ts`, `furShader3d.ts` | Remove Chinese quotes from comments inside shader source strings | They ship in the bundle |
+| 8 | `catEngine3d.ts`, `furShader3d.ts` | Remove Chinese quotes from comments, most of them inside shader source strings | Those in shader strings ship in the bundle |
 
 The engine still compares skin ids with `naiwa` and `dafeiyu`. No skin with either id can reach
 it, and no model, picture, sound or code of those characters is bundled.

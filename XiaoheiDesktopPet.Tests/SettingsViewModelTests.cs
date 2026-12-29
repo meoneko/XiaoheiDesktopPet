@@ -147,14 +147,14 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         using SettingsViewModel viewModel = OpenViewModel();
 
-        Assert.Equal(new[] { "Tiểu Hắc", "Tam Thể" }, viewModel.DeskCats.Select(choice => choice.Label));
-        Assert.Equal("Tam Thể", Chosen(viewModel.DeskCats));
+        Assert.Equal(new[] { "Tiểu Hắc", "Tam Thể" }, viewModel.DeskCatChoices.Select(choice => choice.Label));
+        Assert.Equal("Tam Thể", Chosen(viewModel.DeskCatChoices));
 
-        viewModel.DeskCats[0].IsChosen = true;
+        viewModel.DeskCatChoices[0].IsChosen = true;
 
         Assert.Equal("xiaohei", _store.Current.DeskCat);
         Assert.Equal("xiaohei", _store.Current.SkinId);
-        Assert.Equal("Tiểu Hắc", Chosen(viewModel.DeskCats));
+        Assert.Equal("Tiểu Hắc", Chosen(viewModel.DeskCatChoices));
     }
 
     [Fact]

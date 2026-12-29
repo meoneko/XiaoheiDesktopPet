@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { connectHostBridge, type BridgeMessage, type DeskSettings } from './hostBridge';
+import { connectHostBridge, type BridgeMessage } from './hostBridge';
 
 function connect() {
   const sent: BridgeMessage[] = [];
-  const applied: DeskSettings[] = [];
+  const applied: { cat: string }[] = [];
   let listener: (event: { data: unknown }) => void = () => {};
   connectHostBridge(
     {
