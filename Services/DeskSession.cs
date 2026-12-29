@@ -8,15 +8,18 @@ public sealed class DeskSession : IDisposable
     private readonly SettingsStore _settings;
     private readonly HostBridge _bridge;
     private readonly DeskHitTest _hitTest;
+    private readonly DeskInput? _input;
 
     public IDeskStage Desk { get; }
 
-    public DeskSession(IDeskStage desk, SettingsStore settings, TimeProvider time, Func<PetSkin> skin, Action petted)
+    public DeskSession(IDeskStage desk, SettingsStore settings, TimeProvider time, Func<PetSkin> skin, Action petted,
+        Func<HostBridge, DeskInput>? createInput = null)
     {
         Desk = desk;
         _settings = settings;
         _bridge = new HostBridge(settings, skin, desk.Post);
         _hitTest = new DeskHitTest(desk, time, _bridge.AskWhatIsAt);
+        _input = createInput?.Invoke(_bridge);
         _bridge.HitTested += _hitTest.Answer;
         _bridge.CatPetted += petted;
         _bridge.MenuRequested += desk.OpenMenu;
@@ -27,13 +30,18 @@ public sealed class DeskSession : IDisposable
         desk.Place(settings.Current.DeskPlace, settings.Current.DeskZoom);
     }
 
-    public void Tick() => _hitTest.Tick(_settings.Current.DeskLocked);
+    public void Tick()
+    {
+        _hitTest.Tick(_settings.Current.DeskLocked);
+        _input?.Tick();
+    }
 
     public void SendSettings() => _bridge.SendSettings();
 
     public void Dispose()
     {
         _settings.Changed -= OnSettingsChanged;
+        _input?.Dispose();
         _bridge.Dispose();
         Desk.Close();
     }

@@ -125,16 +125,18 @@ public sealed class StageModeTests : IDisposable
         Desk.Receive("""{"version":1,"type":"desk_ready","payload":{}}""");
         coordinator.Settings.Update(settings => settings with { SkinId = "sakura" });
 
-        Assert.Equal(2, Desk.Posted.Count);
-        Assert.Contains("xiaohei", Desk.Posted[0]);
-        Assert.Contains("sakura", Desk.Posted[1]);
+        List<string> skins = Desk.Posted.Where(message => message.Contains("settings_sync")).ToList();
+        Assert.Equal(2, skins.Count);
+        Assert.Contains("xiaohei", skins[0]);
+        Assert.Contains("sakura", skins[1]);
         Assert.Single(_desks);
         Assert.Equal(0, Desk.CloseCount);
 
         Choose(coordinator, StageMode.DesktopOnly);
+        int posted = Desk.Posted.Count;
         coordinator.Settings.Update(settings => settings with { SkinId = "calico" });
 
-        Assert.Equal(2, Desk.Posted.Count);
+        Assert.Equal(posted, Desk.Posted.Count);
     }
 
     [Fact]

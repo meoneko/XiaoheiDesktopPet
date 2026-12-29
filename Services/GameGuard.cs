@@ -38,6 +38,7 @@ public sealed class GameGuard
 
     public bool IsOn { get; private set; }
     public bool IsStageCovered { get; private set; }
+    public bool IsDeskCovered { get; private set; }
 
     public GameGuard(IForegroundAppSource foreground, Func<bool> isEnabled, Func<IDeskStage?> deskStage)
     {
@@ -58,6 +59,7 @@ public sealed class GameGuard
         _isRunning = false;
         IsOn = false;
         IsStageCovered = false;
+        IsDeskCovered = false;
         _cover = null;
     }
 
@@ -80,6 +82,7 @@ public sealed class GameGuard
         _lastLookSeconds = now;
         UpdateIsOn(now);
         IsStageCovered = false;
+        IsDeskCovered = IsOn && (_deskStage() is { } desk) && IsHidden(desk.Handle);
         _cover = null;
         IDesktopStage? shown = _stage is { IsVisible: true } ? _stage : null;
         if (!IsOn)
@@ -93,6 +96,17 @@ public sealed class GameGuard
             _cover = shown.ReadCover();
             IsStageCovered = IsCovered(_cover);
         }
+    }
+
+    private bool IsHidden(nint window)
+    {
+        if (window == 0)
+        {
+            return false;
+        }
+
+        Rect bounds = _foreground.Shape(window).Bounds;
+        return (bounds.Width > 0) && IsCovered(bounds, _foreground.CoverAbove(window).WindowsAbove);
     }
 
     // One screen of several can be covered while the stage as a whole is not.

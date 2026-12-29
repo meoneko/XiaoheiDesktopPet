@@ -30,6 +30,8 @@ internal sealed class TripwirePorts : IKeyboardInput, IForegroundAppSource, IFoc
 
     public WindowShape Shape(nint window) => Read(default(WindowShape));
 
+    public StageCover CoverAbove(nint window) => ReadCover();
+
     public nint FocusedControl(nint window) => Read((nint)1);
 
     public void Check(nint window, bool styleOnly, Action<FieldAnswer> answer) => Trip();

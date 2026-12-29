@@ -6,6 +6,7 @@ function connect() {
   const sent: BridgeMessage[] = [];
   const applied: CatSkinConfig[] = [];
   const asked: [number, number][] = [];
+  const told: unknown[] = [];
   let listener: (event: { data: unknown }) => void = () => {};
   const bridge = connectHostBridge(
     {
@@ -20,9 +21,13 @@ function connect() {
         asked.push([x, y]);
         return 'desk';
       },
+      onInput: (event) => told.push(event),
+      onInputReset: () => told.push('reset'),
+      onPrivacy: (isShielded) => told.push({ isShielded }),
+      onGameGuard: (isOn, isCovered) => told.push({ isOn, isCovered }),
     },
   );
-  return { bridge, sent, applied, asked, receive: (data: unknown) => listener({ data }) };
+  return { bridge, sent, applied, asked, told, receive: (data: unknown) => listener({ data }) };
 }
 
 const colors = { fur: '#f7a44c', innerEar: '#ffe3c4', pupil: '#2d1a0e', blush: '#ff7b7b' };
@@ -57,6 +62,19 @@ describe('host bridge', () => {
       { version: 1, type: 'cat_petted', payload: {} },
       { version: 1, type: 'menu_requested', payload: {} },
     ]);
+  });
+
+  it('passes on input, its reset, the shield and Game Guard', () => {
+    const page = connect();
+    const key = { kind: 'key', key: 0, down: true };
+
+    page.receive({ version: 1, type: 'input_event', payload: key });
+    page.receive({ version: 1, type: 'input_reset', payload: {} });
+    page.receive({ version: 1, type: 'privacy_changed', payload: { shielded: true } });
+    page.receive({ version: 1, type: 'game_guard_changed', payload: { on: true, covered: false } });
+
+    expect(page.told).toEqual([key, 'reset', { isShielded: true }, { isOn: true, isCovered: false }]);
+    expect(page.sent).toHaveLength(1);
   });
 
   it('uses the tuned cat for the two skins that have one', () => {
@@ -100,6 +118,7 @@ describe('host bridge', () => {
     ['no type', { version: 1, payload: {} }, error('malformed', '')],
     ['not an object', 'hello', error('malformed', '')],
     ['a hit test with no point', { version: 1, type: 'hit_test', payload: { id: 1 } }, error('malformed', 'hit_test')],
+    ['a key with no code', { version: 1, type: 'input_event', payload: { kind: 'key' } }, error('malformed', 'input_event')],
     ['nothing', null, error('malformed', '')],
   ])('answers %s with bridge_error and keeps working', (_name, message, answer) => {
     const page = connect();

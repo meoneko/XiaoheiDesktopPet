@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using XiaoheiDesktopPet.Models;
+using PointF = System.Drawing.PointF;
 
 namespace XiaoheiDesktopPet.Services;
 
@@ -31,6 +32,26 @@ internal static class Win32Screen
 
     public static WindowShape ShapeOf(nint window)
         => window == IntPtr.Zero ? default : InPhysicalPixels(() => Read(window));
+
+    public static PointF? CursorOnMonitor()
+        => InPhysicalPixels<PointF?>(() =>
+        {
+            var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+            if (!GetCursorPos(out Win32Interop.POINT cursor)
+                || !GetMonitorInfo(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), ref info))
+            {
+                return null;
+            }
+
+            Rect monitor = ToRect(info.Monitor);
+            if ((monitor.Width <= 0) || (monitor.Height <= 0))
+            {
+                return null;
+            }
+
+            return new PointF(
+                (float)((cursor.X - monitor.Left) / monitor.Width), (float)((cursor.Y - monitor.Top) / monitor.Height));
+        });
 
     public static StageCover CoverAbove(nint stageWindow, bool allMonitors)
         => InPhysicalPixels(() => new StageCover(Monitors(allMonitors), WindowsAbove(stageWindow)));
@@ -129,6 +150,13 @@ internal static class Win32Screen
 
     [DllImport("user32.dll")]
     private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out Win32Interop.POINT point);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(Win32Interop.POINT point, uint flags);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);

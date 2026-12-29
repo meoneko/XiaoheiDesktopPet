@@ -1,6 +1,7 @@
 import type { CatSkinConfig } from '../kurocat/src/catSkins';
 import type { HitZone } from './deskHitTest';
 import { toDeskCat } from './deskCats';
+import type { DeskInputEvent } from './deskInput';
 
 const PROTOCOL_VERSION = 1;
 const DESK_READY_TYPE = 'desk_ready';
@@ -9,6 +10,10 @@ const HIT_TEST_TYPE = 'hit_test';
 const HIT_TEST_RESULT_TYPE = 'hit_test_result';
 const CAT_PETTED_TYPE = 'cat_petted';
 const MENU_REQUESTED_TYPE = 'menu_requested';
+const INPUT_EVENT_TYPE = 'input_event';
+const INPUT_RESET_TYPE = 'input_reset';
+const PRIVACY_CHANGED_TYPE = 'privacy_changed';
+const GAME_GUARD_CHANGED_TYPE = 'game_guard_changed';
 const ERROR_TYPE = 'bridge_error';
 const MALFORMED_REASON = 'malformed';
 
@@ -16,6 +21,16 @@ export interface BridgeMessage {
   version: number;
   type: string;
   payload: object;
+}
+
+function toInputEvent(payload: unknown): DeskInputEvent | undefined {
+  const { kind, key, button, down, delta, x, y } = (payload ?? {}) as Record<string, unknown>;
+  const isValid =
+    (kind === 'key' && typeof key === 'number' && typeof down === 'boolean') ||
+    (kind === 'button' && typeof button === 'string' && typeof down === 'boolean') ||
+    (kind === 'wheel' && typeof delta === 'number') ||
+    (kind === 'pointer' && typeof x === 'number' && typeof y === 'number');
+  return isValid ? (payload as DeskInputEvent) : undefined;
 }
 
 export function connectHostBridge(
@@ -26,6 +41,10 @@ export function connectHostBridge(
   handlers: {
     onSettings(settings: { cat: CatSkinConfig }): void;
     onHitTest(x: number, y: number): HitZone;
+    onInput(event: DeskInputEvent): void;
+    onInputReset(): void;
+    onPrivacy(isShielded: boolean): void;
+    onGameGuard(isOn: boolean, isCovered: boolean): void;
   },
 ): { catPetted(): void; menuRequested(): void } {
   const send = (type: string, payload: object) => host.postMessage({ version: PROTOCOL_VERSION, type, payload });
@@ -45,6 +64,29 @@ export function connectHostBridge(
       const { id, x, y } = (payload ?? {}) as Record<string, unknown>;
       if ((typeof id === 'number') && (typeof x === 'number') && (typeof y === 'number')) {
         send(HIT_TEST_RESULT_TYPE, { id, zone: handlers.onHitTest(x, y) });
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === INPUT_EVENT_TYPE) {
+      const event = toInputEvent(payload);
+      if (event) {
+        handlers.onInput(event);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === INPUT_RESET_TYPE) {
+      handlers.onInputReset();
+    } else if (type === PRIVACY_CHANGED_TYPE) {
+      const { shielded } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof shielded === 'boolean') {
+        handlers.onPrivacy(shielded);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === GAME_GUARD_CHANGED_TYPE) {
+      const { on, covered } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof on === 'boolean' && typeof covered === 'boolean') {
+        handlers.onGameGuard(on, covered);
       } else {
         refuse(MALFORMED_REASON);
       }

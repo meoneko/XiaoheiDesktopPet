@@ -40,6 +40,7 @@ public sealed class DeskStageWindow : IDeskStage
     private bool _isPlacing;
 
     public bool IsLockShortcutTaken { get; private set; }
+    public nint Handle => (_isClosed || (_form == null)) ? 0 : _form.Handle;
 
     public event Action<string>? MessageReceived;
     public event Action<DeskPlace>? Moved;
