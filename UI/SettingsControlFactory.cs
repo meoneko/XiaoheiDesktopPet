@@ -70,6 +70,56 @@ internal static class SettingsControlFactory
         return box;
     }
 
+    internal static DockPanel BuildToggleRow(
+        string title,
+        string? subtitle,
+        object source,
+        string property,
+        string? screenReaderName = null)
+    {
+        string accessibleName = screenReaderName ?? title;
+        var toggle = new CheckBox
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0)
+        };
+        AutomationProperties.SetName(toggle, accessibleName);
+        toggle.SetBinding(
+            ToggleButton.IsCheckedProperty,
+            new Binding(property) { Source = source, Mode = BindingMode.TwoWay });
+        DockPanel.SetDock(toggle, Dock.Right);
+
+        var titleBlock = new TextBlock
+        {
+            Text = title,
+            FontSize = 13.5,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap
+        };
+        titleBlock.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextPrimaryBrush);
+
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        info.Children.Add(titleBlock);
+
+        if (!string.IsNullOrEmpty(subtitle))
+        {
+            var subtitleBlock = new TextBlock
+            {
+                Text = subtitle,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 2, 0, 0)
+            };
+            subtitleBlock.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextSecondaryBrush);
+            info.Children.Add(subtitleBlock);
+        }
+
+        var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+        row.Children.Add(toggle);
+        row.Children.Add(info);
+        return row;
+    }
+
     internal static Button BuildButton(string text, Action onClick)
     {
         var button = new Button

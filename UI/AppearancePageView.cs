@@ -14,7 +14,6 @@ internal sealed class AppearancePageView : StackPanel
 {
     private const int SkinGridColumns = 3;
     private const double CardSpacing = 8;
-    private const double PageMaxWidth = 640;
     private const double CountTextWidth = 44;
 
     private readonly SettingsViewModel _model;
@@ -24,7 +23,7 @@ internal sealed class AppearancePageView : StackPanel
     public AppearancePageView(SettingsViewModel model)
     {
         _model = model;
-        MaxWidth = PageMaxWidth;
+        MaxWidth = SettingsWindow.PageMaxWidth;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         Visibility = Visibility.Collapsed;
         AutomationProperties.SetName(this, $"Trang: {SettingLabels.CategoryAppearance}");
@@ -34,7 +33,7 @@ internal sealed class AppearancePageView : StackPanel
             Text = SettingLabels.CategoryAppearance,
             FontSize = 22,
             FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 0, 0, 14)
+            Margin = new Thickness(0, 0, 0, 10)
         });
 
         RefillSkins();
@@ -103,6 +102,7 @@ internal sealed class AppearancePageView : StackPanel
         var button = new RadioButton
         {
             Content = stack,
+            Padding = new Thickness(8),
             Margin = new Thickness(0, 0, CardSpacing, CardSpacing)
         };
         button.SetResourceReference(StyleProperty, FluentThemeKeys.SkinCardRadioStyle);

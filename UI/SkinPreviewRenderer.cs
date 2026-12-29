@@ -7,8 +7,10 @@ namespace XiaoheiDesktopPet.UI;
 
 internal static class SkinPreviewRenderer
 {
-    private const double PreviewWidth = 56;
-    private const double PreviewHeight = 52;
+    private const double PreviewWidth = 44;
+    private const double PreviewHeight = 40;
+    private const double VectorCanvasWidth = 56;
+    private const double VectorCanvasHeight = 52;
     private const double OutlineWidth = 2.0;
 
     public static UIElement CreatePreview(PetSkin? skin, BitmapSource? packThumbnail)
@@ -43,8 +45,8 @@ internal static class SkinPreviewRenderer
 
         var canvas = new Canvas
         {
-            Width = PreviewWidth,
-            Height = PreviewHeight
+            Width = VectorCanvasWidth,
+            Height = VectorCanvasHeight
         };
 
         canvas.Children.Add(CreatePath("M13,24 L11,8 L23,17 Z", bodyBrush, outlineBrush, OutlineWidth));
@@ -95,8 +97,8 @@ internal static class SkinPreviewRenderer
     {
         var patchLayer = new Canvas
         {
-            Width = PreviewWidth,
-            Height = PreviewHeight,
+            Width = VectorCanvasWidth,
+            Height = VectorCanvasHeight,
             Clip = new EllipseGeometry(new Point(28, 30), 17, 14)
         };
 

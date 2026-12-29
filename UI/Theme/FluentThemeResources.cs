@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 
 namespace XiaoheiDesktopPet.UI.Theme;
 
@@ -78,6 +79,7 @@ public static class FluentThemeResources
             resources[typeof(TextBox)] = FluentControlTemplates.CreateTextBoxStyle(focusVisual);
             resources[typeof(ListBox)] = FluentControlTemplates.CreateListBoxStyle(focusVisual);
             resources[typeof(RadioButton)] = FluentControlTemplates.CreateRadioButtonStyle(focusVisual);
+            resources[typeof(ScrollBar)] = FluentControlTemplates.CreateScrollBarStyle();
         }
     }
 

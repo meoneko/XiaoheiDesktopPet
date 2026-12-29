@@ -499,4 +499,6 @@ internal static class FluentControlTemplates
         style.Setters.Add(new Setter(Control.TemplateProperty, template));
         return style;
     }
+
+    public static Style CreateScrollBarStyle() => FluentScrollBarTemplates.CreateScrollBarStyle();
 }

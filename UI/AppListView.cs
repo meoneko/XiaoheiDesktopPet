@@ -29,7 +29,7 @@ public sealed class AppListView : Expander
     {
         _list = list;
         IsExpanded = false;
-        Margin = new Thickness(0, 0, 0, SettingsWindow.Gap);
+        Margin = new Thickness(0, 0, 0, 6);
         AutomationProperties.SetName(this, list.Label);
         Header = BuildHeader(list.Label);
         Content = BuildBody(note);

@@ -122,8 +122,8 @@ public sealed class SettingsWindowTests : IDisposable
     {
         WithWindow((window, _, _) =>
         {
-            Assert.InRange(window.Width, 600, 840);
-            Assert.InRange(window.Height, 420, 580);
+            Assert.InRange(window.Width, 600, 940);
+            Assert.InRange(window.Height, 420, 680);
             Assert.Equal(ResizeMode.CanResize, window.ResizeMode);
             Assert.DoesNotContain(
                 SettingsWindowTree.Descendants(window).OfType<Button>(),

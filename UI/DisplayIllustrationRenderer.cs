@@ -6,7 +6,7 @@ namespace XiaoheiDesktopPet.UI;
 
 internal static class DisplayIllustrationRenderer
 {
-    private const double BoxHeight = 52;
+    private const double BoxHeight = 38;
     private const double BoxRadius = 6;
     private const double CanvasWidth = 110;
     private const double CanvasHeight = 38;
