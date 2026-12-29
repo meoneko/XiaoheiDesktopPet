@@ -9,6 +9,7 @@ internal sealed class DeskForm : Form
 {
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
+    private const int WM_CLOSE = 0x0010;
     private const int WM_MOUSEACTIVATE = 0x0021;
     private const int WM_CONTEXTMENU = 0x007B;
     private const int WM_ENTERSIZEMOVE = 0x0231;
@@ -56,6 +57,9 @@ internal sealed class DeskForm : Form
     {
         switch (m.Msg)
         {
+            case WM_CLOSE:
+                // The owner ends the window with Dispose and would not hear that it is gone.
+                return;
             case WM_MOUSEACTIVATE:
                 m.Result = MA_NOACTIVATE;
                 return;
