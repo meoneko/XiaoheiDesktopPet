@@ -1,3 +1,4 @@
+using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
 namespace XiaoheiDesktopPet.UI;
@@ -55,6 +56,50 @@ public static class SettingLabels
     public const string ProtectedApps = "Ứng dụng được bảo vệ (che mắt)";
     public const string TerminalApps = "Terminal (gõ ẩn danh)";
     public const string PasswordStyleOnlyApps = "Office và đồ họa (chỉ kiểm tra kiểu mật khẩu của Windows)";
+    public const string StageModeTitle = "Chế độ hiển thị";
+    public const string DesktopOnly = "Chỉ mèo 2D trên thanh Taskbar";
+    public const string DeskOnly = "Chỉ mèo 3D bên bàn phím";
+    public const string DualStage = "Cả mèo 2D và mèo 3D";
+    public const string DeskUntriedOnWindows11 =
+        "Mèo 3D chưa được thử trên Windows 11: nền trong suốt hoặc việc bấm xuyên qua cửa sổ có thể chưa đúng.";
+    public const string DeskRuntimeLink = "https://developer.microsoft.com/microsoft-edge/webview2/";
+    public const string DeskRuntimeMissing =
+        "Chưa mở được mèo 3D vì máy thiếu Microsoft Edge WebView2 Runtime. Bấm vào đây để tải: " + DeskRuntimeLink;
+    public const string DeskPageMissing =
+        "Thiếu tệp giao diện của mèo 3D nên chỉ hiện mèo 2D. Hãy tạo tệp bằng lệnh npm run build trong " +
+        "thư mục DeskStage.";
+    public const string DeskKeepsCrashing =
+        "Mèo 3D bị lỗi hai lần trong một phút nên đã chuyển về chỉ mèo 2D.";
+    public const string Desk = "Mèo 3D bên bàn phím";
+    public const string LockDesk = "Khóa mèo 3D (bấm xuyên qua)";
+    public const string CloseDesk = "Đóng mèo 3D";
+    public const string DeskZoom = "Cỡ mèo 3D";
+    public const string DeskLayoutTitle = "Bàn phím của mèo 3D";
+    public const string DeskLayout65 = "Bàn phím 65%, có chuột";
+    public const string DeskLayout98 = "Bàn phím 98 phím, có chuột";
+    public const string DeskLayout108 = "Bàn phím 108 phím, có chuột";
+    public const string DeskLayoutMacBook = "MacBook, có bàn di chuột kính";
+    public const string DeskNote =
+        "Kéo bàn phím hoặc bàn để đặt chỗ, bấm vào mèo để vuốt ve. Khi khóa, mọi cú bấm đi xuyên qua; mở khóa ở " +
+        "đây, ở biểu tượng khay hệ thống hoặc bằng " + DeskShortcut.Keys + ".";
+    public const string DeskShortcutTaken =
+        "Ứng dụng khác đang giữ phím " + DeskShortcut.Keys + " nên phím này chưa dùng được. Hãy khóa và mở khóa " +
+        "ở đây hoặc ở biểu tượng khay hệ thống.";
+    public const string Wardrobe = "Tủ đồ của mèo 3D";
+    public const string OpenWardrobe = "Mở tủ đồ";
+    public const string WearNothing = "Không";
+    public static readonly IReadOnlyList<(WardrobeSlot Slot, string Name)> WardrobeSlots = new[]
+    {
+        (WardrobeSlot.Head, "Trên đầu"),
+        (WardrobeSlot.Face, "Trên mặt"),
+        (WardrobeSlot.Neck, "Ở cổ"),
+        (WardrobeSlot.Headset, "Tai nghe")
+    };
+
+    public static string WardrobeNote(string catName) => $"Trang phục riêng của {catName}.";
+
+    public static string ComingSoon(string itemName) => $"{itemName} - Sắp có";
+
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";
     public const string RadialCatWheel = "Vòng tròn game (Radial Cat Wheel)";
@@ -111,6 +156,8 @@ public static class SettingLabels
     public static string CompanionSessionCount(int count) => $"Số phiên đang theo dõi: {count}";
 
     public static string MiniCountValue(int count) => $"{count} bé";
+
+    public static string PercentValue(int percent) => $"{percent}%";
 
     public static string AppCount(int count) => $"{count} ứng dụng";
 

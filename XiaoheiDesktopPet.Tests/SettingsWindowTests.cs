@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 using XiaoheiDesktopPet.UI;
@@ -48,6 +49,7 @@ public sealed class SettingsWindowTests : IDisposable
             Assert.Contains("Số lượng bé nhỏ (3–12)", names);
             Assert.Contains("Mở thư mục", names);
             Assert.Contains("Số lần gõ phím", names);
+            Assert.Contains(SettingLabels.DeskZoom, names);
         });
     }
 
@@ -91,6 +93,38 @@ public sealed class SettingsWindowTests : IDisposable
     }
 
     [Fact]
+    public void The_desk_stage_is_locked_and_zoomed_from_the_window()
+    {
+        WithWindow((window, _, store) =>
+        {
+            CheckBox locked = SettingsWindowTree.Named<CheckBox>(window, SettingLabels.LockDesk);
+            Slider zoom = SettingsWindowTree.Named<Slider>(window, SettingLabels.DeskZoom);
+            Assert.Equal((50.0, 200.0, 100.0), (zoom.Minimum, zoom.Maximum, zoom.Value));
+
+            locked.IsChecked = true;
+            zoom.Value = 150;
+            StaThread.Pump();
+
+            Assert.True(store.Current.DeskLocked);
+            Assert.Equal(150, store.Current.DeskZoom);
+        });
+    }
+
+    [Fact]
+    public void The_keyboard_of_the_desk_stage_is_chosen_from_the_window()
+    {
+        WithWindow((window, _, store) =>
+        {
+            Assert.True(SettingsWindowTree.Named<RadioButton>(window, SettingLabels.DeskLayout65).IsChecked);
+
+            SettingsWindowTree.Named<RadioButton>(window, SettingLabels.DeskLayoutMacBook).IsChecked = true;
+            StaThread.Pump();
+
+            Assert.Equal(DeskLayout.MacBook, store.Current.DeskLayout);
+        });
+    }
+
+    [Fact]
     public void Removing_and_restoring_a_character_pack_keeps_the_saved_skin()
     {
         WithWindow((window, model, store) =>
@@ -122,8 +156,8 @@ public sealed class SettingsWindowTests : IDisposable
     {
         WithWindow((window, _, _) =>
         {
-            Assert.InRange(window.Width, 600, 840);
-            Assert.InRange(window.Height, 420, 580);
+            Assert.InRange(window.Width, 600, 940);
+            Assert.InRange(window.Height, 420, 680);
             Assert.Equal(ResizeMode.CanResize, window.ResizeMode);
             Assert.DoesNotContain(
                 SettingsWindowTree.Descendants(window).OfType<Button>(),

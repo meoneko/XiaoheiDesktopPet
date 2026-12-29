@@ -9,7 +9,7 @@ namespace XiaoheiDesktopPet.Tests;
 public sealed class EmojiFreeSourceTests
 {
     private static readonly string[] ScannedExtensions =
-        { ".cs", ".xaml", ".resx", ".json", ".csproj", ".manifest", ".txt", ".svg", ".html", ".js", ".css" };
+        { ".cs", ".xaml", ".resx", ".json", ".csproj", ".manifest", ".txt", ".svg", ".html", ".js", ".ts", ".css" };
 
     [Fact]
     public void Desktop_pet_source_and_bundled_files_contain_no_emoji()
@@ -71,7 +71,7 @@ public sealed class EmojiFreeSourceTests
 
     private static bool IsOutsidePetProject(string folder)
     {
-        return folder is "bin" or "obj" or "docs"
+        return folder is "bin" or "obj" or "docs" or "node_modules"
             || folder.StartsWith('.')
             || folder.StartsWith("XiaoheiPetStudio", StringComparison.Ordinal)
             || folder.EndsWith(".Tests", StringComparison.Ordinal);

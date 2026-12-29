@@ -1,0 +1,128 @@
+import type { CatSkinConfig } from '../kurocat/src/catSkins';
+import { isKeyboardLayoutId, type KeyboardLayoutId } from '../kurocat/src/keyboardLayout';
+import type { AccessoryLoadout } from '../kurocat/src/wardrobeTypes';
+import type { HitZone } from './deskHitTest';
+import { toDeskCat } from './deskCats';
+import type { DeskInputEvent } from './deskInput';
+import { toLoadout } from './deskOutfit';
+
+const PROTOCOL_VERSION = 1;
+const DESK_READY_TYPE = 'desk_ready';
+const SETTINGS_SYNC_TYPE = 'settings_sync';
+const HIT_TEST_TYPE = 'hit_test';
+const HIT_TEST_RESULT_TYPE = 'hit_test_result';
+const CAT_PETTED_TYPE = 'cat_petted';
+const MENU_REQUESTED_TYPE = 'menu_requested';
+const INPUT_EVENT_TYPE = 'input_event';
+const INPUT_RESET_TYPE = 'input_reset';
+const PRIVACY_CHANGED_TYPE = 'privacy_changed';
+const GAME_GUARD_CHANGED_TYPE = 'game_guard_changed';
+const COMPANION_POSE_TYPE = 'companion_pose';
+const MOODS = ['happy', 'love', 'celebrate'] as const;
+const ERROR_TYPE = 'bridge_error';
+const MALFORMED_REASON = 'malformed';
+
+export type Mood = (typeof MOODS)[number];
+
+export interface BridgeMessage {
+  version: number;
+  type: string;
+  payload: object;
+}
+
+function toInputEvent(payload: unknown): DeskInputEvent | undefined {
+  const { kind, key, button, down, delta, x, y } = (payload ?? {}) as Record<string, unknown>;
+  const isValid =
+    (kind === 'key' && typeof key === 'number' && typeof down === 'boolean') ||
+    (kind === 'button' && typeof button === 'string' && typeof down === 'boolean') ||
+    (kind === 'wheel' && typeof delta === 'number') ||
+    (kind === 'pointer' && typeof x === 'number' && typeof y === 'number');
+  return isValid ? (payload as DeskInputEvent) : undefined;
+}
+
+export function connectHostBridge(
+  host: {
+    postMessage(message: BridgeMessage): void;
+    addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
+  },
+  handlers: {
+    onSettings(settings: { cat: CatSkinConfig; loadout: AccessoryLoadout; keyboard: KeyboardLayoutId }): void;
+    onHitTest(x: number, y: number): HitZone;
+    onInput(event: DeskInputEvent): void;
+    onInputReset(): void;
+    onPrivacy(isShielded: boolean): void;
+    onGameGuard(isOn: boolean, isCovered: boolean): void;
+    onCompanionPose(isTyping: boolean, mood?: Mood): void;
+  },
+): { catPetted(): void; menuRequested(): void } {
+  const send = (type: string, payload: object) => host.postMessage({ version: PROTOCOL_VERSION, type, payload });
+
+  const receive = (data: unknown) => {
+    const { version, type, payload } = (data ?? {}) as Partial<BridgeMessage>;
+    const refuse = (reason: string) => send(ERROR_TYPE, { reason, type: typeof type === 'string' ? type : '' });
+
+    // Never answered, so that two sides cannot answer each other forever.
+    if (type === ERROR_TYPE) {
+      console.warn('The host refused a message.', payload);
+    } else if (typeof type !== 'string') {
+      refuse(MALFORMED_REASON);
+    } else if (version !== PROTOCOL_VERSION) {
+      refuse('unknown_version');
+    } else if (type === HIT_TEST_TYPE) {
+      const { id, x, y } = (payload ?? {}) as Record<string, unknown>;
+      if ((typeof id === 'number') && (typeof x === 'number') && (typeof y === 'number')) {
+        send(HIT_TEST_RESULT_TYPE, { id, zone: handlers.onHitTest(x, y) });
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === INPUT_EVENT_TYPE) {
+      const event = toInputEvent(payload);
+      if (event) {
+        handlers.onInput(event);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === INPUT_RESET_TYPE) {
+      handlers.onInputReset();
+    } else if (type === PRIVACY_CHANGED_TYPE) {
+      const { shielded } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof shielded === 'boolean') {
+        handlers.onPrivacy(shielded);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === GAME_GUARD_CHANGED_TYPE) {
+      const { on, covered } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof on === 'boolean' && typeof covered === 'boolean') {
+        handlers.onGameGuard(on, covered);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === COMPANION_POSE_TYPE) {
+      const { typing, mood } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof typing === 'boolean' && (mood === undefined || MOODS.includes(mood as Mood))) {
+        handlers.onCompanionPose(typing, mood as Mood | undefined);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type !== SETTINGS_SYNC_TYPE) {
+      refuse('unknown_type');
+    } else {
+      const { skin, outfit, keyboard } = (payload ?? {}) as { skin?: unknown; outfit?: unknown; keyboard?: unknown };
+      const cat = toDeskCat(skin);
+      if (cat) {
+        const layout = isKeyboardLayoutId(keyboard) ? keyboard : '65';
+        handlers.onSettings({ cat, loadout: toLoadout(outfit), keyboard: layout });
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    }
+  };
+
+  host.addEventListener('message', (event) => receive(event.data));
+  send(DESK_READY_TYPE, {});
+  return {
+    catPetted: () => send(CAT_PETTED_TYPE, {}),
+    menuRequested: () => send(MENU_REQUESTED_TYPE, {}),
+  };
+}

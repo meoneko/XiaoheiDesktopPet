@@ -9,37 +9,43 @@ namespace XiaoheiDesktopPet.UI;
 
 internal sealed class DisplayInteractionPageView : StackPanel
 {
-    private const double PageMaxWidth = 640;
     private const double CardGap = 10;
 
     private readonly SettingsViewModel _model;
 
-    public ContentControl StageModeAnchor { get; } = new()
-    {
-        Visibility = Visibility.Collapsed
-    };
-
     public DisplayInteractionPageView(SettingsViewModel model)
     {
         _model = model;
-        MaxWidth = PageMaxWidth;
+        MaxWidth = SettingsWindow.PageMaxWidth;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         Visibility = Visibility.Collapsed;
         AutomationProperties.SetName(this, $"Trang: {SettingLabels.CategoryDisplayAndInteraction}");
-        AutomationProperties.SetName(StageModeAnchor, "Khu vực chế độ sân khấu");
 
         Children.Add(new TextBlock
         {
             Text = SettingLabels.CategoryDisplayAndInteraction,
             FontSize = 22,
             FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 0, 0, 14)
+            Margin = new Thickness(0, 0, 0, 10)
         });
-        Children.Add(StageModeAnchor);
+        Children.Add(new DeskStageSectionView(_model));
         Children.Add(BuildTaskbarCard());
         Children.Add(BuildMenuStyleCard());
-        Children.Add(BuildScreenSpanCard());
-        Children.Add(BuildKeyboardReactionCard());
+        Children.Add(BuildBottomRow());
+    }
+
+    private UniformGrid BuildBottomRow()
+    {
+        GroupBox screenCard = BuildScreenSpanCard();
+        screenCard.Margin = new Thickness(0, 0, CardGap / 2, 0);
+
+        GroupBox keyboardCard = BuildKeyboardReactionCard();
+        keyboardCard.Margin = new Thickness(CardGap / 2, 0, 0, 0);
+
+        var grid = new UniformGrid { Columns = 2 };
+        grid.Children.Add(screenCard);
+        grid.Children.Add(keyboardCard);
+        return grid;
     }
 
     private GroupBox BuildTaskbarCard()
@@ -104,46 +110,37 @@ internal sealed class DisplayInteractionPageView : StackPanel
 
     private GroupBox BuildScreenSpanCard()
     {
-        var segmented = BuildSegmentedScreenSpan();
-        DockPanel.SetDock(segmented, Dock.Right);
+        var stack = new StackPanel();
+        var subtitle = SettingsControlFactory.BuildNote(
+            "Chạy xuyên nhiều màn hình hoặc chỉ màn hình chính.");
+        subtitle.FontSize = 12;
+        subtitle.Margin = new Thickness(0, 0, 0, 8);
+        stack.Children.Add(subtitle);
 
-        var screenInfo = BuildRowInfo(
-            SettingLabels.ScreenSpan,
-            "Cho phép mèo chạy xuyên qua nhiều màn hình hoặc chỉ ở màn hình chính.");
-        var screenRow = new DockPanel();
-        screenRow.Children.Add(segmented);
-        screenRow.Children.Add(screenInfo);
+        Border segmented = BuildSegmentedScreenSpan();
+        segmented.Margin = new Thickness(0);
+        segmented.HorizontalAlignment = HorizontalAlignment.Left;
+        stack.Children.Add(segmented);
 
         return new GroupBox
         {
             Header = SettingLabels.ScreenSpan,
-            Content = screenRow
+            Content = stack
         };
     }
 
     private GroupBox BuildKeyboardReactionCard()
     {
-        var keyboardToggle = new CheckBox
-        {
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        AutomationProperties.SetName(keyboardToggle, SettingLabels.KeyboardReaction);
-        keyboardToggle.SetBinding(
-            ToggleButton.IsCheckedProperty,
-            new Binding(nameof(SettingsViewModel.KeyboardReaction)) { Source = _model, Mode = BindingMode.TwoWay });
-        DockPanel.SetDock(keyboardToggle, Dock.Right);
-
-        var keyboardInfo = BuildRowInfo(
+        DockPanel row = SettingsControlFactory.BuildToggleRow(
             SettingLabels.KeyboardReaction,
-            "Mèo nhún nhảy theo nhịp gõ và ghi nhận số lần gõ phím.");
-        var keyboardRow = new DockPanel();
-        keyboardRow.Children.Add(keyboardToggle);
-        keyboardRow.Children.Add(keyboardInfo);
+            "Mèo nhún nhảy theo nhịp gõ và ghi nhận số lần gõ phím.",
+            _model,
+            nameof(SettingsViewModel.KeyboardReaction));
 
         return new GroupBox
         {
             Header = SettingLabels.KeyboardReaction,
-            Content = keyboardRow
+            Content = row
         };
     }
 
@@ -205,6 +202,7 @@ internal sealed class DisplayInteractionPageView : StackPanel
         var button = new RadioButton
         {
             Content = stack,
+            Padding = new Thickness(10, 8, 10, 8),
             Margin = margin
         };
         button.SetResourceReference(StyleProperty, FluentThemeKeys.IllustrationCardRadioStyle);
@@ -213,23 +211,5 @@ internal sealed class DisplayInteractionPageView : StackPanel
             ToggleButton.IsCheckedProperty,
             new Binding(nameof(SettingChoice.IsChosen)) { Source = choice, Mode = BindingMode.TwoWay });
         return button;
-    }
-
-    private static StackPanel BuildRowInfo(string title, string subtitle)
-    {
-        var sub = SettingsControlFactory.BuildNote(subtitle);
-        sub.FontSize = 12;
-        sub.Margin = new Thickness(0, 2, 0, 0);
-
-        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        stack.Children.Add(new TextBlock
-        {
-            Text = title,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap
-        });
-        stack.Children.Add(sub);
-        return stack;
     }
 }

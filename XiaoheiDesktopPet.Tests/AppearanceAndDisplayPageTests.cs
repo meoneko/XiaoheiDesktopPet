@@ -40,7 +40,7 @@ public sealed class AppearanceAndDisplayPageTests : IDisposable
                 () => skins.FirstOrDefault(s => s.Id == store.Current.SkinId) ?? skins[0],
                 new FakeProcessStarter(),
                 () => { },
-                skinId => skinId == "custom_pack" ? packThumbnail : null);
+                skinThumbnailProvider: skinId => skinId == "custom_pack" ? packThumbnail : null);
             using var progress = new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler());
             using var typing = new TypingViewModel(
                 new TypingProgress(progress, new FakeTimeProvider()), progress.LoadOutcome);
@@ -177,7 +177,7 @@ public sealed class AppearanceAndDisplayPageTests : IDisposable
     }
 
     [Fact]
-    public void Display_page_renders_stage_anchor_illustration_cards_segmented_span_and_keyboard_toggle()
+    public void Display_page_renders_stage_modes_illustration_cards_segmented_span_and_keyboard_toggle()
     {
         StaThread.Run(() =>
         {
@@ -196,10 +196,11 @@ public sealed class AppearanceAndDisplayPageTests : IDisposable
 
             StackPanel displayPage = SettingsWindowTree.Named<StackPanel>(window, "Trang: Hiển thị & Tương tác");
 
-            // Top anchor for upcoming Stage Mode sits directly below the page title.
-            ContentControl stageAnchor = Assert.IsType<ContentControl>(displayPage.Children[1]);
-            Assert.Equal("Khu vực chế độ sân khấu", AutomationProperties.GetName(stageAnchor));
-            Assert.Equal(Visibility.Collapsed, stageAnchor.Visibility);
+            // Stage Mode sits directly below the page title.
+            var stages = (StackPanel)displayPage.Children[1];
+            Assert.Equal(
+                new[] { SettingLabels.StageModeTitle, SettingLabels.Desk, SettingLabels.Wardrobe },
+                stages.Children.OfType<GroupBox>().Select(box => box.Header));
 
             RadioButton insideTaskbar = SettingsWindowTree.Named<RadioButton>(displayPage, SettingLabels.InsideTaskbar);
             RadioButton aboveTaskbar = SettingsWindowTree.Named<RadioButton>(displayPage, SettingLabels.AboveTaskbar);

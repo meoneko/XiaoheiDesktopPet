@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Microsoft.Win32;
 using XiaoheiDesktopPet.Models;
@@ -11,13 +12,13 @@ namespace XiaoheiDesktopPet.UI;
 
 public sealed class SettingsWindow : Window
 {
-    private const double InitialWidth = 840;
-    private const double InitialHeight = 580;
+    private const double InitialWidth = 940;
+    private const double InitialHeight = 680;
     private const double SmallestWidth = 600;
     private const double SmallestHeight = 420;
     private const double SidebarWidth = 220;
-    private const double PageMargin = 24;
-    private const double PageMaxWidth = 640;
+    private const double PageMargin = 20;
+    internal const double PageMaxWidth = 680;
     internal const double Gap = SettingsControlFactory.Gap;
 
     private readonly SettingsViewModel _model;
@@ -56,7 +57,7 @@ public sealed class SettingsWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         UseLayoutRounding = true;
 
-        FluentThemeResources.ApplyCurrent(Resources);
+        ApplyTheme();
         SetResourceReference(BackgroundProperty, FluentThemeKeys.WindowBackgroundBrush);
         SetResourceReference(ForegroundProperty, FluentThemeKeys.TextPrimaryBrush);
 
@@ -79,6 +80,7 @@ public sealed class SettingsWindow : Window
         _model.PropertyChanged += OnModelChanged;
         _companion.PropertyChanged += OnCompanionChanged;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        SourceInitialized += (_, _) => ApplyTheme();
         KeyDown += OnWindowKeyDown;
         Loaded += (_, _) => MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         Closed += (_, _) =>
@@ -127,7 +129,7 @@ public sealed class SettingsWindow : Window
     private StackPanel BuildAllPages()
     {
         // Keep all 6 pages mounted in the logical tree so screen readers and logical-tree queries see every control.
-        var host = new StackPanel { Margin = new Thickness(PageMargin, 20, PageMargin, 28) };
+        var host = new StackPanel { Margin = new Thickness(PageMargin, 16, PageMargin, 20) };
 
         host.Children.Add(BuildAppearancePage());
         host.Children.Add(BuildDisplayAndInteractionPage());
@@ -153,7 +155,7 @@ public sealed class SettingsWindow : Window
             Text = title,
             FontSize = 22,
             FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 0, 0, 14)
+            Margin = new Thickness(0, 0, 0, 10)
         });
         _pages[category] = page;
         return page;
@@ -186,6 +188,25 @@ public sealed class SettingsWindow : Window
         var page = new DisplayInteractionPageView(_model);
         _pages[SettingsCategory.DisplayAndInteraction] = page;
 
+        RegisterSearchEntry(new SettingsSearchEntry(
+            SettingLabels.StageModeTitle,
+            SettingLabels.CategoryDisplayAndInteraction,
+            SettingsCategory.DisplayAndInteraction,
+            "che do hien thi meo 2d meo 3d ca hai",
+            () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.StageModeTitle)));
+        RegisterSearchEntry(WardrobeSectionView.SearchEntry(page));
+        RegisterSearchEntry(new SettingsSearchEntry(
+            SettingLabels.Desk,
+            SettingLabels.CategoryDisplayAndInteraction,
+            SettingsCategory.DisplayAndInteraction,
+            "meo 3d ban phim khoa bam xuyen co phong to thu nho zoom",
+            () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.Desk)));
+        RegisterSearchEntry(new SettingsSearchEntry(
+            SettingLabels.DeskLayoutTitle,
+            SettingLabels.CategoryDisplayAndInteraction,
+            SettingsCategory.DisplayAndInteraction,
+            "meo 3d ban phim 65 98 108 macbook trackpad ban di chuot",
+            () => SettingsSearchNavigator.FindSectionTarget(page, SettingLabels.Desk)));
         RegisterSearchEntry(new SettingsSearchEntry(
             SettingLabels.TaskbarPosition,
             SettingLabels.CategoryDisplayAndInteraction,
@@ -281,27 +302,57 @@ public sealed class SettingsWindow : Window
     private StackPanel BuildAiCompanionPage()
     {
         StackPanel page = CreatePage(SettingsCategory.AiCompanion, SettingLabels.CategoryAiCompanion);
-        GroupBox companionSection = AddSection(page, SettingLabels.Companion, new CompanionSectionView(_companion));
+        var companionCard = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(0, 0, 0, 10),
+            Child = new CompanionSectionView(_companion)
+        };
+        companionCard.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.CardBackgroundBrush);
+        companionCard.SetResourceReference(Border.BorderBrushProperty, FluentThemeKeys.CardBorderBrush);
+        page.Children.Add(companionCard);
+
         RegisterSearchEntry(new SettingsSearchEntry(
             "Máy chủ Trợ lý AI & Cổng (Port)",
             SettingLabels.CategoryAiCompanion,
             SettingsCategory.AiCompanion,
             "tro ly ai companion server cong port chuong",
-            () => companionSection));
+            () => companionCard));
         RegisterSearchEntry(new SettingsSearchEntry(
             "Cấu hình cổng & bảo mật",
             SettingLabels.CategoryAiCompanion,
             SettingsCategory.AiCompanion,
             "cong port bao mat",
-            () => SettingsSearchNavigator.FindSectionTarget(companionSection, "Cấu hình cổng & bảo mật")));
+            () => SettingsSearchNavigator.FindSectionTarget(companionCard, "Cấu hình cổng & bảo mật")));
 
         if (_connectors.Any(connector => connector.Warning != null))
         {
-            page.Children.Add(SettingsControlFactory.BuildNote(McpLabels.Intro));
+            var introNote = SettingsControlFactory.BuildNote(McpLabels.Intro);
+            introNote.Margin = new Thickness(0);
+            var introExpander = new Expander
+            {
+                Header = "Lưu ý về Hook & MCP",
+                IsExpanded = false,
+                Margin = new Thickness(0, 0, 0, 10),
+                Content = introNote
+            };
+            AutomationProperties.SetName(introExpander, "Lưu ý về Hook & MCP");
+            page.Children.Add(introExpander);
         }
 
-        foreach (IGrouping<string, ConnectorViewModel> tool in _connectors.GroupBy(connector => connector.Title))
+        IGrouping<string, ConnectorViewModel>[] toolGroups = _connectors
+            .GroupBy(connector => connector.Title)
+            .ToArray();
+        var toolsGrid = new UniformGrid
         {
+            Columns = 2,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        for (int i = 0; i < toolGroups.Length; i++)
+        {
+            IGrouping<string, ConnectorViewModel> tool = toolGroups[i];
             var rows = new List<UIElement>();
             foreach (ConnectorViewModel part in tool)
             {
@@ -310,7 +361,7 @@ public sealed class SettingsWindow : Window
                     var divider = new Border
                     {
                         Height = 1,
-                        Margin = new Thickness(0, 8, 0, 10)
+                        Margin = new Thickness(0, 8, 0, 8)
                     };
                     divider.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.DividerBrush);
                     rows.Add(divider);
@@ -319,13 +370,30 @@ public sealed class SettingsWindow : Window
                 rows.Add(new ConnectorSectionView(part));
             }
 
-            GroupBox toolSection = AddSection(page, tool.Key, rows.ToArray());
+            var body = new StackPanel();
+            foreach (UIElement element in rows)
+            {
+                body.Children.Add(element);
+            }
+
+            var toolSection = new GroupBox
+            {
+                Header = tool.Key,
+                Content = body,
+                Margin = i % 2 == 0 ? new Thickness(0, 0, 5, 0) : new Thickness(5, 0, 0, 0)
+            };
+            toolsGrid.Children.Add(toolSection);
             RegisterSearchEntry(new SettingsSearchEntry(
                 $"Kết nối {tool.Key}",
                 SettingLabels.CategoryAiCompanion,
                 SettingsCategory.AiCompanion,
                 $"{tool.Key} hook mcp ket noi",
                 () => toolSection));
+        }
+
+        if (toolGroups.Length > 0)
+        {
+            page.Children.Add(toolsGrid);
         }
 
         return page;
@@ -422,8 +490,15 @@ public sealed class SettingsWindow : Window
     {
         if (!Dispatcher.HasShutdownStarted)
         {
-            Dispatcher.BeginInvoke(() => FluentThemeResources.ApplyCurrent(Resources));
+            Dispatcher.BeginInvoke(ApplyTheme);
         }
+    }
+
+    private void ApplyTheme()
+    {
+        FluentThemePalette palette = FluentThemePalette.ResolveCurrent();
+        FluentThemeResources.Apply(Resources, palette);
+        WindowTitleBarTheme.Apply(this, palette.Mode);
     }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)

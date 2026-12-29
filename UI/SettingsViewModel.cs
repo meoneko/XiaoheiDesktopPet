@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Media.Imaging;
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
@@ -9,17 +10,24 @@ namespace XiaoheiDesktopPet.UI;
 
 public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
 {
+    private const int FirstWindows11Build = 22000;
+
     private readonly SettingsStore _settings;
     private readonly Func<IReadOnlyList<PetSkin>> _availableSkins;
     private readonly Func<PetSkin> _skinOnScreen;
     private readonly IProcessStarter _processStarter;
     private readonly Action _playAlert;
+    private readonly DeskShortcut _deskShortcut;
     private readonly Func<string, BitmapSource?> _skinThumbnailProvider;
     private (string Id, string Name)[] _listedSkins;
 
     public IReadOnlyList<SettingChoice> Skins { get; private set; }
     public IReadOnlyList<SettingChoice> SoundThemes { get; }
     public IReadOnlyList<SettingChoice> MenuStyles { get; }
+    public IReadOnlyList<SettingChoice> StageModes { get; }
+    public IReadOnlyList<SettingChoice> DeskLayouts { get; }
+    public bool IsDeskUntried { get; }
+    public WardrobeViewModel Wardrobe { get; }
     public IReadOnlyList<SettingChoice> ScreenSpans { get; }
     public IReadOnlyList<SettingChoice> TaskbarPositions { get; }
     public IReadOnlyList<SoundChannelSetting> Channels { get; }
@@ -70,6 +78,22 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         set => _settings.Update(settings => settings with { AntiCheatSafeMode = value });
     }
 
+    public bool DeskLocked
+    {
+        get => _settings.Current.DeskLocked;
+        set => _settings.Update(settings => settings with { DeskLocked = value });
+    }
+
+    public int DeskZoom
+    {
+        get => _settings.Current.DeskZoom;
+        set => _settings.Update(settings => settings with { DeskZoom = value });
+    }
+
+    public string DeskZoomText => SettingLabels.PercentValue(DeskZoom);
+
+    public bool IsDeskShortcutTaken => _deskShortcut.IsTaken;
+
     public string DataRoot => _settings.DataRoot;
 
     public string? SaveWarning => _settings.LoadOutcome is FileLoadOutcome.NewerVersion or FileLoadOutcome.Inaccessible
@@ -86,8 +110,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         Func<PetSkin> skinOnScreen,
         IProcessStarter processStarter,
         Action playAlert,
+        Version? windowsVersion = null,
+        DeskShortcut? deskShortcut = null,
         Func<string, BitmapSource?>? skinThumbnailProvider = null)
     {
+        _deskShortcut = deskShortcut ?? new DeskShortcut();
+        _deskShortcut.Changed += OnDeskShortcutChanged;
+        IsDeskUntried = (windowsVersion ?? Environment.OSVersion.Version).Build >= FirstWindows11Build;
         _playAlert = playAlert;
         _settings = settings;
         _availableSkins = availableSkins;
@@ -95,6 +124,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _processStarter = processStarter;
         _skinThumbnailProvider = skinThumbnailProvider ?? ResolveDefaultSkinThumbnail;
 
+        Wardrobe = new WardrobeViewModel(settings, skinOnScreen);
         _listedSkins = ListSkins();
         Skins = BuildSkinChoices();
         SoundThemes = new[]
@@ -112,6 +142,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
                 s => s with { MenuStyle = BubbleMenuStyle.NekoGlassCard }),
             Choice(SettingLabels.RadialCatWheel, s => s.MenuStyle == BubbleMenuStyle.RadialCatWheel,
                 s => s with { MenuStyle = BubbleMenuStyle.RadialCatWheel })
+        };
+        StageModes = new[]
+        {
+            StageModeChoice(SettingLabels.DesktopOnly, StageMode.DesktopOnly),
+            StageModeChoice(SettingLabels.DeskOnly, StageMode.DeskOnly),
+            StageModeChoice(SettingLabels.DualStage, StageMode.DualStage)
+        };
+        DeskLayouts = new[]
+        {
+            DeskLayoutChoice(SettingLabels.DeskLayout65, DeskLayout.Compact65),
+            DeskLayoutChoice(SettingLabels.DeskLayout98, DeskLayout.Full98),
+            DeskLayoutChoice(SettingLabels.DeskLayout108, DeskLayout.Full108),
+            DeskLayoutChoice(SettingLabels.DeskLayoutMacBook, DeskLayout.MacBook)
         };
         ScreenSpans = new[]
         {
@@ -211,7 +254,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         return pack?.MainHead ?? pack?.MainHeadCore ?? pack?.MainIdle;
     }
 
-    public void Dispose() => _settings.Changed -= OnSettingsChanged;
+    public void Dispose()
+    {
+        _settings.Changed -= OnSettingsChanged;
+        _deskShortcut.Changed -= OnDeskShortcutChanged;
+    }
+
+    private void OnDeskShortcutChanged() => Announce(nameof(IsDeskShortcutTaken));
 
     private (string Id, string Name)[] ListSkins()
     {
@@ -234,6 +283,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         return new SettingChoice(label, () => isChosen(_settings.Current), () => _settings.Update(change));
     }
 
+    private SettingChoice StageModeChoice(string label, StageMode mode)
+        => Choice(label, s => s.StageMode == mode, s => s with { StageMode = mode });
+
+    private SettingChoice DeskLayoutChoice(string label, DeskLayout layout)
+        => Choice(label, s => s.DeskLayout == layout, s => s with { DeskLayout = layout });
+
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
         Announce(nameof(MiniCount));
@@ -245,6 +300,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         {
             channel.Refresh();
         }
+        Announce(nameof(DeskLocked));
+        Announce(nameof(DeskZoom));
+        Announce(nameof(DeskZoomText));
         Announce(nameof(KeyboardReaction));
         Announce(nameof(ManualShield));
         Announce(nameof(GameGuard));
@@ -253,7 +311,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         ProtectedApps.Refresh();
         PasswordStyleOnlyApps.Refresh();
 
-        RefreshChoices(Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions));
+        Wardrobe.Refresh();
+        RefreshChoices(
+            Skins.Concat(SoundThemes).Concat(MenuStyles).Concat(ScreenSpans).Concat(TaskbarPositions).Concat(StageModes)
+                .Concat(DeskLayouts));
     }
 
     private static void RefreshChoices(IEnumerable<SettingChoice> choices)

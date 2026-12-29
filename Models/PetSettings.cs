@@ -1,3 +1,5 @@
+using XiaoheiDesktopPet.DeskStage;
+
 namespace XiaoheiDesktopPet.Models;
 
 public sealed record PetSettings
@@ -17,6 +19,16 @@ public sealed record PetSettings
     public SoundLevel EffectsSound { get; init; } = new();
     public SoundLevel AlertSound { get; init; } = new();
     public bool KeyboardReaction { get; init; } = true;
+    public StageMode StageMode { get; init; } = StageMode.DesktopOnly;
+    public bool HasDesktopStage => StageMode != StageMode.DeskOnly;
+    public bool HasDeskStage => StageMode != StageMode.DesktopOnly;
+    public bool DeskLocked { get; init; }
+    public PetSettings WithDeskLockToggled() => this with { DeskLocked = !DeskLocked };
+    public OutfitList Outfits { get; init; } = OutfitList.Empty;
+    public int DeskZoom { get; init; } = DeskPlacement.FullZoom;
+    public DeskLayout DeskLayout { get; init; }
+    // Null until the user first drags the Desk Stage.
+    public DeskPlace? DeskPlace { get; init; }
     public BubbleMenuStyle MenuStyle { get; init; } = BubbleMenuStyle.NekoGlassCard;
     public bool SpanAllScreens { get; init; } = true;
     public bool WalkInsideTaskbar { get; init; } = true;

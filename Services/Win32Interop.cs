@@ -123,11 +123,31 @@ public static class Win32Interop
     /// Whenever a taskbar/tray popup menu or system menu is open, places the menu as the
     /// outermost layer and keeps the pet immediately beneath that menu (still above all apps &amp; Taskbar).
     /// </summary>
-    public static void EnsureAboveTaskbar(Window window)
+    public static void EnsureAboveTaskbar(Window window) => RaiseAboveTaskbar(new WindowInteropHelper(window).Handle);
+
+    // Right beneath the 2D pet while that is shown, so the two never take the top from each other.
+    public static void KeepDeskStageOnTop(IntPtr deskStage, Window? desktopStage)
     {
-        var handle = new WindowInteropHelper(window).Handle;
+        IntPtr above = desktopStage is { IsVisible: true }
+            ? new WindowInteropHelper(desktopStage).Handle
+            : IntPtr.Zero;
+        if (above == IntPtr.Zero)
+        {
+            RaiseAboveTaskbar(deskStage);
+        }
+        else if ((GetWindow(above, GW_HWNDNEXT) != deskStage)
+            || ((GetWindowLong(deskStage, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0))
+        {
+            SetWindowPos(deskStage, above, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+
+    private static void RaiseAboveTaskbar(IntPtr handle)
+    {
         if (handle == IntPtr.Zero)
+        {
             return;
+        }
 
         IntPtr lowestOpenMenu = FindLowestVisibleTopmostMenu(handle);
 

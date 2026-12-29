@@ -11,7 +11,13 @@ internal sealed class FakeTrayIcon : ITrayIcon
     public string? ShieldReason { get; private set; }
     public bool IsSafeMode { get; private set; }
 
-    public void ShowNotice(string message) => Notices.Add(message);
+    public string? NoticeLink { get; private set; }
+
+    public void ShowNotice(string message, string? link = null)
+    {
+        Notices.Add(message);
+        NoticeLink = link;
+    }
 
     public void ShowShield(string? reason) => ShieldReason = reason;
 

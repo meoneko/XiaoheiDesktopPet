@@ -1,0 +1,102 @@
+import './desk.css';
+import { KuroCatEngine3D } from '../kurocat/src/catEngine3d';
+import { DEFAULT_CAT_NAME_TAG } from '../kurocat/src/catNameTag';
+import { resolveKeyByVk, type KeyboardLayoutId } from '../kurocat/src/keyboardLayout';
+import { AccessoryStage3D } from '../kurocat/src/wardrobeAccessories';
+import { hitZone } from './deskHitTest';
+import { connectHostBridge } from './hostBridge';
+import { createDeskInput } from './deskInput';
+
+declare global {
+  interface Window {
+    chrome: { webview: Parameters<typeof connectHostBridge>[0] };
+  }
+}
+
+const canvas = document.querySelector('canvas')!;
+const engine = new KuroCatEngine3D(canvas, { embedded: false });
+engine.showKeyBubbles = false;
+engine.setRenderStyle('3d');
+engine.setPurrAllowed(false);
+let layout: KeyboardLayoutId = '65';
+engine.setKeyboardConfig(layout, 'cat');
+// Knitting keeps the cat awake, at many times the CPU of a sleeping one.
+engine.setKnittingEnabled(false);
+addEventListener('resize', () => engine.resize());
+
+const wardrobe = new AccessoryStage3D(engine);
+let isShown = false;
+let isCovered = false;
+const input = createDeskInput(engine, (vk) => resolveKeyByVk(vk, layout) !== null);
+// About four strokes a second.
+setInterval(input.tick, 120);
+const playMood = {
+  happy: () => engine.triggerHappyDemo(6),
+  love: () => engine.callCatByName(),
+  celebrate: () => engine.triggerCheerDemo(),
+};
+const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
+
+const bridge = connectHostBridge(window.chrome.webview, {
+  onSettings({ cat, loadout, keyboard }) {
+    if (keyboard !== layout) {
+      layout = keyboard;
+      engine.setKeyboardConfig(layout, 'cat');
+      engine.setTrackpad(layout === 'macbook');
+    }
+    engine.setCatSkin(cat);
+    wardrobe.apply(loadout);
+    // The wardrobe takes the collar off; the bell stays unless something else is worn at the neck.
+    engine.setCollar(loadout.neck ? 'none' : 'red');
+    engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
+    engine.resize();
+    if (!isCovered) {
+      engine.start();
+    }
+    isShown = true;
+  },
+  onInput: input.apply,
+  onInputReset: input.reset,
+  onPrivacy(isShielded) {
+    input.setShield(isShielded);
+    engine.setPrivacyMode(isShielded);
+  },
+  onCompanionPose(isTyping, mood) {
+    input.setAgentCoding(isTyping);
+    if (mood) {
+      input.restAgent();
+      playMood[mood]();
+    }
+  },
+  onGameGuard(isOn, covered) {
+    // 0 leaves the frame rate to the engine.
+    engine.setFpsCap(isOn ? 30 : 0);
+    isCovered = covered;
+    if (covered) {
+      engine.stop();
+    } else if (isShown) {
+      engine.start();
+    }
+  },
+  onHitTest(x, y) {
+    const zone = zoneAt(x, y);
+    // A drag region moves the window and gets no click, so it is one only while the cursor is over the desk.
+    document.body.classList.toggle('draggable', zone === 'desk');
+    return zone;
+  },
+});
+
+canvas.addEventListener('pointerdown', (event) => {
+  if ((event.button !== 0) || (zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat')) {
+    return;
+  }
+  // The paws are not among the parts the engine knows as the cat.
+  if (!engine.onCatTapAtClientPoint(event.clientX, event.clientY)) {
+    engine.applyRemoteTap('body');
+  }
+  bridge.catPetted();
+});
+addEventListener('contextmenu', (event) => {
+  event.preventDefault();
+  bridge.menuRequested();
+});

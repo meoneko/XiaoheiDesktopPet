@@ -29,13 +29,18 @@ public sealed class CompanionSectionView : StackPanel
         AutomationProperties.SetLiveSetting(_error, AutomationLiveSetting.Assertive);
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
 
-        Children.Add(SettingsControlFactory.BuildCheckBox(
-            SettingLabels.CompanionSwitch, model, nameof(CompanionViewModel.IsEnabled)));
+        Children.Add(SettingsControlFactory.BuildToggleRow(
+            SettingLabels.CompanionSwitch,
+            null,
+            model,
+            nameof(CompanionViewModel.IsEnabled)));
         Children.Add(BuildStatusRow());
         Children.Add(BuildDivider());
-        Children.Add(SettingsControlFactory.BuildCheckBox(
-            SettingLabels.CompanionFinishedChime, model, nameof(CompanionViewModel.PlaysFinishedChime)));
-        Children.Add(SettingsControlFactory.BuildNote(SettingLabels.CompanionChimeNote));
+        Children.Add(SettingsControlFactory.BuildToggleRow(
+            SettingLabels.CompanionFinishedChime,
+            "Theo âm lượng và tắt tiếng của kênh cảnh báo.",
+            model,
+            nameof(CompanionViewModel.PlaysFinishedChime)));
         Children.Add(BuildPortExpander());
 
         UpdateStatusPillColors();
@@ -96,6 +101,7 @@ public sealed class CompanionSectionView : StackPanel
         var body = new StackPanel();
         body.Children.Add(BuildPortRow());
         body.Children.Add(_error);
+        body.Children.Add(SettingsControlFactory.BuildNote(SettingLabels.CompanionChimeNote));
         body.Children.Add(SettingsControlFactory.BuildNote(SettingLabels.CompanionNote));
 
         var expander = new Expander

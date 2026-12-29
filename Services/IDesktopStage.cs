@@ -11,6 +11,9 @@ public interface IDesktopStage
 
     Point CursorPosition { get; }
 
+    // False while the badges and the note are on the Desk Stage.
+    bool ShowsCompanion { set; }
+
     // In physical pixels, as StageCover is.
     Point ToScreen(Point stagePoint);
 

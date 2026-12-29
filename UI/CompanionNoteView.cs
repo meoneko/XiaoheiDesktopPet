@@ -29,6 +29,11 @@ public sealed class CompanionNoteView : FrameworkElement
     public void UseScreens(IReadOnlyList<MonitorFloorBand> screens) => _screens = screens;
 
     public void Follow(PetWorld world, double pixelsPerDip, Rect badges)
+        => Follow(
+            CompanionStackPlacement.CatArea(world), CompanionStackPlacement.ScreenOf(world, _screens),
+            pixelsPerDip, badges);
+
+    public void Follow(Rect cat, Rect screen, double pixelsPerDip, Rect badges)
     {
         Build(pixelsPerDip);
         if (_drawn == null)
@@ -37,8 +42,7 @@ public sealed class CompanionNoteView : FrameworkElement
             return;
         }
 
-        Rect screen = CompanionStackPlacement.ScreenOf(world, _screens);
-        Rect taken = CompanionStackPlacement.CatArea(world);
+        Rect taken = cat;
         taken.Union(badges);
         CompanionStackSpot spot = CompanionStackPlacement.Place(taken, _size, screen, _side);
         _side = spot.Side;

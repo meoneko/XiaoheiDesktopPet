@@ -15,6 +15,7 @@ internal static class SettingsControlFactory
     private const double ButtonPadding = 4;
     private const double WarningIconSize = 20;
     private const double WarningCardRadius = 8;
+    private const double UnavailableOpacity = 0.5;
 
     internal static TextBlock BuildNote(string text)
     {
@@ -36,7 +37,7 @@ internal static class SettingsControlFactory
     }
 
     // Radio buttons sharing a panel form one group.
-    private static void FillChoices(Panel panel, IReadOnlyList<SettingChoice> choices)
+    internal static void FillChoices(Panel panel, IReadOnlyList<SettingChoice> choices)
     {
         KeyboardNavigation.SetDirectionalNavigation(panel, KeyboardNavigationMode.Cycle);
         panel.Children.Clear();
@@ -49,6 +50,13 @@ internal static class SettingsControlFactory
                 new Binding(nameof(SettingChoice.IsChosen)) { Source = choice, Mode = BindingMode.TwoWay });
             panel.Children.Add(button);
         }
+    }
+
+    internal static RadioButton BuildUnavailableChoice(string text)
+    {
+        var button = new RadioButton { IsEnabled = false, Opacity = UnavailableOpacity };
+        Label(button, text);
+        return button;
     }
 
     // A TextBlock, because a plain string would swallow the underscore in a pack name as an access key.
@@ -68,6 +76,56 @@ internal static class SettingsControlFactory
             ToggleButton.IsCheckedProperty,
             new Binding(property) { Source = source, Mode = BindingMode.TwoWay });
         return box;
+    }
+
+    internal static DockPanel BuildToggleRow(
+        string title,
+        string? subtitle,
+        object source,
+        string property,
+        string? screenReaderName = null)
+    {
+        string accessibleName = screenReaderName ?? title;
+        var toggle = new CheckBox
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0)
+        };
+        AutomationProperties.SetName(toggle, accessibleName);
+        toggle.SetBinding(
+            ToggleButton.IsCheckedProperty,
+            new Binding(property) { Source = source, Mode = BindingMode.TwoWay });
+        DockPanel.SetDock(toggle, Dock.Right);
+
+        var titleBlock = new TextBlock
+        {
+            Text = title,
+            FontSize = 13.5,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap
+        };
+        titleBlock.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextPrimaryBrush);
+
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        info.Children.Add(titleBlock);
+
+        if (!string.IsNullOrEmpty(subtitle))
+        {
+            var subtitleBlock = new TextBlock
+            {
+                Text = subtitle,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 2, 0, 0)
+            };
+            subtitleBlock.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextSecondaryBrush);
+            info.Children.Add(subtitleBlock);
+        }
+
+        var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+        row.Children.Add(toggle);
+        row.Children.Add(info);
+        return row;
     }
 
     internal static Button BuildButton(string text, Action onClick)

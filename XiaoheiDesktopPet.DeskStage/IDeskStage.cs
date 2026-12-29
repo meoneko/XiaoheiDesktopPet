@@ -1,0 +1,42 @@
+using System;
+using System.Drawing;
+
+namespace XiaoheiDesktopPet.DeskStage;
+
+public interface IDeskStage
+{
+    // JSON from the page of the stage, and no other.
+    event Action<string>? MessageReceived;
+
+    // The user finished dragging the window.
+    event Action<DeskPlace>? Moved;
+
+    event Action? LockShortcutPressed;
+
+    // Zero while there is no window.
+    nint Handle { get; }
+
+    // Where the window is, in the coordinates of the calling thread; null until it shows its page.
+    Rectangle? Bounds { get; }
+
+    // Known once the stage has opened.
+    bool IsLockShortcutTaken { get; }
+
+    void Open(Action onOpened, Action<DeskStageFailure> onFailed);
+
+    void Place(DeskPlace? place, int zoom, DeskLayout layout);
+
+    // Where the cursor is as fractions of the window, or null while it is outside.
+    PointF? ReadPointer();
+
+    void SetClickThrough(bool isClickThrough);
+
+    void OpenMenu();
+
+    // Window order belongs to one owner: the stage never raises itself.
+    void KeepOnTop();
+
+    void Post(string json);
+
+    void Close();
+}

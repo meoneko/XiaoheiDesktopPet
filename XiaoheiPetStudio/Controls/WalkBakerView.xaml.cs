@@ -63,8 +63,12 @@ public partial class WalkBakerView : UserControl
             return;
         }
 
-        WalkProjectSettings existing = _workspace.WalkSettings;
-        _workspace.WalkSettings = existing with
+        _workspace.WalkSettings = ReadSettings(_workspace.WalkSettings);
+    }
+
+    public WalkProjectSettings ReadSettings(WalkProjectSettings existing)
+    {
+        return existing with
         {
             BakeMode = CurrentMode,
             BoneRig = _boneRig,

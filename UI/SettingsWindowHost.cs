@@ -27,6 +27,13 @@ public sealed class SettingsWindowHost : ISettingsWindow
         _window.Activate();
     }
 
+    public void OpenWardrobe()
+    {
+        Open();
+        // Open always leaves a window behind.
+        WardrobeSectionView.ShowIn(_window!);
+    }
+
     public void Close() => _window?.Close();
 
     private SettingsWindow CreateWindow()
@@ -36,7 +43,8 @@ public sealed class SettingsWindowHost : ISettingsWindow
             () => SpritePackLoader.Skins,
             () => _runtime.World.CurrentSkin,
             new SystemProcessStarter(),
-            () => _runtime.World.Sound.PlayAlert());
+            () => _runtime.World.Sound.PlayAlert(),
+            deskShortcut: _runtime.DeskShortcut);
         var typing = new TypingViewModel(_runtime.Typing, _runtime.Progress.LoadOutcome);
         var companion = new CompanionViewModel(_runtime.Settings, _runtime.Companion);
         string dataRoot = _runtime.Settings.DataRoot;

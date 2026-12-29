@@ -37,8 +37,12 @@ public sealed class ConnectorSectionView : StackPanel
         _model = model;
         _statePill = BuildStatePill(_state);
         _connect = SettingsControlFactory.BuildButton(model.ConnectText, () => _ = _model.ConnectAsync());
+        _connect.MinWidth = 0;
+        _connect.Padding = new Thickness(10, 4, 10, 4);
         _connect.SetResourceReference(FrameworkElement.StyleProperty, FluentThemeKeys.PrimaryButtonStyle);
         _disconnect = SettingsControlFactory.BuildButton(model.DisconnectText, () => _ = _model.DisconnectAsync());
+        _disconnect.MinWidth = 0;
+        _disconnect.Padding = new Thickness(10, 4, 10, 4);
         _copy = SettingsControlFactory.BuildButton(model.CopyText, () => _ = _model.CopyAsync());
 
         AutomationProperties.SetLiveSetting(_state, AutomationLiveSetting.Polite);
@@ -66,18 +70,15 @@ public sealed class ConnectorSectionView : StackPanel
         Child = stateText
     };
 
-    private DockPanel BuildSummaryRow()
+    private StackPanel BuildSummaryRow()
     {
-        var actions = new StackPanel
+        var actions = new WrapPanel
         {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(12, 0, 0, 0)
+            Margin = new Thickness(0, 4, 0, 2)
         };
         _connect.Margin = new Thickness(0, 0, SettingsWindow.Gap, 0);
         actions.Children.Add(_connect);
         actions.Children.Add(_disconnect);
-        DockPanel.SetDock(actions, Dock.Right);
 
         var heading = new TextBlock
         {
@@ -93,14 +94,11 @@ public sealed class ConnectorSectionView : StackPanel
         titleRow.Children.Add(heading);
         titleRow.Children.Add(_statePill);
 
-        var info = new StackPanel();
-        info.Children.Add(titleRow);
-        info.Children.Add(SettingsControlFactory.BuildNote(_model.Reports));
-
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-        row.Children.Add(actions);
-        row.Children.Add(info);
-        return row;
+        var summary = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+        summary.Children.Add(titleRow);
+        summary.Children.Add(SettingsControlFactory.BuildNote(_model.Reports));
+        summary.Children.Add(actions);
+        return summary;
     }
 
     private Expander BuildDetailsExpander()

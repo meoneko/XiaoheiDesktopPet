@@ -23,7 +23,7 @@ Thú cưng màn hình Windows lấy cảm hứng từ **Mèo Tiểu Hắc & đà
 
 ---
 
-## 🚀 Cách chạy & đóng gói `.exe` trên Windows
+## 🚀 Cách chạy & đóng gói trên Windows
 
 ### 1. Chạy trực tiếp để code & debug
 Cài [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (hoặc mở trong Visual Studio 2026 / VS Code / Rider):
@@ -33,20 +33,40 @@ cd XiaoheiDesktopPet
 dotnet run
 ```
 
-### 2. Đóng gói thành 1 file `.exe` duy nhất (chạy máy Windows nào cũng được)
+Mèo 3D (chế độ hiển thị "Chỉ mèo 3D" hoặc "Cả mèo 2D và mèo 3D") cần build trang của nó bằng Node.js trước, và máy chạy cần Microsoft Edge WebView2 Runtime:
 
 ```powershell
-dotnet publish XiaoheiDesktopPet.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+cd DeskStage
+npm ci
+npm run build
 ```
 
-File `.exe` sẽ nằm tại:
-`bin/Release/net10.0-windows/win-x64/publish/XiaoheiDesktopPet.exe`
+### 2. Đóng gói thành thư mục chạy ngay (portable, Windows x64)
 
-Để mở được XiaoheiPetStudio từ menu của pet, đóng gói thêm Studio vào cùng thư mục đó:
+Máy đóng gói cần .NET 10 SDK và Node.js. Chạy lần lượt ở thư mục gốc của repo, đúng thứ tự này (trang của mèo 3D phải build trước khi publish):
 
 ```powershell
-dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o bin/Release/net10.0-windows/win-x64/publish
+npm --prefix DeskStage ci
 ```
+
+```powershell
+npm --prefix DeskStage run build
+```
+
+```powershell
+dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --self-contained true -o bin/Portable/XiaoheiDesktopPet
+```
+
+```powershell
+dotnet publish XiaoheiDesktopPet.csproj -c Release -r win-x64 --self-contained true -o bin/Portable/XiaoheiDesktopPet
+```
+
+Cả thư mục `bin/Portable/XiaoheiDesktopPet` là bản portable: chép nguyên thư mục sang máy khác rồi chạy `XiaoheiDesktopPet.exe`. XiaoheiPetStudio nằm cùng thư mục nên mở được từ menu của pet.
+
+- **Máy kia cần gì:** Windows 64-bit, không cần cài .NET hay Node.js. Riêng mèo 3D cần thêm [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/); thiếu nó thì pet báo và chỉ hiện mèo 2D.
+- **Dữ liệu:** cài đặt và tiến độ nằm trong thư mục con `Data`, nên chuyển cả thư mục thì giữ nguyên. Nếu pet không ghi được vào thư mục của nó, dữ liệu nằm ở `%LocalAppData%\XiaoheiDesktopPet`.
+- **Không chia sẻ khi có hình nhân vật:** thư mục đóng gói trên máy có Character Pack (PNG trong `Assets/Characters`) chứa luôn các hình đó, chỉ để dùng cho mình.
+- **Trước khi đưa cho người khác:** nếu đã chạy pet từ thư mục đó, xoá thư mục `Data` (cài đặt, tiến độ và token của bạn).
 
 ---
 
@@ -139,7 +159,7 @@ Trợ lý không đọc được gì qua MCP: không số lần gõ phím, khôn
 
 ## Hình vẽ của nhân vật
 
-Repo không kèm hình vẽ nhân vật. Khi thiếu hình, app tự vẽ mèo bằng nét vector. Muốn dùng hình của bạn, đặt Character Pack (các file PNG, `rig.json`, `anim.json`) vào `Assets/Characters/<id>/`; git bỏ qua PNG trong thư mục này. Bản đóng gói từ máy có hình sẽ kèm theo hình đó.
+Repo không kèm hình vẽ nhân vật. Khi thiếu hình, app tự vẽ mèo bằng nét vector. Muốn dùng hình của bạn, đặt Character Pack (các file PNG, `rig.json`, `anim.json`) vào `Assets/Characters/<id>/`; git bỏ qua PNG trong thư mục này. Bản đóng gói từ máy có hình sẽ kèm theo hình đó, nên không dùng để chia sẻ.
 
 ---
 

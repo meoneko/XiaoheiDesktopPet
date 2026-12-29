@@ -28,8 +28,10 @@ public sealed class AppListView : Expander
     public AppListView(AppListSetting list, string note)
     {
         _list = list;
+        // As in WardrobeSectionView: a derived control does not get the style of its base type by itself.
+        SetResourceReference(StyleProperty, typeof(Expander));
         IsExpanded = false;
-        Margin = new Thickness(0, 0, 0, SettingsWindow.Gap);
+        Margin = new Thickness(0, 0, 0, 6);
         AutomationProperties.SetName(this, list.Label);
         Header = BuildHeader(list.Label);
         Content = BuildBody(note);

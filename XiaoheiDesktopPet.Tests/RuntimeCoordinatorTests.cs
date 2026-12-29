@@ -24,6 +24,7 @@ public sealed class RuntimeCoordinatorTests : IDisposable
     private readonly ManualDebounceScheduler _progressScheduler = new();
     private readonly FakeTimeProvider _time = new();
     private readonly SoundRig _sound = new();
+    private readonly FakeStudioStarter _studio = new();
     private int _shutdownCount;
 
     public void Dispose() => _dataRoot.Dispose();
@@ -151,6 +152,21 @@ public sealed class RuntimeCoordinatorTests : IDisposable
 
         AssertInputClockAndWatcherReleasedOnce();
         Assert.Equal(1, _tray.DisposeCount);
+        Assert.Equal(1, _shutdownCount);
+    }
+
+    [Fact]
+    public void Exit_closes_the_studio_opened_from_the_pet()
+    {
+        File.WriteAllBytes(_dataRoot.File("XiaoheiPetStudio.exe"), Array.Empty<byte>());
+        RuntimeCoordinator coordinator = StartCoordinator();
+        coordinator.LaunchPetStudio();
+        Assert.True(_studio.IsOpen);
+
+        coordinator.Exit();
+        RunUiQueue();
+
+        Assert.False(_studio.IsOpen);
         Assert.Equal(1, _shutdownCount);
     }
 
@@ -531,7 +547,8 @@ public sealed class RuntimeCoordinatorTests : IDisposable
             () => _shutdownCount++,
             createStage,
             createTray ?? (_ => _tray),
-            _ => _settingsWindow);
+            _ => _settingsWindow,
+            studioLauncher: new PetStudioLauncher(_studio, _dataRoot.Path));
         return coordinator;
     }
 

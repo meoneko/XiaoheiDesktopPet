@@ -9,7 +9,7 @@ namespace XiaoheiDesktopPet.UI;
 public sealed class PrivacySectionView : StackPanel
 {
     private const double CardCornerRadius = 8;
-    private const double CardBottomMargin = 12;
+    private const double CardBottomMargin = 8;
     private const string ShieldNote =
         "Khi lá chắn bật, mèo che mắt: không phản ứng, không phát tiếng gõ và không đếm phím. " +
         "Đây chỉ là biện pháp hỗ trợ, không bảo đảm che được mọi trường hợp. " +
@@ -44,13 +44,13 @@ public sealed class PrivacySectionView : StackPanel
     private static Border BuildQuickTogglesCard(SettingsViewModel model)
     {
         var content = new StackPanel();
-        content.Children.Add(BuildToggleRow(
+        content.Children.Add(SettingsControlFactory.BuildToggleRow(
             SettingLabels.ManualShield,
             SettingLabels.ManualShieldSummary,
             model,
             nameof(SettingsViewModel.ManualShield)));
         content.Children.Add(BuildDivider());
-        content.Children.Add(BuildToggleRow(
+        content.Children.Add(SettingsControlFactory.BuildToggleRow(
             SettingLabels.GameGuard,
             SettingLabels.GameGuardSwitch,
             model,
@@ -70,53 +70,6 @@ public sealed class PrivacySectionView : StackPanel
         card.SetResourceReference(Border.BackgroundProperty, FluentThemeKeys.CardBackgroundBrush);
         card.SetResourceReference(Border.BorderBrushProperty, FluentThemeKeys.CardBorderBrush);
         return card;
-    }
-
-    private static DockPanel BuildToggleRow(
-        string title,
-        string summary,
-        SettingsViewModel model,
-        string propertyName,
-        string? screenReaderName = null)
-    {
-        string accessibleName = screenReaderName ?? title;
-        var toggle = new CheckBox
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(12, 0, 0, 0)
-        };
-        AutomationProperties.SetName(toggle, accessibleName);
-        toggle.SetBinding(
-            ToggleButton.IsCheckedProperty,
-            new Binding(propertyName) { Source = model, Mode = BindingMode.TwoWay });
-        DockPanel.SetDock(toggle, Dock.Right);
-
-        var titleBlock = new TextBlock
-        {
-            Text = title,
-            FontSize = 13.5,
-            FontWeight = FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap
-        };
-        titleBlock.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextPrimaryBrush);
-
-        var summaryBlock = new TextBlock
-        {
-            Text = summary,
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 2, 0, 0)
-        };
-        summaryBlock.SetResourceReference(TextBlock.ForegroundProperty, FluentThemeKeys.TextSecondaryBrush);
-
-        var info = new StackPanel();
-        info.Children.Add(titleBlock);
-        info.Children.Add(summaryBlock);
-
-        var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-        row.Children.Add(toggle);
-        row.Children.Add(info);
-        return row;
     }
 
     private static Border BuildDivider()

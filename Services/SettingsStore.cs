@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 
 namespace XiaoheiDesktopPet.Services;
@@ -55,6 +56,7 @@ public sealed class SettingsStore : IDisposable
     {
         SkinId = string.IsNullOrWhiteSpace(settings.SkinId) ? PetSettings.DefaultSkinId : settings.SkinId,
         MiniCount = Math.Clamp(settings.MiniCount, PetSettings.MinMiniCount, PetSettings.MaxMiniCount),
+        DeskZoom = Math.Clamp(settings.DeskZoom, DeskPlacement.MinZoom, DeskPlacement.MaxZoom),
         CompanionPort = PetSettings.IsCompanionPort(settings.CompanionPort)
             ? settings.CompanionPort
             : PetSettings.DefaultCompanionPort,
@@ -75,6 +77,7 @@ public sealed class SettingsStore : IDisposable
             [Key(nameof(PetSettings.SoundTheme))] = settings.SoundTheme.ToString(),
             [Key(nameof(PetSettings.KeyboardReaction))] = settings.KeyboardReaction,
             [Key(nameof(PetSettings.MenuStyle))] = settings.MenuStyle.ToString(),
+            [Key(nameof(PetSettings.StageMode))] = settings.StageMode.ToString(),
             [Key(nameof(PetSettings.SpanAllScreens))] = settings.SpanAllScreens,
             [Key(nameof(PetSettings.WalkInsideTaskbar))] = settings.WalkInsideTaskbar,
             [Key(nameof(PetSettings.ManualShield))] = settings.ManualShield,
@@ -87,6 +90,15 @@ public sealed class SettingsStore : IDisposable
             [Key(nameof(PetSettings.ProtectedApps))] = ToArray(settings.ProtectedApps),
             [Key(nameof(PetSettings.PasswordStyleOnlyApps))] = ToArray(settings.PasswordStyleOnlyApps)
         };
+        document[Key(nameof(PetSettings.DeskLocked))] = settings.DeskLocked;
+        document[Key(nameof(PetSettings.DeskZoom))] = settings.DeskZoom;
+        document[Key(nameof(PetSettings.DeskLayout))] = settings.DeskLayout.ToString();
+        document[Key(nameof(PetSettings.Outfits))] = ToObject(settings.Outfits);
+        if (settings.DeskPlace is DeskPlace place)
+        {
+            document[Key(nameof(PetSettings.DeskPlace))] = ToObject(place);
+        }
+
         WriteLevel(document, TypingKey, settings.TypingSound);
         WriteLevel(document, EffectsKey, settings.EffectsSound);
         WriteLevel(document, AlertKey, settings.AlertSound);
@@ -120,6 +132,12 @@ public sealed class SettingsStore : IDisposable
             AlertSound = ReadLevel(document, AlertKey, mutedIfAbsent: false),
             KeyboardReaction = Value(document, nameof(PetSettings.KeyboardReaction), defaults.KeyboardReaction),
             MenuStyle = EnumValue(document, nameof(PetSettings.MenuStyle), defaults.MenuStyle),
+            DeskLocked = Value(document, nameof(PetSettings.DeskLocked), defaults.DeskLocked),
+            DeskZoom = Value(document, nameof(PetSettings.DeskZoom), defaults.DeskZoom),
+            DeskLayout = EnumValue(document, nameof(PetSettings.DeskLayout), defaults.DeskLayout),
+            Outfits = ReadOutfits(document[Key(nameof(PetSettings.Outfits))] as JsonObject),
+            DeskPlace = ReadPlace(document[Key(nameof(PetSettings.DeskPlace))] as JsonObject),
+            StageMode = EnumValue(document, nameof(PetSettings.StageMode), defaults.StageMode),
             SpanAllScreens = Value(document, nameof(PetSettings.SpanAllScreens), defaults.SpanAllScreens),
             WalkInsideTaskbar = Value(document, nameof(PetSettings.WalkInsideTaskbar), defaults.WalkInsideTaskbar),
             ManualShield = Value(document, nameof(PetSettings.ManualShield), defaults.ManualShield),
@@ -135,6 +153,65 @@ public sealed class SettingsStore : IDisposable
             PasswordStyleOnlyApps =
                 Apps(document, nameof(PetSettings.PasswordStyleOnlyApps), defaults.PasswordStyleOnlyApps)
         });
+    }
+
+    private static JsonObject ToObject(DeskPlace place) => new()
+    {
+        [Key(nameof(DeskPlace.Monitor))] = place.Monitor,
+        [Key(nameof(DeskPlace.Right))] = place.Right,
+        [Key(nameof(DeskPlace.Bottom))] = place.Bottom
+    };
+
+    private static DeskPlace? ReadPlace(JsonObject? place)
+    {
+        if (place == null)
+        {
+            return null;
+        }
+
+        string monitor = Value(place, nameof(DeskPlace.Monitor), string.Empty);
+        return new DeskPlace(
+            monitor,
+            Value(place, nameof(DeskPlace.Right), 0.0),
+            Value(place, nameof(DeskPlace.Bottom), 0.0));
+    }
+
+    private static JsonObject ToObject(OutfitList outfits)
+    {
+        var document = new JsonObject();
+        foreach ((string skinId, Outfit outfit) in outfits.BySkin)
+        {
+            var worn = new JsonObject();
+            foreach (WardrobeSlot slot in Enum.GetValues<WardrobeSlot>())
+            {
+                if (outfit[slot] is string item)
+                {
+                    worn[Key(slot.ToString())] = item;
+                }
+            }
+
+            document[skinId] = worn;
+        }
+
+        return document;
+    }
+
+    // Items this version does not know are kept, so that going back to a newer one finds them again.
+    private static OutfitList ReadOutfits(JsonObject? document)
+    {
+        OutfitList outfits = OutfitList.Empty;
+        foreach ((string skinId, JsonNode? node) in document ?? new JsonObject())
+        {
+            if (node is JsonObject worn)
+            {
+                Outfit outfit = Enum.GetValues<WardrobeSlot>().Aggregate(
+                    new Outfit(),
+                    (read, slot) => read.Wearing(slot, Read<string?>(worn[Key(slot.ToString())], null)));
+                outfits = outfits.With(skinId, outfit);
+            }
+        }
+
+        return outfits;
     }
 
     private static JsonArray ToArray(AppList apps)

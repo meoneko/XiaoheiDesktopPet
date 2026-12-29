@@ -1,4 +1,5 @@
 using System.IO;
+using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Engine;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.UI;
@@ -17,28 +18,31 @@ public sealed class RuntimeCoordinator
     private readonly ICharacterPackWatcher _packWatcher;
     private readonly Action<Action> _postToUiThread;
     private readonly Action _shutdownApplication;
-    private readonly Func<RuntimeCoordinator, IDesktopStage>? _createStage;
+    private readonly StageSwitch _stages;
     private readonly Func<RuntimeCoordinator, ITrayIcon> _createTrayIcon;
     private readonly Func<RuntimeCoordinator, ISettingsWindow> _createSettingsWindow;
-    private readonly PetStudioLauncher _studioLauncher = new();
-    private readonly TypingPose _typingPose = new();
+    private readonly PetStudioLauncher _studioLauncher;
+    private readonly CompanionStages _companionStages;
 
-    private IDesktopStage? _stage;
     private ITrayIcon? _trayIcon;
     private ISettingsWindow? _settingsWindow;
     private double _lastFrameSeconds;
     private double _lastProgressTickSeconds;
     private bool _areServicesStarted;
-    private bool _showsStageAfterSafeMode;
     private bool _isStopped;
 
     public PetWorld World { get; }
     public SettingsStore Settings { get; }
     public ProgressStore Progress { get; }
     public TypingProgress Typing { get; }
-    public StageMode StageMode { get; } = StageMode.DesktopOnly;
+    public StageMode StageMode => Settings.Current.StageMode;
     public InputLevel InputLevel => _input.Level;
+    public bool IsStageVisible => Desktop is { IsVisible: true };
     public CompanionHub Companion { get; }
+
+    public DeskShortcut DeskShortcut => _stages.Shortcut;
+
+    private IDesktopStage? Desktop => _stages.Desktop;
 
     public event Action? SkinsChanged;
 
@@ -56,18 +60,31 @@ public sealed class RuntimeCoordinator
         Action shutdownApplication,
         Func<RuntimeCoordinator, IDesktopStage>? createStage,
         Func<RuntimeCoordinator, ITrayIcon> createTrayIcon,
-        Func<RuntimeCoordinator, ISettingsWindow> createSettingsWindow)
+        Func<RuntimeCoordinator, ISettingsWindow> createSettingsWindow,
+        Func<IDeskStage>? createDeskStage = null,
+        IMouseInput? mouse = null,
+        Func<RuntimeCoordinator, ICompanionOverlay?>? createOverlay = null,
+        PetStudioLauncher? studioLauncher = null)
     {
-        _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread);
-        _guard = new GameGuard(foreground, () => settings.Current.GameGuard);
+        _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread, mouse);
+        _guard = new GameGuard(
+            foreground, () => settings.Current.GameGuard, () => _stages!.Desk, () => _companionStages!.Overlay);
+        _stages = new StageSwitch(
+            settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), () => World!.CurrentSkin,
+            postToUiThread, RefreshGuard, (message, link) => _trayIcon?.ShowNotice(message, link),
+            () => World!.Sound.PlayPoke(), bridge => new DeskInput(_input, _guard, bridge));
         _clock = clock;
-        Companion = new CompanionHub(settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, IsPetHidden);
+        Companion = new CompanionHub(
+            settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, () => _companionStages!.IsHidden())
+        {
+            IsMoodHidden = () => _companionStages!.IsMoodHidden()
+        };
         _packWatcher = packWatcher;
         _postToUiThread = postToUiThread;
         _shutdownApplication = shutdownApplication;
-        _createStage = createStage;
         _createTrayIcon = createTrayIcon;
         _createSettingsWindow = createSettingsWindow;
+        _studioLauncher = studioLauncher ?? new PetStudioLauncher();
 
         Settings = settings;
         Progress = progress;
@@ -78,6 +95,8 @@ public sealed class RuntimeCoordinator
             Sound = sound
         };
         World.Sound.Apply(settings.Current);
+        _companionStages = new CompanionStages(
+            Companion, _stages, _guard, World, settings, () => createOverlay?.Invoke(this));
         Companion.Sessions.Entered += new CompanionChimes(sound, () => settings.Current.CompanionFinishedChime).Hear;
         _input.ShieldChanged += OnShieldChanged;
         _input.ForegroundChanged += RefreshGuard;
@@ -93,7 +112,7 @@ public sealed class RuntimeCoordinator
         {
             bool isSafeMode = Settings.Current.AntiCheatSafeMode;
             // In the mode there is no pet to show, so its window is not created until the mode is turned off.
-            IDesktopStage? stage = isSafeMode ? null : CreateStage();
+            IDesktopStage? stage = isSafeMode ? null : _stages.CreateDesktop();
             _settingsWindow = _createSettingsWindow(this);
             _trayIcon = _createTrayIcon(this);
             _trayIcon.ShowShield(_input.ShieldReason);
@@ -121,6 +140,7 @@ public sealed class RuntimeCoordinator
         _isStopped = true;
         Settings.Changed -= OnSettingsChanged;
         Companion.Dispose();
+        _companionStages.Close();
         Settings.Dispose();
         Typing.Save();
         Progress.Dispose();
@@ -129,16 +149,11 @@ public sealed class RuntimeCoordinator
         _packWatcher.ActivePackReloaded -= OnActivePackReloaded;
         _packWatcher.StopWatching();
         _guard.Stop();
-        if (_stage != null)
-        {
-            _stage.OrderDisturbed -= RefreshGuard;
-        }
-
         _input.Dispose();
         World.Sound.Dispose();
         _settingsWindow?.Close();
         _trayIcon?.Dispose();
-        _stage?.Close();
+        _stages.Close();
     }
 
     public void Exit()
@@ -151,6 +166,7 @@ public sealed class RuntimeCoordinator
             }
 
             Stop();
+            _studioLauncher.CloseStarted();
             _shutdownApplication();
         });
     }
@@ -164,9 +180,9 @@ public sealed class RuntimeCoordinator
                 return;
             }
 
-            if (_stage is { IsVisible: true })
+            if (Desktop is { IsVisible: true })
             {
-                _stage.Hide();
+                Desktop.Hide();
             }
             else
             {
@@ -232,6 +248,11 @@ public sealed class RuntimeCoordinator
         }
 
         World.Sound.Apply(current);
+        if (current.StageMode != previous.StageMode)
+        {
+            ApplyStageMode();
+        }
+
         if ((current.CompanionServer != previous.CompanionServer) || (current.CompanionPort != previous.CompanionPort))
         {
             ApplyCompanion();
@@ -278,35 +299,22 @@ public sealed class RuntimeCoordinator
         _guard.Stop();
         _input.Stop();
         World.CancelPointerInteraction();
-        _showsStageAfterSafeMode = _stage?.IsVisible ?? false;
-        _stage?.Hide();
+        _stages.Withdraw();
     }
 
-    private void LeaveSafeMode()
+    private void LeaveSafeMode() => _stages.Restore(() => StopOnFailure(StartObserving));
+
+    private void ApplyStageMode()
     {
-        if ((_stage == null) && (CreateStage() is IDesktopStage stage))
+        if (Settings.Current.AntiCheatSafeMode)
         {
-            stage.Open(() => StopOnFailure(StartObserving));
+            _stages.ShowDesktopOnReturn();
             return;
         }
 
-        if (_showsStageAfterSafeMode)
-        {
-            _stage?.Show();
-        }
-
-        StartObserving();
-    }
-
-    private IDesktopStage? CreateStage()
-    {
-        _stage = _createStage?.Invoke(this);
-        if (_stage != null)
-        {
-            _stage.OrderDisturbed += RefreshGuard;
-        }
-
-        return _stage;
+        World.CancelPointerInteraction();
+        _stages.ApplyMode(() => StopOnFailure(StartObserving));
+        RefreshGuard();
     }
 
     private void OnShieldChanged()
@@ -324,7 +332,7 @@ public sealed class RuntimeCoordinator
     private void OnKeyTyped()
     {
         Typing.CountKey();
-        World.OnGlobalKeyPressed();
+        World.OnGlobalKeyPressed(isDeskTyping: StageMode == StageMode.DualStage);
     }
 
     // A skin that is gone shows the default; the saved id is kept, so it returns with its pack.
@@ -386,6 +394,7 @@ public sealed class RuntimeCoordinator
         _packWatcher.StartWatching();
         _lastFrameSeconds = _clock.ElapsedSeconds;
         _clock.Start(OnFrame);
+        _stages.AllowDesk();
     }
 
     // Also the way back from Safe Mode, which can be turned on again before a new window is ready.
@@ -397,7 +406,7 @@ public sealed class RuntimeCoordinator
         }
 
         _input.Start();
-        _guard.Start(_stage, _clock.ElapsedSeconds);
+        _guard.Start(Desktop, _clock.ElapsedSeconds);
     }
 
     private void OnFrame()
@@ -413,14 +422,10 @@ public sealed class RuntimeCoordinator
         }
 
         _guard.Tick(now);
-        Companion.Expire();
-        // A hidden window keeps its picture, so it is drawn once more without the note.
-        if (IsPetHidden() && Companion.Cues.Drop())
-        {
-            _stage?.Redraw();
-        }
+        _stages.Tick();
+        _companionStages.Tick(now);
 
-        if (Settings.Current.AntiCheatSafeMode || (_stage is { IsVisible: false }))
+        if (Settings.Current.AntiCheatSafeMode || (_stages.HasDesktop && (Desktop is { IsVisible: false })))
         {
             return;
         }
@@ -432,35 +437,23 @@ public sealed class RuntimeCoordinator
             return;
         }
 
-        // With no stage the world still advances, otherwise its key throttle would swallow every press.
-        if (_stage == null)
+        // With no 2D pet the world still advances, otherwise its key throttle would swallow every press.
+        if (!_stages.HasDesktop || (Desktop == null))
         {
             World.Step(dt);
             return;
         }
 
-        Point cursor = _stage.CursorPosition;
+        Point cursor = Desktop.CursorPosition;
         World.CursorPos = cursor;
-        _stage.HandlePolledInput(cursor);
+        Desktop.HandlePolledInput(cursor);
         World.Step(dt);
-        _typingPose.Step(World, Companion.Sessions.IsAnyCoding, dt);
-        Companion.Cues.Step(World, now);
+        _companionStages.StepDesktop(now, dt);
         // Only drawing slows down: the world keeps every frame, so nothing in it changes pace.
         if (!_guard.IsStageCovered && _guard.IsFrameDue(now))
         {
-            _stage.Redraw();
+            Desktop.Redraw();
         }
-    }
-
-    // Every way the user cannot see the pet.
-    private bool IsPetHidden()
-    {
-        if (Settings.Current.AntiCheatSafeMode || (_stage is not { IsVisible: true }) || _guard.IsStageCovered)
-        {
-            return true;
-        }
-
-        return _guard.IsOn && _guard.IsCoveredAt(_stage.ToScreen(new Point(World.MainCat.X, World.MainCat.CenterY)));
     }
 
     private bool TryShowStage()
@@ -471,9 +464,13 @@ public sealed class RuntimeCoordinator
             return false;
         }
 
-        _stage?.Show();
+        if (_stages.HasDesktop)
+        {
+            Desktop?.Show();
+        }
+
         RefreshGuard();
-        return true;
+        return _stages.HasDesktop;
     }
 
     private void RefreshGuard() => _guard.Refresh(_clock.ElapsedSeconds);
@@ -484,12 +481,13 @@ public sealed class RuntimeCoordinator
         {
             SpritePackLoader.RefreshSkins();
             World.CurrentSkinIndex = SkinIndexOf(Settings.Current.SkinId);
+            _stages.RefreshSkin();
             SkinsChanged?.Invoke();
         });
     }
 
     private void OnActivePackReloaded(object? sender, CharacterPackReloadedEventArgs e)
     {
-        _postToUiThread(() => _stage?.Redraw());
+        _postToUiThread(() => Desktop?.Redraw());
     }
 }
