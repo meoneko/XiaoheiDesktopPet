@@ -133,6 +133,25 @@ Một lượt chạy đầu tiên từng trượt phần "chỉ mèo nhận clic
 
 Spec cũng chưa nói cách **mở khóa** khi đã bật click-through. Cần một mục trong tray hoặc phím tắt.
 
+**Thử lại cạnh mèo 2D và ở 150% (ngày 2026-12-29, ticket 22): đạt.** Cùng máy, hai màn hình 1920x1080, màn chính 100%, màn phụ lần lượt 100% và 150%. Pet 2D chạy suốt lúc đo.
+
+| Đo | 100% | 150% |
+|---|---|---|
+| Trong suốt, khóa, chỉ mèo nhận click, kéo, giữ focus của app khác | Đạt | Đạt |
+| Gõ 8 phím/giây | 60 FPS, p95 16–17 ms | 60 FPS, p95 16–17 ms |
+| CPU khi gõ | 46–48%, có lượt 65% | 53%, có lượt 63–68% |
+| RAM WebView2 | 197–210 MB | 208–210 MB |
+| Đóng cửa sổ thử | 0,4–1,2 giây | 0,4–2,3 giây |
+
+- **Thứ tự cửa sổ:** 784 lần đọc trong 15 giây, mèo 2D luôn nằm trên và không đổi chỗ lần nào.
+- **Đổi màn hình:** kéo giữa màn 100% và 150% thì cửa sổ tự đổi đúng cỡ (420x440 và 630x660).
+- **Pet phải tự khai DPI cho cửa sổ này.** Tiến trình pet chỉ hiểu một tỉ lệ chung (system-aware), nên trang vẽ ở 1x rồi bị phóng to và mờ ở 150%. Gọi `SetThreadDpiAwarenessContext` với PerMonitorV2 trước khi tạo cửa sổ thì đạt mọi phép đo trên, không phải đổi cả tiến trình.
+- **CPU vượt mục tiêu 60% ở một số lượt**, khi mèo 2D cũng tốn nhiều. Mèo 2D ngồi tốn khoảng 20% một nhân, đi thì 35–45% khi cửa sổ trải trên hai màn hình.
+- **Lần mở đầu tiên** mất 8,8 giây; các lần sau với mèo thật là 3,2–4,8 giây.
+- Engine giới hạn độ nét ở 1,25 (`maxDprCap`), nên ở 150% hình được phóng nhẹ. Nhìn vẫn rõ.
+- **Có sẵn ở pet 2D:** với hai tỉ lệ khác nhau, cửa sổ 2D rộng 3200 px trên 3840 px, nên không phủ hết màn 150%.
+- **Chưa thử:** menu của taskbar khi cả hai cửa sổ cùng mở, Windows 11.
+
 ## B. Xung đột với code hiện tại
 
 | # | Vấn đề | Bằng chứng | Cần quyết định |

@@ -22,6 +22,6 @@ We host the **Desktop Stage** (native 2D WPF) and the **Desk Stage** (3D Three.j
 - Transparency uses `DwmEnableBlurBehindWindow` with an empty region plus a transparent `DefaultBackgroundColor`. Click-through toggles `WS_EX_TRANSPARENT | WS_EX_LAYERED`. "Only the pet receives clicks" needs the host to poll the cursor and ask the page for a hit test.
 - One owner manages topmost order for both windows; the stages never raise themselves independently.
 - Both stages share one C# host for global input, **Privacy Shield**, **Game Guard**, and **Companion Session** tracking.
-- Verified on Windows 10 at 100% scale only. Running beside the Desktop Stage and at 150% on Windows 10 is a gate before Desk Stage work starts. Windows 11 was part of that gate until 2026-12-29; it was moved out because no machine was available, so transparency and click-through may need rework there.
+- Verified on Windows 10 at 100% and 150%, on two monitors, beside the running Desktop Stage. The pet's process is system DPI aware, so the Desk Stage window must be created under a per-monitor (V2) thread context; otherwise it is blurred on a scaled monitor. Windows 11 was part of that gate until 2026-12-29; it was moved out because no machine was available, so transparency and click-through may need rework there.
 
 Evidence: `docs/research/kurocat-dual-stage-migration-gaps.md`, sections A6, A7, B1, B2, B7, C4, C7.

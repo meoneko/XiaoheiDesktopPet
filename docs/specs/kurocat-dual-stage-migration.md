@@ -216,7 +216,7 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 1. **Shared core**: .NET 10, coordinator extraction, Settings and Progress Stores, Privacy Shield, Game Guard, Safe Mode, audio channels, typed-character removal, emoji cleanup.
 2. **AI companion**: Server, Hook Relay, config installer, status stack on the Desktop Stage. MCP follows as a separate step. Needs no 3D work. Cursor and Windsurf are not part of it.
 3. **Desk Stage**: Host window, Host Bridge, 3D cat, keyboards, wardrobe.
-   *Gate*: the prototype passes on Windows 10 beside the Desktop Stage and at 150% scale; the asset inventory is complete for everything bundled. Windows 11 and several monitors are checked when a machine is available. Until then the Desk Stage can be turned on there, and Settings says it has not been tried on Windows 11.
+   *Gate*: the prototype passes on Windows 10 beside the Desktop Stage and at 150% scale; the asset inventory is complete for everything bundled. Windows 11 and several monitors are checked when a machine is available. The Windows 10 part passed on 2026-12-29. Until Windows 11 is checked, the Desk Stage can be turned on there, and Settings says it has not been tried on Windows 11.
 4. **First activities**: Fishing with aquarium, cat café, and the knitting setting.
    *Gate*: each builds from the vendored cluster without Tauri or `localStorage`.
 5. **Later activities**: Piano and teaser wand.
@@ -249,4 +249,4 @@ Each milestone ships on its own. Later milestones do not start until the gate be
   This is a reading of the published licenses, not legal advice.
 - **Build tooling**: Node.js is required only at build time to bundle the Desk Stage assets, with its own command. The bundle is not committed. `dotnet build` works without Node.js; the Desktop Stage then runs as usual and the Desk Stage reports that its files are missing. End users need no Node.js. The WebView2 Runtime is not present on every Windows 10 machine, hence story 37.
 - **Packaging**: Milestone 3 replaces the README's single-file publish instructions with the portable folder.
-- **Not yet verified**: Windows 11 and higher DPI, UI Automation delay and Firefox password fields, hook startup time of the main executable, hours-long or in-game runs, both stages together, and independent builds of the activities.
+- **Not yet verified**: Windows 11, UI Automation delay and Firefox password fields, hook startup time of the main executable, hours-long or in-game runs, and independent builds of the activities.
