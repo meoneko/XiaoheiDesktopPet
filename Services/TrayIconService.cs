@@ -4,20 +4,25 @@ using System.Drawing;
 using XiaoheiDesktopPet.Engine;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.UI.Theme;
 using static XiaoheiDesktopPet.UI.VectorIcons;
 using WinForms = System.Windows.Forms;
 
 namespace XiaoheiDesktopPet.Services;
 
 /// <summary>
-/// Windows System Tray icon and context menu for quick control of taskbar stance,
-/// bubble menu, skins, sound, keyboard reactions, formations, pet count, and exiting cleanly.
+/// Windows System Tray icon and compact Fluent context menu for quick control of
+/// pet visibility, formations, skins, privacy shield, safe mode, mute, and settings.
 /// </summary>
 public sealed class TrayIconService : ITrayIcon
 {
     private const int NoticeMilliseconds = 8000;
+    private const string HidePetLabel = "Ẩn thú cưng";
+    private const string ShowPetLabel = "Hiện thú cưng";
     private const string Tooltip = "Xiaohei Desktop Pet (Chuột phải mèo để mở menu)";
     private const string SafeModeTooltip = "Xiaohei Desktop Pet - " + SettingLabels.SafeMode + " đang bật";
+    private static readonly WinForms.Padding MenuItemPadding = new(8, 5, 12, 5);
+    private static readonly WinForms.Padding MenuPadding = new(4);
 
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ContextMenuStrip _contextMenu;
@@ -28,19 +33,22 @@ public sealed class TrayIconService : ITrayIcon
     private readonly Action _toggleVisibility;
     private readonly Action _exitApp;
     private readonly Action? _openPetStudio;
+    private readonly Func<bool>? _isPetVisible;
     private readonly List<(WinForms.ToolStripMenuItem Item, Func<PetSettings, bool> IsChosen)> _settingItems = new();
-    // These need a pet on screen.
     private readonly List<WinForms.ToolStripItem> _petItems = new();
     private WinForms.ToolStripItem? _lockDeskItem;
     private readonly Icon _petIcon = CreateIcon(isSafeMode: false);
     private readonly Icon _safeModeIcon = CreateIcon(isSafeMode: true);
     private string? _shieldReason;
     private bool _isSafeMode;
+    private WinForms.ToolStripMenuItem? _visibilityItem;
     private WinForms.ToolStripMenuItem? _skinsMenuItem;
     private string? _noticeLink;
+    private Font? _boldFont;
     private bool _disposed;
 
     public bool IsMenuOpen => _contextMenu.Visible;
+    public WinForms.ContextMenuStrip ContextMenu => _contextMenu;
 
     public TrayIconService(
         PetWorld world,
@@ -49,7 +57,8 @@ public sealed class TrayIconService : ITrayIcon
         Action openSettings,
         Action toggleVisibility,
         Action exitApp,
-        Action? openPetStudio = null)
+        Action? openPetStudio = null,
+        Func<bool>? isPetVisible = null)
     {
         _world = world;
         _settings = settings;
@@ -58,14 +67,11 @@ public sealed class TrayIconService : ITrayIcon
         _toggleVisibility = toggleVisibility;
         _exitApp = exitApp;
         _openPetStudio = openPetStudio;
+        _isPetVisible = isPetVisible;
 
         _contextMenu = BuildContextMenu();
-        TrayMenuIcons.Apply(_contextMenu);
-        _contextMenu.Opening += (_, _) =>
-        {
-            SyncMenuChecks();
-            TrayMenuIcons.Apply(_contextMenu);
-        };
+        RefreshMenuState();
+        _contextMenu.Opening += (_, _) => RefreshMenuState();
 
         _notifyIcon = new WinForms.NotifyIcon
         {
@@ -77,6 +83,22 @@ public sealed class TrayIconService : ITrayIcon
 
         _notifyIcon.DoubleClick += (_, _) => _toggleVisibility();
         _notifyIcon.BalloonTipClicked += (_, _) => OpenNoticeLink();
+    }
+
+    public void RefreshMenuState()
+    {
+        ApplyTheme();
+        SyncMenuChecks();
+        TrayMenuIcons.Apply(_contextMenu);
+    }
+
+    private void ApplyTheme()
+    {
+        FluentThemePalette palette = FluentThemePalette.ResolveCurrent();
+        var renderer = new FluentTrayRenderer(palette);
+        _contextMenu.Renderer = renderer;
+        _contextMenu.BackColor = renderer.ColorTable.ToolStripDropDownBackground;
+        _contextMenu.ForeColor = FluentTrayColorTable.ToDrawingColor(palette.TextPrimary);
     }
 
     public void ShowNotice(string message, string? link = null)
@@ -129,107 +151,54 @@ public sealed class TrayIconService : ITrayIcon
     private WinForms.ContextMenuStrip BuildContextMenu()
     {
         // Without its own column a tick is hidden behind the item's icon.
-        var menu = new WinForms.ContextMenuStrip { ShowCheckMargin = true };
+        var menu = new WinForms.ContextMenuStrip
+        {
+            ShowCheckMargin = true,
+            Padding = MenuPadding
+        };
+
+        _visibilityItem = new WinForms.ToolStripMenuItem(HidePetLabel, null, (_, _) => _toggleVisibility())
+        {
+            Tag = IconEye
+        };
+        _boldFont = new Font(_visibilityItem.Font, System.Drawing.FontStyle.Bold);
+        _visibilityItem.Font = _boldFont;
+        menu.Items.Add(_visibilityItem);
+        _petItems.Add(_visibilityItem);
+
+        WinForms.ToolStripItem recallItem =
+            menu.Items.Add("Gọi tất cả về", null, (_, _) => RunUi(() => _world.RecallAll()));
+        recallItem.Tag = IconRecall;
+        _petItems.Add(recallItem);
 
         WinForms.ToolStripItem bubbleMenuItem =
             menu.Items.Add("Mở menu bong bóng", null, (_, _) => RunUi(_openBubbleMenu));
         bubbleMenuItem.Tag = IconCard;
         _petItems.Add(bubbleMenuItem);
-        menu.Items.Add(SettingLabels.Settings, null, (_, _) => _openSettings()).Tag = IconSettings;
 
-        // Bubble menu layout style switcher
-        var menuStyleItem = new WinForms.ToolStripMenuItem(SettingLabels.MenuStyle) { Tag = IconWheel };
-        menuStyleItem.DropDownItems.Add(SettingItem(
-            SettingLabels.NekoGlassCard,
-            s => s.MenuStyle == BubbleMenuStyle.NekoGlassCard,
-            s => s with { MenuStyle = BubbleMenuStyle.NekoGlassCard }));
-        menuStyleItem.DropDownItems.Add(SettingItem(
-            SettingLabels.RadialCatWheel,
-            s => s.MenuStyle == BubbleMenuStyle.RadialCatWheel,
-            s => s with { MenuStyle = BubbleMenuStyle.RadialCatWheel }));
-        menu.Items.Add(menuStyleItem);
+        var tricksItem = new WinForms.ToolStripMenuItem("Biến trò / Đội hình") { Tag = IconSpark };
+        AddFormationItems(tricksItem);
+        menu.Items.Add(tricksItem);
+        _petItems.Add(tricksItem);
+
+        _skinsMenuItem = new WinForms.ToolStripMenuItem(SettingLabels.Skin) { Tag = IconPalette };
+        RebuildSkinsSubMenu();
+        menu.Items.Add(_skinsMenuItem);
 
         var stageModeItem = new WinForms.ToolStripMenuItem(SettingLabels.StageModeTitle) { Tag = IconMonitor };
         stageModeItem.DropDownItems.Add(StageModeItem(SettingLabels.DesktopOnly, StageMode.DesktopOnly));
         stageModeItem.DropDownItems.Add(StageModeItem(SettingLabels.DeskOnly, StageMode.DeskOnly));
         stageModeItem.DropDownItems.Add(StageModeItem(SettingLabels.DualStage, StageMode.DualStage));
-        menu.Items.Add(stageModeItem);
-
+        stageModeItem.DropDownItems.Add(new WinForms.ToolStripSeparator());
         WinForms.ToolStripMenuItem lockDeskItem = SettingItem(
             SettingLabels.LockDesk, s => s.DeskLocked, s => s.WithDeskLockToggled());
         lockDeskItem.Tag = IconPin;
         _lockDeskItem = lockDeskItem;
-        menu.Items.Add(lockDeskItem);
-
-        // Multi-monitor span mode
-        var monitorItem = new WinForms.ToolStripMenuItem(SettingLabels.ScreenSpan) { Tag = IconMonitor };
-        monitorItem.DropDownItems.Add(SettingItem(
-            SettingLabels.AllScreens, s => s.SpanAllScreens, s => s with { SpanAllScreens = true }));
-        monitorItem.DropDownItems.Add(SettingItem(
-            SettingLabels.PrimaryScreen, s => !s.SpanAllScreens, s => s with { SpanAllScreens = false }));
-        menu.Items.Add(monitorItem);
+        stageModeItem.DropDownItems.Add(lockDeskItem);
+        ApplyItemPadding(stageModeItem.DropDownItems);
+        menu.Items.Add(stageModeItem);
 
         menu.Items.Add(new WinForms.ToolStripSeparator());
-
-        // Taskbar placement mode
-        var taskbarModeItem = new WinForms.ToolStripMenuItem(SettingLabels.TaskbarPosition) { Tag = IconPin };
-        taskbarModeItem.DropDownItems.Add(SettingItem(
-            SettingLabels.InsideTaskbar, s => s.WalkInsideTaskbar, s => s with { WalkInsideTaskbar = true }));
-        taskbarModeItem.DropDownItems.Add(SettingItem(
-            SettingLabels.AboveTaskbar, s => !s.WalkInsideTaskbar, s => s with { WalkInsideTaskbar = false }));
-        menu.Items.Add(taskbarModeItem);
-
-        // Tricks & Formations
-        var tricksItem = new WinForms.ToolStripMenuItem("Biến trò / Đội hình") { Tag = IconSpark };
-        void AddTrick(string icon, string text, Action trick)
-        {
-            tricksItem.DropDownItems.Add(text, null, (_, _) => RunUi(trick)).Tag = icon;
-        }
-
-        AddTrick(IconTower, "Xếp tháp trên đầu", () => _world.SetFormation(FormationMode.TowerStack));
-        AddTrick(IconBowling, "Chơi Bowling", () => _world.SetFormation(FormationMode.BowlingGame));
-        AddTrick(IconParade, "Xếp hàng diễu hành", () => _world.SetFormation(FormationMode.ParadeLine));
-        AddTrick(IconOrbit, "Vòng tròn quỹ đạo", () => _world.SetFormation(FormationMode.OrbitRing));
-        AddTrick(IconEye, "Ló đầu trốn tìm", () => _world.SetFormation(FormationMode.PeekSquad));
-        AddTrick(IconSpark, "Hợp thể khổng lồ", () => _world.SetFormation(FormationMode.MegaMerged));
-        AddTrick(IconLeaf, "Thả tự do", () => _world.SetFormation(FormationMode.FreeRoam));
-        AddTrick(IconMoon, "Ngủ trưa", () => _world.TriggerNapTime());
-        menu.Items.Add(tricksItem);
-        _petItems.Add(tricksItem);
-
-        // Skins (populated dynamically so newly dropped character packs appear without restarting)
-        _skinsMenuItem = new WinForms.ToolStripMenuItem(SettingLabels.Skin) { Tag = IconPalette };
-        RebuildSkinsSubMenu();
-        menu.Items.Add(_skinsMenuItem);
-
-        // Pet Count (3 - 12)
-        var countItem = new WinForms.ToolStripMenuItem(SettingLabels.MiniCount) { Tag = IconPaw };
-        for (int c = PetSettings.MinMiniCount; c <= PetSettings.MaxMiniCount; c++)
-        {
-            int count = c;
-            countItem.DropDownItems.Add(SettingItem(
-                SettingLabels.MiniCountValue(count), s => s.MiniCount == count, s => s with { MiniCount = count }));
-        }
-        menu.Items.Add(countItem);
-
-        // Sound Theme
-        var soundItem = new WinForms.ToolStripMenuItem(SettingLabels.TraySound.Replace("&", "&&")) { Tag = IconSpeaker };
-        soundItem.DropDownItems.Add(SoundThemeItem(SettingLabels.SoftPop, SoundTheme.SoftPop));
-        soundItem.DropDownItems.Add(SoundThemeItem(SettingLabels.Marimba, SoundTheme.Marimba));
-        soundItem.DropDownItems.Add(SoundThemeItem(SettingLabels.CatChirp, SoundTheme.CatChirp));
-        soundItem.DropDownItems.Add(SettingItem(
-            SettingLabels.MuteTypingAndEffects.Replace("&", "&&"),
-            s => s.TypingAndEffectsMuted,
-            s => s.WithTypingAndEffectsMuted(true)));
-        menu.Items.Add(soundItem);
-
-        // Keyboard reaction toggle
-        WinForms.ToolStripMenuItem keyboardItem = SettingItem(
-            SettingLabels.KeyboardReaction,
-            s => s.KeyboardReaction,
-            s => s with { KeyboardReaction = !s.KeyboardReaction });
-        keyboardItem.Tag = IconKeyboard;
-        menu.Items.Add(keyboardItem);
 
         WinForms.ToolStripMenuItem shieldItem = SettingItem(
             SettingLabels.ManualShield,
@@ -246,25 +215,47 @@ public sealed class TrayIconService : ITrayIcon
         safeModeItem.ToolTipText = SettingLabels.SafeModeCaveat;
         menu.Items.Add(safeModeItem);
 
+        WinForms.ToolStripMenuItem muteItem = SettingItem(
+            SettingLabels.MuteTypingAndEffects.Replace("&", "&&"),
+            s => s.TypingAndEffectsMuted,
+            s => s.WithTypingAndEffectsMuted(!s.TypingAndEffectsMuted));
+        muteItem.Tag = IconSpeakerMuted;
+        menu.Items.Add(muteItem);
+
         menu.Items.Add(new WinForms.ToolStripSeparator());
+
         if (_openPetStudio != null)
         {
             menu.Items.Add("Mở XiaoheiPetStudio", null, (_, _) => RunUi(_openPetStudio)).Tag = IconPalette;
         }
 
-        WinForms.ToolStripItem recallItem =
-            menu.Items.Add("Gọi tất cả về", null, (_, _) => RunUi(() => _world.RecallAll()));
-        recallItem.Tag = IconRecall;
-        WinForms.ToolStripItem visibilityItem =
-            menu.Items.Add("Ẩn / Hiện thú cưng", null, (_, _) => _toggleVisibility());
-        visibilityItem.Tag = IconEye;
-        _petItems.Add(recallItem);
-        _petItems.Add(visibilityItem);
+        menu.Items.Add(SettingLabels.Settings, null, (_, _) => _openSettings()).Tag = IconSettings;
+
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add("Thoát", null, (_, _) => _exitApp()).Tag = IconClose;
 
+        ApplyItemPadding(menu.Items);
         SyncMenuChecks();
         return menu;
+    }
+
+    private void AddFormationItems(WinForms.ToolStripMenuItem tricksItem)
+    {
+        void AddTrick(string icon, string text, Action trick)
+        {
+            WinForms.ToolStripItem item = tricksItem.DropDownItems.Add(text, null, (_, _) => RunUi(trick));
+            item.Tag = icon;
+            item.Padding = MenuItemPadding;
+        }
+
+        AddTrick(IconTower, "Xếp tháp trên đầu", () => _world.SetFormation(FormationMode.TowerStack));
+        AddTrick(IconBowling, "Chơi Bowling", () => _world.SetFormation(FormationMode.BowlingGame));
+        AddTrick(IconParade, "Xếp hàng diễu hành", () => _world.SetFormation(FormationMode.ParadeLine));
+        AddTrick(IconOrbit, "Vòng tròn quỹ đạo", () => _world.SetFormation(FormationMode.OrbitRing));
+        AddTrick(IconEye, "Ló đầu trốn tìm", () => _world.SetFormation(FormationMode.PeekSquad));
+        AddTrick(IconSpark, "Hợp thể khổng lồ", () => _world.SetFormation(FormationMode.MegaMerged));
+        AddTrick(IconLeaf, "Thả tự do", () => _world.SetFormation(FormationMode.FreeRoam));
+        AddTrick(IconMoon, "Ngủ trưa", () => _world.TriggerNapTime());
     }
 
     private void SyncMenuChecks()
@@ -283,6 +274,12 @@ public sealed class TrayIconService : ITrayIcon
         if (_lockDeskItem != null)
         {
             _lockDeskItem.Enabled = !settings.AntiCheatSafeMode && settings.HasDeskStage;
+        }
+
+        if (_visibilityItem != null)
+        {
+            bool isVisible = !settings.AntiCheatSafeMode && (_isPetVisible?.Invoke() ?? true);
+            _visibilityItem.Text = isVisible ? HidePetLabel : ShowPetLabel;
         }
 
         RebuildSkinsSubMenu();
@@ -305,7 +302,8 @@ public sealed class TrayIconService : ITrayIcon
             void Select() => _settings.Update(s => s with { SkinId = skin.Id });
             var item = new WinForms.ToolStripMenuItem(skin.Name, null, (_, _) => RunUi(Select))
             {
-                Checked = i == _world.CurrentSkinIndex
+                Checked = i == _world.CurrentSkinIndex,
+                Padding = MenuItemPadding
             };
             _skinsMenuItem.DropDownItems.Add(item);
         }
@@ -313,15 +311,6 @@ public sealed class TrayIconService : ITrayIcon
 
     private WinForms.ToolStripMenuItem StageModeItem(string text, StageMode mode)
         => SettingItem(text, s => s.StageMode == mode, s => s with { StageMode = mode });
-
-    // While muted no theme is ticked: in this menu mute is one of the sound choices.
-    private WinForms.ToolStripMenuItem SoundThemeItem(string text, SoundTheme theme)
-    {
-        return SettingItem(
-            text,
-            s => !s.TypingAndEffectsMuted && (s.SoundTheme == theme),
-            s => s.WithTypingAndEffectsMuted(false) with { SoundTheme = theme });
-    }
 
     private WinForms.ToolStripMenuItem SettingItem(
         string text, Func<PetSettings, bool> isChosen, Func<PetSettings, PetSettings> change)
@@ -331,9 +320,23 @@ public sealed class TrayIconService : ITrayIcon
         return item;
     }
 
+    private static void ApplyItemPadding(WinForms.ToolStripItemCollection items)
+    {
+        foreach (WinForms.ToolStripMenuItem item in items.OfType<WinForms.ToolStripMenuItem>())
+        {
+            item.Padding = MenuItemPadding;
+        }
+    }
+
     private static void RunUi(Action action)
     {
-        Application.Current?.Dispatcher.BeginInvoke(action);
+        if (Application.Current?.Dispatcher is { } dispatcher)
+        {
+            dispatcher.BeginInvoke(action);
+            return;
+        }
+
+        action();
     }
 
     // Made once each: FromHandle does not own the handle, so one per switch would leak it.
@@ -346,11 +349,15 @@ public sealed class TrayIconService : ITrayIcon
     public void Dispose()
     {
         if (_disposed)
+        {
             return;
+        }
+
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         TrayMenuIcons.Release(_contextMenu);
         _contextMenu.Dispose();
+        _boldFont?.Dispose();
         _disposed = true;
     }
 }

@@ -120,6 +120,10 @@ _Avoid_: Mini-game plugin, 3D skill
 The single persisted configuration record owned by the runtime core and synchronized to all active stages.
 _Avoid_: Config file, web prefs
 
+**Tray Menu**:
+The Windows System Tray context menu providing immediate stage visibility, recall, privacy/safety toggles, quick tricks/skin switching, and entry points to the Bubble Menu, Studio Host, and Settings window.
+_Avoid_: Taskbar menu bar, tray popup, main menu
+
 **Progress Store**:
 The persisted player data record—typing counts, Desk Activity inventory, aquarium fish, piano history, and wardrobe unlocks—owned by the runtime core.
 _Avoid_: Save file, web localStorage, activity cache

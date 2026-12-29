@@ -105,6 +105,7 @@ public static class Program
             runtime.OpenSettings,
             runtime.ToggleStageVisibility,
             runtime.Exit,
-            runtime.LaunchPetStudio);
+            runtime.LaunchPetStudio,
+            () => runtime.IsStageVisible);
     }
 }

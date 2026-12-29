@@ -37,6 +37,7 @@ public sealed class RuntimeCoordinator
     public TypingProgress Typing { get; }
     public StageMode StageMode => Settings.Current.StageMode;
     public InputLevel InputLevel => _input.Level;
+    public bool IsStageVisible => Desktop is { IsVisible: true };
     public CompanionHub Companion { get; }
 
     public DeskShortcut DeskShortcut => _stages.Shortcut;
