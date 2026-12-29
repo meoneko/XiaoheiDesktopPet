@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
@@ -15,11 +16,12 @@ public sealed class HostBridgeTests : IDisposable
     private readonly SettingsStore _settings;
     private readonly List<string> _sent = new();
     private readonly HostBridge _bridge;
+    private PetSkin _skin = Skin("xiaohei");
 
     public HostBridgeTests()
     {
         _settings = new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler());
-        _bridge = new HostBridge(_settings, _sent.Add);
+        _bridge = new HostBridge(_settings, () => _skin, _sent.Add);
     }
 
     public void Dispose()
@@ -30,25 +32,43 @@ public sealed class HostBridgeTests : IDisposable
     }
 
     [Fact]
-    public void A_ready_page_is_told_the_desk_cat_which_is_then_kept()
+    public void A_ready_page_is_told_the_colors_of_the_skin_the_2d_pet_wears()
     {
         _bridge.Receive(Ready);
-        _settings.Update(settings => settings with { SkinId = "calico" });
 
-        AssertSent(SettingsSync("calico"));
-        Assert.Equal("calico", _settings.Current.DeskCat);
+        AssertSent("""
+            {"version":1,"type":"settings_sync","payload":{"skin":{"id":"xiaohei","name":"Tiểu Hắc (Gốc)",
+            "fur":"#1b191e","innerEar":"#f5e7ce","pupil":"#141218","blush":"#ff8fa3"}}}
+            """);
+    }
+
+    [Theory]
+    [InlineData("ginger", "stripe", "#c96a1b")]
+    [InlineData("calico", "patchA", "#ee933c")]
+    [InlineData("calico", "patchB", "#2a262b")]
+    public void The_markings_of_a_skin_are_sent_only_when_it_has_them(string skinId, string marking, string color)
+    {
+        _skin = Skin(skinId);
+
+        _bridge.Receive(Ready);
+
+        JsonNode sent = SentSkin();
+        Assert.Equal(color, (string?)sent[marking]);
+        Assert.Equal(skinId == "ginger", sent["stripe"] != null);
+        Assert.Equal(skinId == "calico", sent["patchA"] != null);
     }
 
     [Fact]
-    public void A_new_choice_reaches_the_page_and_other_settings_do_not()
+    public void A_new_skin_reaches_the_page_and_other_settings_do_not()
     {
         _bridge.Receive(Ready);
         _sent.Clear();
 
         _settings.Update(settings => settings with { MiniCount = 4 });
-        _settings.Update(settings => settings with { DeskCat = DeskCats.Xiaohei });
+        _skin = Skin("mochi");
+        _settings.Update(settings => settings with { SkinId = "mochi" });
 
-        AssertSent(SettingsSync("xiaohei"));
+        Assert.Equal("mochi", (string?)SentSkin()["id"]);
     }
 
     [Fact]
@@ -56,7 +76,7 @@ public sealed class HostBridgeTests : IDisposable
     {
         _bridge.Dispose();
 
-        _settings.Update(settings => settings with { DeskCat = DeskCats.Xiaohei });
+        _settings.Update(settings => settings with { SkinId = "mochi" });
 
         Assert.Empty(_sent);
     }
@@ -80,13 +100,12 @@ public sealed class HostBridgeTests : IDisposable
     {
         _bridge.Receive(message);
 
-        Assert.Null(_settings.Current.DeskCat);
         AssertSent(Error(reason, type));
         _sent.Clear();
 
         _bridge.Receive(Ready);
 
-        AssertSent(SettingsSync("calico"));
+        Assert.Equal("xiaohei", (string?)SentSkin()["id"]);
     }
 
     [Theory]
@@ -99,8 +118,9 @@ public sealed class HostBridgeTests : IDisposable
         Assert.Empty(_sent);
     }
 
-    private static string SettingsSync(string cat)
-        => $$$"""{"version":1,"type":"settings_sync","payload":{"cat":"{{{cat}}}"}}""";
+    private static PetSkin Skin(string id) => PetSkin.BuiltInSkins.Single(skin => skin.Id == id);
+
+    private JsonNode SentSkin() => JsonNode.Parse(Assert.Single(_sent))!["payload"]!["skin"]!;
 
     private static string Error(string reason, string type)
         => $$$"""{"version":1,"type":"bridge_error","payload":{"reason":"{{{reason}}}","type":"{{{type}}}"}}""";

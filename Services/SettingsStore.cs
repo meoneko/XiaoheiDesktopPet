@@ -54,7 +54,6 @@ public sealed class SettingsStore : IDisposable
     private static PetSettings Normalize(PetSettings settings) => settings with
     {
         SkinId = string.IsNullOrWhiteSpace(settings.SkinId) ? PetSettings.DefaultSkinId : settings.SkinId,
-        DeskCat = DeskCats.IsKnown(settings.DeskCat) ? settings.DeskCat : null,
         MiniCount = Math.Clamp(settings.MiniCount, PetSettings.MinMiniCount, PetSettings.MaxMiniCount),
         CompanionPort = PetSettings.IsCompanionPort(settings.CompanionPort)
             ? settings.CompanionPort
@@ -89,11 +88,6 @@ public sealed class SettingsStore : IDisposable
             [Key(nameof(PetSettings.ProtectedApps))] = ToArray(settings.ProtectedApps),
             [Key(nameof(PetSettings.PasswordStyleOnlyApps))] = ToArray(settings.PasswordStyleOnlyApps)
         };
-        if (settings.DeskCat != null)
-        {
-            document[Key(nameof(PetSettings.DeskCat))] = settings.DeskCat;
-        }
-
         WriteLevel(document, TypingKey, settings.TypingSound);
         WriteLevel(document, EffectsKey, settings.EffectsSound);
         WriteLevel(document, AlertKey, settings.AlertSound);
@@ -120,7 +114,6 @@ public sealed class SettingsStore : IDisposable
         return Normalize(new PetSettings
         {
             SkinId = Value(document, nameof(PetSettings.SkinId), defaults.SkinId),
-            DeskCat = Value<string?>(document, nameof(PetSettings.DeskCat), null),
             MiniCount = Value(document, nameof(PetSettings.MiniCount), defaults.MiniCount),
             SoundTheme = EnumValue(document, nameof(PetSettings.SoundTheme), defaults.SoundTheme),
             TypingSound = ReadLevel(document, TypingKey, mutedBefore),

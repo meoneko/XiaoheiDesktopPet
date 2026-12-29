@@ -34,9 +34,6 @@ public static class SettingLabels
     public const string DesktopOnly = "Chỉ mèo 2D trên thanh Taskbar";
     public const string DeskOnly = "Chỉ mèo 3D bên bàn phím";
     public const string DualStage = "Cả mèo 2D và mèo 3D";
-    public const string DeskCatTitle = "Mèo 3D";
-    public const string DeskXiaohei = "Tiểu Hắc";
-    public const string DeskCalico = "Tam Thể";
     public const string DeskUntriedOnWindows11 =
         "Mèo 3D chưa được thử trên Windows 11: nền trong suốt hoặc việc bấm xuyên qua cửa sổ có thể chưa đúng.";
     public const string DeskRuntimeLink = "https://developer.microsoft.com/microsoft-edge/webview2/";

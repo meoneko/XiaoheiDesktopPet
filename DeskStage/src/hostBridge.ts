@@ -1,4 +1,5 @@
-import { findDeskCat } from './deskCats';
+import type { CatSkinConfig } from '../kurocat/src/catSkins';
+import { toDeskCat } from './deskCats';
 
 const PROTOCOL_VERSION = 1;
 const DESK_READY_TYPE = 'desk_ready';
@@ -17,7 +18,7 @@ export function connectHostBridge(
     postMessage(message: BridgeMessage): void;
     addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
   },
-  handlers: { onSettings(settings: { cat: string }): void },
+  handlers: { onSettings(settings: { cat: CatSkinConfig }): void },
 ): void {
   const send = (type: string, payload: object) => host.postMessage({ version: PROTOCOL_VERSION, type, payload });
 
@@ -35,9 +36,9 @@ export function connectHostBridge(
     } else if (type !== SETTINGS_SYNC_TYPE) {
       refuse('unknown_type');
     } else {
-      const cat = (payload as { cat?: string } | undefined)?.cat;
-      if (findDeskCat(cat)) {
-        handlers.onSettings({ cat: cat! });
+      const cat = toDeskCat((payload as { skin?: unknown } | undefined)?.skin);
+      if (cat) {
+        handlers.onSettings({ cat });
       } else {
         refuse(MALFORMED_REASON);
       }

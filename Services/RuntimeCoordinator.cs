@@ -63,8 +63,8 @@ public sealed class RuntimeCoordinator
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread);
         _guard = new GameGuard(foreground, () => settings.Current.GameGuard, () => _stages!.Desk);
         _stages = new StageSwitch(
-            settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), postToUiThread, RefreshGuard,
-            (message, link) => _trayIcon?.ShowNotice(message, link));
+            settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), () => World!.CurrentSkin,
+            postToUiThread, RefreshGuard, (message, link) => _trayIcon?.ShowNotice(message, link));
         _clock = clock;
         Companion = new CompanionHub(settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, IsPetHidden);
         _packWatcher = packWatcher;
@@ -480,6 +480,7 @@ public sealed class RuntimeCoordinator
         {
             SpritePackLoader.RefreshSkins();
             World.CurrentSkinIndex = SkinIndexOf(Settings.Current.SkinId);
+            _stages.RefreshSkin();
             SkinsChanged?.Invoke();
         });
     }

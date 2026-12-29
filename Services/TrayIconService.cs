@@ -154,11 +154,6 @@ public sealed class TrayIconService : ITrayIcon
         stageModeItem.DropDownItems.Add(StageModeItem(SettingLabels.DualStage, StageMode.DualStage));
         menu.Items.Add(stageModeItem);
 
-        var deskCatItem = new WinForms.ToolStripMenuItem(SettingLabels.DeskCatTitle) { Tag = IconPaw };
-        deskCatItem.DropDownItems.Add(DeskCatItem(SettingLabels.DeskXiaohei, DeskCats.Xiaohei));
-        deskCatItem.DropDownItems.Add(DeskCatItem(SettingLabels.DeskCalico, DeskCats.Calico));
-        menu.Items.Add(deskCatItem);
-
         // Multi-monitor span mode
         var monitorItem = new WinForms.ToolStripMenuItem(SettingLabels.ScreenSpan) { Tag = IconMonitor };
         monitorItem.DropDownItems.Add(SettingItem(
@@ -306,9 +301,6 @@ public sealed class TrayIconService : ITrayIcon
 
     private WinForms.ToolStripMenuItem StageModeItem(string text, StageMode mode)
         => SettingItem(text, s => s.StageMode == mode, s => s with { StageMode = mode });
-
-    private WinForms.ToolStripMenuItem DeskCatItem(string text, string cat)
-        => SettingItem(text, s => s.DeskCatId == cat, s => s with { DeskCat = cat });
 
     // While muted no theme is ticked: in this menu mute is one of the sound choices.
     private WinForms.ToolStripMenuItem SoundThemeItem(string text, SoundTheme theme)

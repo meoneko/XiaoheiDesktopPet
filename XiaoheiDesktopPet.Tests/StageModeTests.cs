@@ -116,22 +116,22 @@ public sealed class StageModeTests : IDisposable
     }
 
     [Fact]
-    public void The_open_desk_stage_gets_the_chosen_cat_and_a_new_choice_without_reopening()
+    public void The_open_desk_stage_wears_the_skin_of_the_2d_pet_and_changes_with_it()
     {
         RuntimeCoordinator coordinator = Start();
         Choose(coordinator, StageMode.DualStage);
 
         Desk.Receive("""{"version":1,"type":"desk_ready","payload":{}}""");
-        coordinator.Settings.Update(settings => settings with { DeskCat = DeskCats.Xiaohei });
+        coordinator.Settings.Update(settings => settings with { SkinId = "sakura" });
 
         Assert.Equal(2, Desk.Posted.Count);
-        Assert.Contains("calico", Desk.Posted[0]);
-        Assert.Contains("xiaohei", Desk.Posted[1]);
+        Assert.Contains("xiaohei", Desk.Posted[0]);
+        Assert.Contains("sakura", Desk.Posted[1]);
         Assert.Single(_desks);
         Assert.Equal(0, Desk.CloseCount);
 
         Choose(coordinator, StageMode.DesktopOnly);
-        coordinator.Settings.Update(settings => settings with { DeskCat = DeskCats.Calico });
+        coordinator.Settings.Update(settings => settings with { SkinId = "calico" });
 
         Assert.Equal(2, Desk.Posted.Count);
     }
