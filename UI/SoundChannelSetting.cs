@@ -8,6 +8,7 @@ public sealed class SoundChannelSetting : INotifyPropertyChanged
     private readonly Func<SoundLevel> _read;
     private readonly Action<SoundLevel> _write;
 
+    public string DisplayName { get; }
     public string MuteLabel { get; }
     public string VolumeLabel { get; }
 
@@ -29,6 +30,9 @@ public sealed class SoundChannelSetting : INotifyPropertyChanged
 
     public SoundChannelSetting(string channelName, Func<SoundLevel> read, Action<SoundLevel> write)
     {
+        DisplayName = string.IsNullOrEmpty(channelName)
+            ? channelName
+            : string.Concat(char.ToUpperInvariant(channelName[0]).ToString(), channelName.AsSpan(1));
         MuteLabel = SettingLabels.MuteChannel(channelName);
         VolumeLabel = SettingLabels.VolumeOfChannel(channelName);
         _read = read;

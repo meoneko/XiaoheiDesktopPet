@@ -134,6 +134,22 @@ public sealed class TypingSectionTests : IDisposable
         Assert.Equal(0, announcements);
     }
 
+    [Fact]
+    public void Today_and_total_counts_are_presented_in_separate_stat_tiles()
+    {
+        WithSection((view, typing) =>
+        {
+            typing.CountKey();
+            StaThread.Pump();
+
+            Border todayTile = Named<Border>(view, "Hôm nay");
+            Border totalTile = Named<Border>(view, "Tổng cộng");
+
+            Assert.Contains("Hôm nay: 1 lần", Texts(todayTile));
+            Assert.Contains("Tổng cộng: 1 lần", Texts(totalTile));
+        });
+    }
+
     private void WithSection(Action<TypingSectionView, TypingProgress> assert)
     {
         StaThread.Run(() =>

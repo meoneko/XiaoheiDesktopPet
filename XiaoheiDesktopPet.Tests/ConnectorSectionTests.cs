@@ -258,6 +258,35 @@ public sealed class ConnectorSectionTests : IDisposable
         });
     }
 
+    [Fact]
+    public void Config_details_start_collapsed_while_status_and_messages_remain_visible()
+    {
+        _rig.Write("{ // invalid json\n}");
+        StaThread.Run(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            using ConnectorViewModel model = Model();
+            var section = new ConnectorSectionView(model);
+            Wait(model.RefreshAsync());
+
+            Expander details = SettingsWindowTree.Named<Expander>(section, "Chi tiết cấu hình");
+            Assert.False(details.IsExpanded);
+
+            var detailsContent = (DependencyObject)details.Content;
+            Assert.Equal(_rig.ConfigPath, SettingsWindowTree.Named<TextBox>(detailsContent, ConnectorLabels.FileName).Text);
+            Assert.NotNull(SettingsWindowTree.Named<Button>(detailsContent, ConnectorLabels.Copy));
+
+            Button connect = SettingsWindowTree.Named<Button>(section, ConnectorLabels.Connect);
+            connect.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Wait(model.Pending);
+
+            TextBlock message = SettingsWindowTree.Descendants(section).OfType<TextBlock>()
+                .Single(t => t.Text == model.Message);
+            Assert.Equal(Visibility.Visible, message.Visibility);
+            Assert.DoesNotContain(message, SettingsWindowTree.Descendants(detailsContent));
+        });
+    }
+
     private static void Wait(Task task)
     {
         while (!task.IsCompleted)

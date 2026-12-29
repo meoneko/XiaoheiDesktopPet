@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Windows.Media.Imaging;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.Services;
 
@@ -16,6 +17,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     private readonly IProcessStarter _processStarter;
     private readonly Action _playAlert;
     private readonly DeskShortcut _deskShortcut;
+    private readonly Func<string, BitmapSource?> _skinThumbnailProvider;
     private (string Id, string Name)[] _listedSkins;
 
     public IReadOnlyList<SettingChoice> Skins { get; private set; }
@@ -106,7 +108,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         IProcessStarter processStarter,
         Action playAlert,
         Version? windowsVersion = null,
-        DeskShortcut? deskShortcut = null)
+        DeskShortcut? deskShortcut = null,
+        Func<string, BitmapSource?>? skinThumbnailProvider = null)
     {
         _deskShortcut = deskShortcut ?? new DeskShortcut();
         _deskShortcut.Changed += OnDeskShortcutChanged;
@@ -116,6 +119,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _availableSkins = availableSkins;
         _skinOnScreen = skinOnScreen;
         _processStarter = processStarter;
+        _skinThumbnailProvider = skinThumbnailProvider ?? ResolveDefaultSkinThumbnail;
 
         _listedSkins = ListSkins();
         Skins = BuildSkinChoices();
@@ -224,6 +228,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         }
 
         Announce(nameof(FolderError));
+    }
+
+    public PetSkin? FindSkinByName(string name)
+    {
+        return _availableSkins().FirstOrDefault(skin => string.Equals(skin.Name, name, StringComparison.Ordinal));
+    }
+
+    public BitmapSource? ResolveSkinThumbnail(string skinId) => _skinThumbnailProvider(skinId);
+
+    private static BitmapSource? ResolveDefaultSkinThumbnail(string skinId)
+    {
+        CharacterSpritePack? pack = SpritePackLoader.GetPack(skinId);
+        return pack?.MainHead ?? pack?.MainHeadCore ?? pack?.MainIdle;
     }
 
     public void Dispose()

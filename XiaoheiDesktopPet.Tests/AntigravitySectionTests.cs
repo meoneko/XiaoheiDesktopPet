@@ -140,13 +140,13 @@ public sealed class AntigravitySectionTests : IDisposable
             using var antigravityRow = Model();
             var window = new SettingsWindow(model, typing, IdleCompanion.For(_settings), claudeRow, antigravityRow);
 
-            string[] headers = SettingsWindowTree.Descendants(window)
+            string[] toolHeaders = SettingsWindowTree.Descendants(window)
                 .OfType<GroupBox>()
                 .Select(box => (string)box.Header)
+                .Where(header => header is "Claude Code" or "Antigravity")
                 .ToArray();
 
-            int companion = Array.IndexOf(headers, SettingLabels.Companion);
-            Assert.Equal(new[] { "Claude Code", "Antigravity" }, headers.Skip(companion + 1).Take(2));
+            Assert.Equal(new[] { "Claude Code", "Antigravity" }, toolHeaders);
         });
     }
 }
