@@ -8,6 +8,8 @@ namespace XiaoheiDesktopPet.Tests;
 
 internal sealed class FakeDesktopStage : IDesktopStage
 {
+    public bool ShowsCompanion { get; set; } = true;
+
     private Action? _onReady;
 
     public event Action? OrderDisturbed;

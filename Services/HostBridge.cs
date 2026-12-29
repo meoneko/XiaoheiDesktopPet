@@ -19,6 +19,7 @@ public sealed class HostBridge : IDisposable
     private const string InputResetType = "input_reset";
     private const string PrivacyChangedType = "privacy_changed";
     private const string GameGuardChangedType = "game_guard_changed";
+    private const string CompanionPoseType = "companion_pose";
     private const string CatZone = "cat";
     private const string DeskZone = "desk";
     private const string NoZone = "none";
@@ -88,6 +89,18 @@ public sealed class HostBridge : IDisposable
         => Send(InputEventType, new JsonObject { ["kind"] = "pointer", ["x"] = point.X, ["y"] = point.Y });
 
     public void ResetInput() => Send(InputResetType, new JsonObject());
+
+    // Only the pose: nothing a Companion Session says reaches the page.
+    public void SendPose(bool isTyping, CompanionMood? mood)
+    {
+        var payload = new JsonObject { ["typing"] = isTyping };
+        if (mood is CompanionMood shown)
+        {
+            payload["mood"] = shown.ToString().ToLowerInvariant();
+        }
+
+        Send(CompanionPoseType, payload);
+    }
 
     public void SendShield(bool isShielded)
         => Send(PrivacyChangedType, new JsonObject { ["shielded"] = isShielded });

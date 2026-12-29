@@ -13,8 +13,13 @@ public sealed class CompanionCues
     private readonly CompanionMoodPose _mood = new();
     private double _noteShownSeconds = double.NegativeInfinity;
     private double _moodShownSeconds = double.NegativeInfinity;
+    private CompanionMood? _playing;
 
     public CompanionNote? Note { get; private set; }
+    public double MoodShownSeconds => _moodShownSeconds;
+
+    public CompanionMood? ActiveMood(double now)
+        => now - _moodShownSeconds < CompanionMoodPose.DurationSeconds ? _playing : null;
 
     public CompanionCueOutcome Show(CompanionCue cue, double now)
     {
@@ -32,6 +37,7 @@ public sealed class CompanionCues
         else if (cue.Mood is CompanionMood mood)
         {
             _mood.Play(mood, now);
+            _playing = mood;
             _moodShownSeconds = now;
         }
 
@@ -54,6 +60,7 @@ public sealed class CompanionCues
         bool hadNote = Note != null;
         Note = null;
         _mood.Stop();
+        _playing = null;
         return hadNote;
     }
 }

@@ -28,6 +28,7 @@ public sealed class MainWindow : Window, IDesktopStage
     private bool _pointerMovedBeyondThreshold;
     private bool _isClosingForExit;
     private bool _letsClicksThrough;
+    private bool _showsCompanion = true;
     private Action? _orderDisturbed;
 
     public MainWindow(PetWorld world, SettingsStore settings, Action openSettings, CompanionHub companion)
@@ -105,6 +106,16 @@ public sealed class MainWindow : Window, IDesktopStage
 
     Point IDesktopStage.ToScreen(Point stagePoint) => PointToScreen(stagePoint);
 
+    bool IDesktopStage.ShowsCompanion
+    {
+        set
+        {
+            _showsCompanion = value;
+            _companionStack.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            _companionNote.Visibility = _companionStack.Visibility;
+        }
+    }
+
     void IDesktopStage.Open(Action onReady)
     {
         Loaded += (_, _) => onReady();
@@ -153,7 +164,7 @@ public sealed class MainWindow : Window, IDesktopStage
     // while the whole window lets them through.
     private void LetClicksPassBadges(Point cursor)
     {
-        bool isOnBadge = (_companionStack.Covers(cursor) || _companionNote.Covers(cursor))
+        bool isOnBadge = _showsCompanion && (_companionStack.Covers(cursor) || _companionNote.Covers(cursor))
             && (_world.ActivePet == null)
             && (_world.HitTestPet(cursor) == null)
             && !_bubbleMenu.IsPointInsideMenu(cursor);

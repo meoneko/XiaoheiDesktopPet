@@ -30,6 +30,7 @@ function connect() {
       onInputReset: () => told.push('reset'),
       onPrivacy: (isShielded) => told.push({ isShielded }),
       onGameGuard: (isOn, isCovered) => told.push({ isOn, isCovered }),
+      onCompanionPose: (isTyping, mood) => told.push({ isTyping, mood }),
     },
   );
   return { bridge, sent, applied, worn, asked, told, receive: (data: unknown) => listener({ data }) };
@@ -154,5 +155,21 @@ describe('host bridge', () => {
     page.receive({ ...error('unknown_type', 'desk_ready'), version });
 
     expect(page.sent).toHaveLength(1);
+  });
+
+  it('hands on the companion pose and refuses one it cannot read', () => {
+    const page = connect();
+    const pose = (payload: object) => page.receive({ version: 1, type: 'companion_pose', payload });
+
+    pose({ typing: true });
+    pose({ typing: false, mood: 'love' });
+    pose({ typing: 'yes' });
+    pose({ typing: true, mood: 'angry' });
+
+    expect(page.told).toEqual([
+      { isTyping: true, mood: undefined },
+      { isTyping: false, mood: 'love' },
+    ]);
+    expect(page.sent.filter((message) => message.type === 'bridge_error')).toHaveLength(2);
   });
 });

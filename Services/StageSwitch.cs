@@ -132,6 +132,8 @@ internal sealed class StageSwitch
 
     public void Tick() => _session?.Tick();
 
+    public void PoseDesk(bool isTyping, CompanionMood? mood) => _session?.Pose(isTyping, mood);
+
     public void Close()
     {
         _isDeskAllowed = false;

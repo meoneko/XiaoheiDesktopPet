@@ -1,5 +1,6 @@
 using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.UI;
 
 namespace XiaoheiDesktopPet.Services;
 
@@ -29,6 +30,7 @@ public sealed class GameGuard
     private readonly IForegroundAppSource _foreground;
     private readonly Func<bool> _isEnabled;
     private readonly Func<IDeskStage?> _deskStage;
+    private readonly Func<ICompanionOverlay?>? _overlay;
     private IDesktopStage? _stage;
     private StageCover? _cover;
     private bool _isRunning;
@@ -40,8 +42,13 @@ public sealed class GameGuard
     public bool IsStageCovered { get; private set; }
     public bool IsDeskCovered { get; private set; }
 
-    public GameGuard(IForegroundAppSource foreground, Func<bool> isEnabled, Func<IDeskStage?> deskStage)
+    public GameGuard(
+        IForegroundAppSource foreground,
+        Func<bool> isEnabled,
+        Func<IDeskStage?> deskStage,
+        Func<ICompanionOverlay?>? overlay = null)
     {
+        _overlay = overlay;
         _deskStage = deskStage;
         _foreground = foreground;
         _isEnabled = isEnabled;
@@ -88,7 +95,8 @@ public sealed class GameGuard
         if (!IsOn)
         {
             shown?.KeepOnTop();
-            // After the 2D pet, because the Desk Stage window goes right beneath it.
+            // Each goes right beneath the one before it: the 2D pet, the badges of the Desk Stage, its window.
+            _overlay?.Invoke()?.KeepOnTop();
             _deskStage()?.KeepOnTop();
         }
         else if (shown != null)

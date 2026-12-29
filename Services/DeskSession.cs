@@ -9,6 +9,7 @@ public sealed class DeskSession : IDisposable
     private readonly HostBridge _bridge;
     private readonly DeskHitTest _hitTest;
     private readonly DeskInput? _input;
+    private bool _isTyping;
 
     public IDeskStage Desk { get; }
 
@@ -21,6 +22,7 @@ public sealed class DeskSession : IDisposable
         _hitTest = new DeskHitTest(desk, time, _bridge.AskWhatIsAt);
         _input = createInput?.Invoke(_bridge);
         _bridge.HitTested += _hitTest.Answer;
+        _bridge.PageReady += OnPageReady;
         _bridge.CatPetted += petted;
         _bridge.MenuRequested += desk.OpenMenu;
         desk.MessageReceived += _bridge.Receive;
@@ -38,12 +40,31 @@ public sealed class DeskSession : IDisposable
 
     public void SendSettings() => _bridge.SendSettings();
 
+    // A mood is sent once, when it starts; the typing stays until it is told otherwise.
+    public void Pose(bool isTyping, CompanionMood? mood)
+    {
+        if ((isTyping != _isTyping) || (mood != null))
+        {
+            _isTyping = isTyping;
+            _bridge.SendPose(isTyping, mood);
+        }
+    }
+
     public void Dispose()
     {
         _settings.Changed -= OnSettingsChanged;
         _input?.Dispose();
         _bridge.Dispose();
         Desk.Close();
+    }
+
+    // A new page knows nothing yet.
+    private void OnPageReady()
+    {
+        if (_isTyping)
+        {
+            _bridge.SendPose(_isTyping, mood: null);
+        }
     }
 
     private void ToggleLock() => _settings.Update(settings => settings.WithDeskLockToggled());

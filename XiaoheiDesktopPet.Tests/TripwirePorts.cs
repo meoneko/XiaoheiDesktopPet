@@ -24,6 +24,9 @@ internal sealed class TripwirePorts : IKeyboardInput, IForegroundAppSource, IFoc
 
     public bool IsVisible { get; private set; }
 
+    // Only hides what the app itself draws.
+    public bool ShowsCompanion { private get; set; }
+
     public Point CursorPosition => Read(default(Point));
 
     public ForegroundApp Describe(nint window) => Read(new ForegroundApp("notepad", IsClassicConsole: false));

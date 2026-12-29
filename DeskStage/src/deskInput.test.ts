@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createDeskInput } from './deskInput';
 
 function desk() {
+  let time = 10_000;
   const down = new Set<number | string>();
   const pressed: number[] = [];
-  const input = createDeskInput({
+  const input = createDeskInput(
+    {
     onKeyDown: (vk) => {
       down.add(vk);
       pressed.push(vk);
@@ -14,9 +16,12 @@ function desk() {
     onMouseUp: (button) => down.delete(button),
     onMouseWheel: () => {},
     onGlobalMouseMove: () => {},
-  });
+    },
+    () => time,
+  );
   const key = (code: number, isDown: boolean) => input.apply({ kind: 'key', key: code, down: isDown });
-  return { input, down, pressed, key };
+  const wait = (ms: number) => (time += ms);
+  return { input, down, pressed, key, wait };
 }
 
 describe('desk input', () => {
@@ -52,5 +57,55 @@ describe('desk input', () => {
     page.key(0, false);
 
     expect([...page.down]).toEqual([]);
+  });
+
+  it('types for a coding agent, a key down and then up, until told to stop', () => {
+    const page = desk();
+    page.input.setAgentCoding(true);
+
+    page.input.tick();
+    expect([...page.down]).toEqual([0x46]);
+    page.input.tick();
+    expect([...page.down]).toEqual([]);
+    page.input.tick();
+    page.input.setAgentCoding(false);
+    page.input.tick();
+
+    expect([...page.down]).toEqual([]);
+    expect(page.pressed).toEqual([0x46, 0x4a]);
+  });
+
+  it('gives way to the keys of the user and comes back after a pause', () => {
+    const page = desk();
+    page.input.setAgentCoding(true);
+    page.input.tick();
+
+    page.key(0x42, true);
+    expect([...page.down]).toEqual([0x42]);
+    page.wait(5000);
+    page.input.tick();
+    expect([...page.down]).toEqual([0x42]);
+    page.key(0x42, false);
+    page.wait(1999);
+    page.input.tick();
+    expect([...page.down]).toEqual([]);
+    page.wait(1);
+    page.input.tick();
+
+    expect(page.down.size).toBe(1);
+  });
+
+  it('does not type for an agent behind the Privacy Shield', () => {
+    const page = desk();
+    page.input.setAgentCoding(true);
+    page.input.tick();
+
+    page.input.setShield(true);
+    page.input.tick();
+    expect([...page.down]).toEqual([]);
+    page.input.setShield(false);
+    page.input.tick();
+
+    expect(page.down.size).toBe(1);
   });
 });

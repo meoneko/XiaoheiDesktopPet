@@ -26,6 +26,13 @@ const wardrobe = new AccessoryStage3D(engine);
 let isShown = false;
 let isCovered = false;
 const input = createDeskInput(engine);
+// About four strokes a second.
+setInterval(input.tick, 120);
+const playMood = {
+  happy: () => engine.triggerHappyDemo(6),
+  love: () => engine.callCatByName(),
+  celebrate: () => engine.triggerCheerDemo(),
+};
 const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
 
 const bridge = connectHostBridge(window.chrome.webview, {
@@ -43,7 +50,16 @@ const bridge = connectHostBridge(window.chrome.webview, {
   },
   onInput: input.apply,
   onInputReset: input.reset,
-  onPrivacy: (isShielded) => engine.setPrivacyMode(isShielded),
+  onPrivacy(isShielded) {
+    input.setShield(isShielded);
+    engine.setPrivacyMode(isShielded);
+  },
+  onCompanionPose(isTyping, mood) {
+    input.setAgentCoding(isTyping);
+    if (mood) {
+      playMood[mood]();
+    }
+  },
   onGameGuard(isOn, covered) {
     // 0 leaves the frame rate to the engine.
     engine.setFpsCap(isOn ? 30 : 0);

@@ -21,6 +21,8 @@ internal sealed class FakeDeskStage : IDeskStage
     public bool IsLockShortcutTaken { get; set; }
     public const int WindowHandle = 900;
     public nint Handle => IsOpen ? WindowHandle : 0;
+    public Rectangle? Area { get; set; }
+    public Rectangle? Bounds => IsOpen ? Area : null;
     public int MenuCount { get; private set; }
 
     public event Action<string>? MessageReceived;

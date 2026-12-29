@@ -22,7 +22,7 @@ public sealed class RuntimeCoordinator
     private readonly Func<RuntimeCoordinator, ITrayIcon> _createTrayIcon;
     private readonly Func<RuntimeCoordinator, ISettingsWindow> _createSettingsWindow;
     private readonly PetStudioLauncher _studioLauncher = new();
-    private readonly TypingPose _typingPose = new();
+    private readonly CompanionStages _companionStages;
 
     private ITrayIcon? _trayIcon;
     private ISettingsWindow? _settingsWindow;
@@ -62,16 +62,22 @@ public sealed class RuntimeCoordinator
         Func<RuntimeCoordinator, ITrayIcon> createTrayIcon,
         Func<RuntimeCoordinator, ISettingsWindow> createSettingsWindow,
         Func<IDeskStage>? createDeskStage = null,
-        IMouseInput? mouse = null)
+        IMouseInput? mouse = null,
+        Func<RuntimeCoordinator, ICompanionOverlay?>? createOverlay = null)
     {
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread, mouse);
-        _guard = new GameGuard(foreground, () => settings.Current.GameGuard, () => _stages!.Desk);
+        _guard = new GameGuard(
+            foreground, () => settings.Current.GameGuard, () => _stages!.Desk, () => _companionStages!.Overlay);
         _stages = new StageSwitch(
             settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), () => World!.CurrentSkin,
             postToUiThread, RefreshGuard, (message, link) => _trayIcon?.ShowNotice(message, link),
             () => World!.Sound.PlayPoke(), bridge => new DeskInput(_input, _guard, bridge));
         _clock = clock;
-        Companion = new CompanionHub(settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, IsPetHidden);
+        Companion = new CompanionHub(
+            settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, () => _companionStages!.IsHidden())
+        {
+            IsMoodHidden = () => _companionStages!.IsMoodHidden()
+        };
         _packWatcher = packWatcher;
         _postToUiThread = postToUiThread;
         _shutdownApplication = shutdownApplication;
@@ -87,6 +93,8 @@ public sealed class RuntimeCoordinator
             Sound = sound
         };
         World.Sound.Apply(settings.Current);
+        _companionStages = new CompanionStages(
+            Companion, _stages, _guard, World, settings, () => createOverlay?.Invoke(this));
         Companion.Sessions.Entered += new CompanionChimes(sound, () => settings.Current.CompanionFinishedChime).Hear;
         _input.ShieldChanged += OnShieldChanged;
         _input.ForegroundChanged += RefreshGuard;
@@ -130,6 +138,7 @@ public sealed class RuntimeCoordinator
         _isStopped = true;
         Settings.Changed -= OnSettingsChanged;
         Companion.Dispose();
+        _companionStages.Close();
         Settings.Dispose();
         Typing.Save();
         Progress.Dispose();
@@ -411,12 +420,7 @@ public sealed class RuntimeCoordinator
 
         _guard.Tick(now);
         _stages.Tick();
-        Companion.Expire();
-        // A hidden window keeps its picture, so it is drawn once more without the note.
-        if (IsPetHidden() && Companion.Cues.Drop())
-        {
-            Desktop?.Redraw();
-        }
+        _companionStages.Tick(now);
 
         if (Settings.Current.AntiCheatSafeMode || (_stages.HasDesktop && (Desktop is { IsVisible: false })))
         {
@@ -441,25 +445,12 @@ public sealed class RuntimeCoordinator
         World.CursorPos = cursor;
         Desktop.HandlePolledInput(cursor);
         World.Step(dt);
-        // In Dual Stage the Desk Stage cat is the one that types.
-        _typingPose.Step(World, Companion.Sessions.IsAnyCoding && (StageMode != StageMode.DualStage), dt);
-        Companion.Cues.Step(World, now);
+        _companionStages.StepDesktop(now, dt);
         // Only drawing slows down: the world keeps every frame, so nothing in it changes pace.
         if (!_guard.IsStageCovered && _guard.IsFrameDue(now))
         {
             Desktop.Redraw();
         }
-    }
-
-    // Every way the user cannot see the pet.
-    private bool IsPetHidden()
-    {
-        if (Settings.Current.AntiCheatSafeMode || (Desktop is not { IsVisible: true }) || _guard.IsStageCovered)
-        {
-            return true;
-        }
-
-        return _guard.IsOn && _guard.IsCoveredAt(Desktop.ToScreen(new Point(World.MainCat.X, World.MainCat.CenterY)));
     }
 
     private bool TryShowStage()

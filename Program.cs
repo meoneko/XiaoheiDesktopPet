@@ -54,6 +54,7 @@ public static class Program
         var audio = new AudioPlayer(new WaveOutOutput(), TimeProvider.System);
         audio.Start();
         MainWindow? desktopStage = null;
+        CompanionOverlayWindow? overlay = null;
         var settings = new SettingsStore(dataRoot, new TimerDebounceScheduler());
         SettingsWindowHost? settingsHost = null;
         var deskMenu = new DeskMenu(
@@ -82,9 +83,12 @@ public static class Program
             () => new DeskStageWindow(
                 Path.Combine(dataRoot, DeskPage.UserDataFolderName),
                 Path.Combine(AppContext.BaseDirectory, DeskPage.FolderName),
-                window => Win32Interop.KeepDeskStageOnTop(window, desktopStage),
+                window => Win32Interop.KeepDeskStageOnTop(
+                    window, overlay is { IsVisible: true } ? overlay : desktopStage),
                 deskMenu.Build),
-            new RawMouseInput());
+            new RawMouseInput(),
+            runtime => overlay = new CompanionOverlayWindow(
+                runtime.Companion, window => Win32Interop.KeepDeskStageOnTop(window, desktopStage)));
 
         coordinator.Start();
         instance.OnSecondLaunch(coordinator.BringForward);

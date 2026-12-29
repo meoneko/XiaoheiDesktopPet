@@ -30,6 +30,8 @@ public sealed class CompanionHub : IDisposable
     public CompanionSessions Sessions { get; } = new();
     public CompanionStack Stack { get; }
     public CompanionCues Cues { get; } = new();
+    // A stage that is seen can still be unable to show a mood.
+    public Func<bool> IsMoodHidden { get; init; } = () => false;
 
     public event Action? Changed;
 
@@ -117,6 +119,11 @@ public sealed class CompanionHub : IDisposable
         if (_isPetHidden())
         {
             Cues.Drop();
+            return CompanionCueOutcome.Hidden;
+        }
+
+        if ((cue.Mood != null) && IsMoodHidden())
+        {
             return CompanionCueOutcome.Hidden;
         }
 
