@@ -336,4 +336,92 @@ internal static class FluentControlTemplates
         style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, focusVisual));
         return style;
     }
+
+    public static Style CreateSelectableCardRadioStyle(Style focusVisual)
+    {
+        var style = new Style(typeof(RadioButton));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardSubtleBrush)));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1.5)));
+        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(12, 10, 12, 10)));
+        style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        style.Setters.Add(new Setter(FrameworkElement.CursorProperty, System.Windows.Input.Cursors.Hand));
+        style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, focusVisual));
+
+        var border = new FrameworkElementFactory(typeof(Border), "CardChrome");
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(CardRadius));
+        border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
+        presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(presenter);
+
+        var template = new ControlTemplate(typeof(RadioButton)) { VisualTree = border };
+
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush), "CardChrome"));
+        template.Triggers.Add(hover);
+
+        var selected = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
+        selected.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.AccentSoftBrush), "CardChrome"));
+        selected.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.AccentBrush), "CardChrome"));
+        template.Triggers.Add(selected);
+
+        style.Setters.Add(new Setter(Control.TemplateProperty, template));
+        return style;
+    }
+
+    public static Style CreateMuteToggleButtonStyle(Style focusVisual)
+    {
+        var style = new Style(typeof(CheckBox));
+        style.Setters.Add(new Setter(FrameworkElement.WidthProperty, 32.0));
+        style.Setters.Add(new Setter(FrameworkElement.HeightProperty, 32.0));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardSubtleBrush)));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.CardBorderBrush)));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+        style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.TextPrimaryBrush)));
+        style.Setters.Add(new Setter(FrameworkElement.CursorProperty, System.Windows.Input.Cursors.Hand));
+        style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, focusVisual));
+
+        var border = new FrameworkElementFactory(typeof(Border), "MuteChrome");
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(ControlRadius));
+
+        var icon = new FrameworkElementFactory(typeof(Path), "SpeakerIcon");
+        icon.SetValue(FrameworkElement.WidthProperty, 15.0);
+        icon.SetValue(FrameworkElement.HeightProperty, 15.0);
+        icon.SetValue(Path.DataProperty, Geometry.Parse(VectorIcons.IconSpeaker));
+        icon.SetValue(Shape.StrokeProperty, new TemplateBindingExtension(Control.ForegroundProperty));
+        icon.SetValue(Shape.StrokeThicknessProperty, 1.8);
+        icon.SetValue(Shape.StrokeStartLineCapProperty, PenLineCap.Round);
+        icon.SetValue(Shape.StrokeEndLineCapProperty, PenLineCap.Round);
+        icon.SetValue(Shape.StrokeLineJoinProperty, PenLineJoin.Round);
+        icon.SetValue(Shape.StretchProperty, Stretch.Uniform);
+        icon.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        icon.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(icon);
+
+        var template = new ControlTemplate(typeof(CheckBox)) { VisualTree = border };
+
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.CardHoverBrush), "MuteChrome"));
+        template.Triggers.Add(hover);
+
+        var muted = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
+        muted.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(FluentThemeKeys.DangerBackgroundBrush), "MuteChrome"));
+        muted.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension(FluentThemeKeys.DangerBrush), "MuteChrome"));
+        muted.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(FluentThemeKeys.DangerBrush)));
+        muted.Setters.Add(new Setter(Path.DataProperty, Geometry.Parse(VectorIcons.IconSpeakerMuted), "SpeakerIcon"));
+        template.Triggers.Add(muted);
+
+        style.Setters.Add(new Setter(Control.TemplateProperty, template));
+        return style;
+    }
 }

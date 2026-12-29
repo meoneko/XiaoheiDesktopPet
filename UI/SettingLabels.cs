@@ -16,6 +16,11 @@ public static class SettingLabels
     public const string Sound = "Âm thanh";
     public const string TraySound = "Âm thanh gõ phím & hiệu ứng";
     public const string SoundTheme = "Bộ âm gõ phím";
+    public const string SoundThemeSubtitle = "Chọn chất âm khi mèo phản ứng theo nhịp gõ.";
+    public const string ChannelVolumes = "Âm lượng theo kênh";
+    public const string ChannelVolumesSubtitle = "Bấm biểu tượng loa để tắt/mở tiếng nhanh từng kênh.";
+    public const string AlertTestTitle = "Kiểm tra âm cảnh báo";
+    public const string AlertTestDescription = "Dùng cho chuông Trợ lý AI khi làm xong hoặc chờ duyệt.";
     public const string TypingChannel = "gõ phím";
     public const string EffectsChannel = "hiệu ứng";
     public const string AlertChannel = "cảnh báo";

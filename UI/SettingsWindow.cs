@@ -188,7 +188,7 @@ public sealed class SettingsWindow : Window
     private StackPanel BuildSoundPage()
     {
         StackPanel page = CreatePage(SettingsCategory.Sound, SettingLabels.CategorySound);
-        AddSection(page, SettingLabels.Sound, new SoundSectionView(_model));
+        page.Children.Add(new SoundSectionView(_model));
         return page;
     }
 

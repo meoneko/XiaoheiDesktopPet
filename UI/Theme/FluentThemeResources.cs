@@ -67,6 +67,8 @@ public static class FluentThemeResources
                 FluentThemeKeys.OnAccentBrush,
                 FluentThemeKeys.DangerBrush);
             resources[FluentThemeKeys.SidebarNavItemStyle] = FluentControlTemplates.CreateSidebarNavItemStyle(focusVisual);
+            resources[FluentThemeKeys.SelectableCardRadioStyle] = FluentControlTemplates.CreateSelectableCardRadioStyle(focusVisual);
+            resources[FluentThemeKeys.MuteToggleButtonStyle] = FluentControlTemplates.CreateMuteToggleButtonStyle(focusVisual);
             resources[typeof(TextBox)] = FluentControlTemplates.CreateTextBoxStyle(focusVisual);
             resources[typeof(ListBox)] = FluentControlTemplates.CreateListBoxStyle(focusVisual);
             resources[typeof(RadioButton)] = FluentControlTemplates.CreateRadioButtonStyle(focusVisual);

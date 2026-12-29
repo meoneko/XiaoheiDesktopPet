@@ -35,5 +35,7 @@ public static class FluentThemeKeys
     public const string PrimaryButtonStyle = "Fluent.PrimaryButtonStyle";
     public const string DangerButtonStyle = "Fluent.DangerButtonStyle";
     public const string SidebarNavItemStyle = "Fluent.SidebarNavItemStyle";
+    public const string SelectableCardRadioStyle = "Fluent.SelectableCardRadioStyle";
+    public const string MuteToggleButtonStyle = "Fluent.MuteToggleButtonStyle";
     public const string FocusVisualStyle = "Fluent.FocusVisualStyle";
 }
