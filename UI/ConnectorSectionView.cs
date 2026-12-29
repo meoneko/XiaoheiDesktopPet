@@ -7,6 +7,8 @@ namespace XiaoheiDesktopPet.UI;
 
 public sealed class ConnectorSectionView : StackPanel
 {
+    private const double HeadingScale = 1.2;
+
     private readonly ConnectorViewModel _model;
     private readonly TextBlock _state = SettingsWindow.BuildNote(string.Empty);
     private readonly TextBlock _server = SettingsWindow.BuildNote(string.Empty);
@@ -43,7 +45,8 @@ public sealed class ConnectorSectionView : StackPanel
 
         TextBlock heading = SettingsWindow.BuildNote(model.Heading);
         heading.FontWeight = FontWeights.Bold;
-        heading.TextDecorations = TextDecorations.Underline;
+        heading.FontSize *= HeadingScale;
+        heading.Margin = new Thickness(0, SettingsWindow.Gap, 0, SettingsWindow.Gap);
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
         Children.Add(heading);
         Children.Add(_state);
