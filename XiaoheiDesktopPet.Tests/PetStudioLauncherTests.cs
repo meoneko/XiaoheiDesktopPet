@@ -41,7 +41,7 @@ public sealed class PetStudioLauncherTests : IDisposable
         File.WriteAllBytes(fakeStudioExe, Array.Empty<byte>());
 
         string activePackDir = Path.Combine(_tempRoot, "Assets", "Characters", "xiaohei");
-        var fakeStarter = new RecordingProcessStarter();
+        var fakeStarter = new FakeStudioStarter();
         var launcher = new PetStudioLauncher(fakeStarter, _tempRoot);
 
         StudioLaunchResult result = launcher.Launch(activePackDir);
@@ -58,7 +58,7 @@ public sealed class PetStudioLauncherTests : IDisposable
     [Fact]
     public void Launcher_returns_failure_without_throwing_when_studio_executable_is_missing()
     {
-        var fakeStarter = new RecordingProcessStarter();
+        var fakeStarter = new FakeStudioStarter();
         var launcher = new PetStudioLauncher(fakeStarter, _tempRoot);
 
         StudioLaunchResult result = launcher.Launch(Path.Combine(_tempRoot, "Assets", "Characters", "xiaohei"));
@@ -80,19 +80,8 @@ public sealed class PetStudioLauncherTests : IDisposable
         string studioExe = Path.Combine(studioBinDir, "XiaoheiPetStudio.exe");
         File.WriteAllBytes(studioExe, Array.Empty<byte>());
 
-        var launcher = new PetStudioLauncher(new RecordingProcessStarter(), petBinDir);
+        var launcher = new PetStudioLauncher(new FakeStudioStarter(), petBinDir);
 
         Assert.Equal(studioExe, launcher.ResolveStudioExecutablePath());
-    }
-
-    private sealed class RecordingProcessStarter : IProcessStarter
-    {
-        public ProcessStartInfo? LastStartInfo { get; private set; }
-
-        public bool Start(ProcessStartInfo startInfo)
-        {
-            LastStartInfo = startInfo;
-            return true;
-        }
     }
 }

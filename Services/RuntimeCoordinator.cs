@@ -21,7 +21,7 @@ public sealed class RuntimeCoordinator
     private readonly StageSwitch _stages;
     private readonly Func<RuntimeCoordinator, ITrayIcon> _createTrayIcon;
     private readonly Func<RuntimeCoordinator, ISettingsWindow> _createSettingsWindow;
-    private readonly PetStudioLauncher _studioLauncher = new();
+    private readonly PetStudioLauncher _studioLauncher;
     private readonly CompanionStages _companionStages;
 
     private ITrayIcon? _trayIcon;
@@ -63,7 +63,8 @@ public sealed class RuntimeCoordinator
         Func<RuntimeCoordinator, ISettingsWindow> createSettingsWindow,
         Func<IDeskStage>? createDeskStage = null,
         IMouseInput? mouse = null,
-        Func<RuntimeCoordinator, ICompanionOverlay?>? createOverlay = null)
+        Func<RuntimeCoordinator, ICompanionOverlay?>? createOverlay = null,
+        PetStudioLauncher? studioLauncher = null)
     {
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread, mouse);
         _guard = new GameGuard(
@@ -83,6 +84,7 @@ public sealed class RuntimeCoordinator
         _shutdownApplication = shutdownApplication;
         _createTrayIcon = createTrayIcon;
         _createSettingsWindow = createSettingsWindow;
+        _studioLauncher = studioLauncher ?? new PetStudioLauncher();
 
         Settings = settings;
         Progress = progress;
@@ -164,6 +166,7 @@ public sealed class RuntimeCoordinator
             }
 
             Stop();
+            _studioLauncher.CloseStarted();
             _shutdownApplication();
         });
     }

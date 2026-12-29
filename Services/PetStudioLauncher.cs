@@ -12,12 +12,12 @@ public sealed class PetStudioLauncher
     private const string StudioExecutableName = "XiaoheiPetStudio.exe";
     private const string StudioTargetFramework = "net10.0-windows";
 
-    private readonly IProcessStarter _processStarter;
+    private readonly IStudioStarter _studioStarter;
     private readonly string _baseDirectory;
 
-    public PetStudioLauncher(IProcessStarter? processStarter = null, string? baseDirectory = null)
+    public PetStudioLauncher(IStudioStarter? studioStarter = null, string? baseDirectory = null)
     {
-        _processStarter = processStarter ?? new SystemProcessStarter();
+        _studioStarter = studioStarter ?? new StudioStarter();
         _baseDirectory = string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory;
     }
 
@@ -74,6 +74,8 @@ public sealed class PetStudioLauncher
         return $"--character-dir \"{trimmed}\"";
     }
 
+    public void CloseStarted() => _studioStarter.CloseStarted();
+
     public StudioLaunchResult Launch(string? activeCharacterPackDirectory)
     {
         string? exePath = ResolveStudioExecutablePath();
@@ -97,7 +99,7 @@ public sealed class PetStudioLauncher
 
         try
         {
-            bool started = _processStarter.Start(startInfo);
+            bool started = _studioStarter.Start(startInfo);
             return new StudioLaunchResult
             {
                 Succeeded = started,
