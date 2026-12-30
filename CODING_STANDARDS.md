@@ -40,7 +40,7 @@ Adapted from `reco-match/CODING_STANDARDS.md` for `XiaoheiDesktopPet` (.NET 10 /
 
 - **New files stay at or under 500 code lines** (không tính dòng trống và dòng chỉ có comment). Đây là trần tối đa, không phải mục tiêu: tách theo trách nhiệm (feature area, screen, renderer, service), tuyệt đối không tách thành `Part2`, `Helpers` hay `Utils`.
 - **Existing oversized files may not grow:** Đặt hành vi mới trong file riêng có trách nhiệm rõ ràng và tách dần code ra khi chạm vào file cũ quá lớn.
-  Baseline đo ngày 2026-12-23 (raw lines): `src/XiaoheiDesktopPet/Runtime/BubbleMenuPanel.cs` (1,257), `src/XiaoheiDesktopPet/World/PetRenderer.cs` (1,036).
+  Baseline đo ngày 2026-12-23 (raw lines): `src/XiaoheiDesktopPet/Runtime/BubbleMenuPanel.cs` (1,257).
 - **UI translates, it does not decide:** WPF windows/controls/views chỉ bind sự kiện và hiển thị; logic xử lý ảnh, bake animation, quản lý pack, và chuyển trạng thái phải nằm trong service/engine có thể test headless không cần UI window.
 - **Folders by feature:** Trong `XiaoheiDesktopPet`, đặt file theo tính năng, namespace trùng tên thư mục (ADR 0011).
 - **Layers point one way:**

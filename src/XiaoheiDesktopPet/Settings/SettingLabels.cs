@@ -67,7 +67,7 @@ public static class SettingLabels
         "Chưa mở được mèo 3D vì máy thiếu Microsoft Edge WebView2 Runtime. Bấm vào đây để tải: " + DeskRuntimeLink;
     public const string DeskPageMissing =
         "Thiếu tệp giao diện của mèo 3D nên chỉ hiện mèo 2D. Hãy tạo tệp bằng lệnh npm run build trong " +
-        "thư mục DeskStage.";
+        "thư mục src/DeskStage.Web.";
     public const string DeskKeepsCrashing =
         "Mèo 3D bị lỗi hai lần trong một phút nên đã chuyển về chỉ mèo 2D.";
     public const string Desk = "Mèo 3D bên bàn phím";

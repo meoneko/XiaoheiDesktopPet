@@ -1,6 +1,6 @@
 # Dual-Stage 3D Desk Companion, AI Session Tracker & OS Safeguards (KuroCat Migration)
 
-Revised 2026-12-24 from the [gap report](../research/kurocat-dual-stage-migration-gaps.md) and the WebView2 prototype. Decisions live in ADR-0007 to ADR-0010. Story numbers 1–35 are unchanged; 36–41 are new.
+Revised 2026-12-24 from the [gap report](../research/kurocat-dual-stage-migration-gaps.md) and the WebView2 prototype. Decisions live in ADR-0007 to ADR-0010; ADR-0011 says where the code lives. Story numbers 1–35 are unchanged; 36–43 are new. What is built and what is open is under [Delivery](#delivery).
 
 ## Problem Statement
 
@@ -117,7 +117,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 - **Window behavior**: Transparent through DWM blur-behind with an empty region. It has a locked state (everything clicks through) and an unlocked state where only the pet and controls take clicks, using a cursor poll every 30 ms and a page hit test. Dragging uses `app-region: drag` on the keyboard and desk only, because a drag region receives no clicks; clicking the cat pets it. Opening it returns focus to the previous window. It is never left cut off by a screen edge: after a drag, a restore, a zoom change or a display change it is pushed back inside the work areas.
 - **Lock**: Unlocked by default. The tray, the right-click menu, and `Ctrl+Alt+Shift+K` toggle the lock. The shortcut is registered only while the Desk Stage is open. If another application holds it, Settings says so and the tray still unlocks.
 - **First-run defaults**: 65% layout with a mouse, bottom right of the primary monitor just above the taskbar, 100% zoom. Zoom runs from 50% to 200% and is changed in Settings.
-- **Controls**: The tray switches Stage Mode and the lock. A native right-click menu on the cat offers lock, switch cat, open wardrobe, and close. Everything else, including the wardrobe, is in the C# Settings window. The page has no control panel of its own.
+- **Controls**: The tray switches Stage Mode and the lock. A native right-click menu on the cat offers lock, switch skin, open wardrobe, and close. Everything else, including the wardrobe, is in the C# Settings window. The page has no control panel of its own.
 - **Dual Stage roles**: Both stages always wear the same skin: there is one skin setting, and changing it changes both at once. The Desk Stage cat types along, and the Desktop Stage cat roams and does not use its typing pose.
 - **Startup**: The last Stage Mode is restored. The Desktop Stage appears first when it is part of that mode, and the Desk Stage loads after it. New users start in Desktop Only.
 - **WebView2 lifecycle**: A missing runtime keeps Desktop Only running and shows the guidance message. After a browser or render process crash the stage is recreated once; a second crash within a minute returns to Desktop Only with a message. Disposal waits for `BrowserProcessExited` with a timeout.
@@ -138,6 +138,8 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
   | Page to host | `desk_ready`, `load_progress`, `save_progress`, `request_resize`, `activity_changed`, `hit_test_result`, `cat_petted`, `menu_requested`, `bridge_error` |
   | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `close_activity`, `bridge_error` |
 
+`load_progress`, `save_progress`, `request_resize`, `activity_changed`, `progress_section`, `save_result`, and `close_activity` serve the Desk Activities and are not built yet: they come with milestone 4, and until then both sides answer them with `bridge_error`.
+
 - **`input_event`** covers key down/up, mouse button down/up, wheel, and pointer move. Pointer positions are absolute and normalized to the monitor, not deltas.
 
 ### Desk Activities
@@ -151,7 +153,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 ### Companion Session
 
 - **Enablement**: Off until the user connects a tool or turns it on; it then works in every Stage Mode. The port defaults to `27420` and can be changed. If it is busy (KuroCat uses the same one), settings show the error and the server stays off.
-- **Deferred tools**: Cursor and Windsurf support is deferred out of milestone 2. Their rows below record what is known, not work planned now.
+- **Deferred tools**: Cursor and Windsurf support is deferred out of milestone 2, and Codex is on hold since 2026-12-30. Their rows below record what is known, not what works today: only Claude Code and Antigravity can be connected.
 - **Chimes**: The finished chime has its own switch, apart from the alert channel's volume and mute, which still apply to it.
 - **Hook Relay (ADR-0009)**: `XiaoheiDesktopPet.exe --hook --source <agent>` reads stdin, sends source, session id, event, and project folder name, and drops everything else. It always exits 0 within 2 seconds with empty stdout, whether or not the pet is running; for Antigravity it answers its three events with an empty JSON object.
 - **Agent support**: Each agent has its own mapping to the common states.
@@ -159,7 +161,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
   | Agent | Route | Approval alert |
   |---|---|---|
   | Claude Code | Command hook | Yes (`PermissionRequest`) |
-  | Codex | Command hook; the user must approve it in Codex first | Yes (`PermissionRequest`) |
+  | Codex (on hold) | Command hook; the user must approve it in Codex first | Yes (`PermissionRequest`) |
   | Windsurf (deferred) | Command hook | Yes (`PermissionRequest`); documented for the Devin CLI, to be confirmed |
   | Cursor (deferred) | Command hook | Not documented, shown as unsupported |
   | Antigravity | Command hook | Not documented, shown as unsupported |
@@ -170,13 +172,13 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 - **Expiry**: 180 seconds without an update while active (60 for Antigravity, which reports nothing when the user cancels a turn), 6.5 seconds after Done, 8.5 seconds after Error. Waiting Approval stays until the next event, with a 30-minute limit.
 - **Config installer**: Backs up the agent's config, merges only its own entries, is safe to run twice, and removes exactly what it added.
 - **MCP**: `POST http://127.0.0.1:<port>/mcp`, behind the same request protection, answered in plain JSON with no session. It supports revision 2026-07-28 and the last `initialize`-based revision before it (2025-11-25).
-- **MCP tools**: `set_mood` (`happy`, `love`, `celebrate`; face and particles for 6 seconds) and `show_note` (one plain-text note or milestone, at most 140 characters, on screen for 10 seconds, never stored). Each kind is accepted once per 2 seconds. A tool says only whether it was shown. While the pet is hidden, in Anti-Cheat Safe Mode, or covered by an application under Game Guard, nothing is shown then or later, and the Privacy Shield pose wins over a mood.
+- **MCP tools**: `set_mood` (`happy`, `love`, `celebrate`, `sad`, `angry`, `surprised`, `sleepy`; on the 2D pet particles for 6 seconds, with a happy face for the first three; the 3D cat plays the closest reaction its engine has) and `show_note` (one plain-text note or milestone, at most 140 characters, on screen for 10 seconds, never stored). Each kind is accepted once per 2 seconds. A tool says only whether it was shown. While the pet is hidden, in Anti-Cheat Safe Mode, or covered by an application under Game Guard, nothing is shown then or later, and the Privacy Shield pose wins over a mood.
 
 ### Persistence (ADR-0010)
 
 - **Location**: `Data/` beside the executable, falling back to `%LocalAppData%\XiaoheiDesktopPet\`. The WebView2 user data folder is set explicitly under the same root.
 - **Files**: Versioned JSON, written to a temporary file and swapped in atomically, with one `.bak`. An unreadable file is set aside and the backup is loaded, with a notice to the user. A file from a newer app version is left untouched and the app runs without saving.
-- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and casts earned) and `wardrobe` (unlocks) belong to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving.
+- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and, from milestone 4, casts earned) and `wardrobe` (unlocks) belong to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving. Today `typing` is the only section in use; the others come with their activities.
 
 ### Visual system
 
@@ -224,6 +226,25 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 5. **Later activities**: Piano and teaser wand.
    *Gate*: same as milestone 4, plus cleared piano assets and a prototype of keyboard focus.
 
+### State on 2026-12-30
+
+| Milestone | State | Open |
+|---|---|---|
+| 1. Shared core | On `main` | Password fields in Firefox were never tried |
+| 2. AI companion | On `main` for Claude Code and Antigravity | Codex (hooks and MCP entry) is on hold |
+| 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; FPS and typing CPU on a physical 60 Hz screen; Windows 11; hours-long use; the text of the missing-page and missing-Runtime notices |
+| 4. First activities | Not started, no tickets | See below |
+| 5. Later activities | Not started, no tickets | Its gate |
+
+Milestone 4 starts from these gaps in the code:
+
+- The Host Bridge has none of the messages for progress, window size, and activities, and the Progress Store is not connected to the page.
+- Casts earned are not counted. Only key presses are; story 16 also counts mouse input.
+- The window has one fixed size per keyboard layout, so it cannot grow for an activity.
+- Locked wardrobe items are locked in the catalog itself; nothing reads an unlock from the Progress Store.
+- The fishing modules and the stored knitting state are stubs in the vendored cluster, and the café and aquarium are not vendored. They must come from the same commit, `b83b31b`.
+- To decide first: whether input behind the Privacy Shield or in Anonymous Typing earns casts, and which sounds the activities use, since the page is silent.
+
 ## Out of Scope
 
 - **Online KuroCat services**: Online Visit multiplayer/co-op, remote Skins Plaza, remote Skills Plaza, community leaderboards, telemetry, and promotional banners.
@@ -250,5 +271,5 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 
   This is a reading of the published licenses, not legal advice.
 - **Build tooling**: Node.js is required only at build time to bundle the Desk Stage assets, with its own command. The bundle is not committed. `dotnet build` works without Node.js; the Desktop Stage then runs as usual and the Desk Stage reports that its files are missing. End users need no Node.js. The WebView2 Runtime is not present on every Windows 10 machine, hence story 37.
-- **Packaging**: Milestone 3 replaces the README's single-file publish instructions with the portable folder.
-- **Not yet verified**: Windows 11, UI Automation delay and Firefox password fields, hook startup time of the main executable, hours-long or in-game runs, and independent builds of the activities.
+- **Packaging**: The README builds the portable folder; it replaced the single-file instructions in milestone 3.
+- **Not yet verified**: Windows 11, Firefox password fields, hours-long or in-game runs, and independent builds of the activities. Measured since: a password field raises the shield in 6 to 21 ms in the apps tried, and the Hook Relay adds a median of 174 ms per event (worst 206 ms), but 4.2 to 4.6 s on the first run of a new copy of the executable.

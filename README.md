@@ -1,12 +1,13 @@
 # 🐾 Xiaohei Desktop Pet (C# / .NET 10 WPF)
 
-Thú cưng màn hình Windows lấy cảm hứng từ **Mèo Tiểu Hắc & đàn Hắc Hưu**, viết hoàn toàn bằng **C# (.NET 10 WPF)** — không cần thư viện ngoài, trong suốt click-through trên nền desktop & thanh Taskbar, dễ đọc và dễ tùy chỉnh codebase.
+Thú cưng màn hình Windows lấy cảm hứng từ **Mèo Tiểu Hắc & đàn Hắc Hưu**, viết bằng **C# (.NET 10 WPF)**; mèo 2D không cần thư viện ngoài, mèo 3D (tuỳ chọn) dùng WebView2 và three.js — trong suốt click-through trên nền desktop & thanh Taskbar, dễ đọc và dễ tùy chỉnh codebase.
 
 ---
 
 ## ✨ Tính năng đã có
 
-- **Nền trong suốt click-through & đứng trên Taskbar**: Không chặn thao tác chuột trên Excel, Chrome, VS Code; tự động căn theo `SystemParameters.WorkArea.Bottom`.
+- **Nền trong suốt click-through & đứng trên Taskbar**: Không chặn thao tác chuột trên Excel, Chrome, VS Code; tự đứng đúng mép Taskbar của từng màn hình, chọn được ngồi trên thanh hay đứng ở mép trên.
+- **Kéo và ném**: Kéo pet rồi thả khi đang di chuyển thì pet bay tiếp theo hướng kéo.
 - **Xếp tháp trên đầu (Tower Stack)**: Các bé tròn xếp chồng rung lắc vật lý ngay trên đầu mèo chính (có thể bắn đổ tháp!).
 - **Súng cao su (`Shift + Kéo`)**: Kéo ngược pet bất kỳ để hiện ná cao su, dây thun co giãn và đường ngắm parabol; thả ra để bắn bay bật tường & va chạm!
 - **Bowling mini**: Xếp đội hình pin bowling trên taskbar, kéo thả mèo chính để bắn đổ toàn bộ và ăn **STRIKE!**.
@@ -19,7 +20,11 @@ Thú cưng màn hình Windows lấy cảm hứng từ **Mèo Tiểu Hắc & đà
 - **Tương tác chuột & bàn phím + âm thanh nhẹ**:
   - Mắt pet tự liếc theo con trỏ chuột toàn màn hình.
   - Phản ứng nảy nhẹ + bọt phím + âm thanh tổng hợp nhẹ nhàng (*Soft Pop / Marimba / Cat Chirp*) khi bạn gõ phím ở bất kỳ ứng dụng nào. Trong Cài đặt, gõ phím, hiệu ứng và cảnh báo có âm lượng và nút tắt tiếng riêng.
-- **System Tray Icon**: Chuột phải biểu tượng mèo ở khay hệ thống (góc dưới phải Windows) để bật/tắt tiếng, đổi skin, chỉnh số lượng pet, ẩn/hiện hoặc thoát.
+- **Mèo 3D bên bàn phím (tuỳ chọn)**: Chọn *Chỉ mèo 2D*, *Chỉ mèo 3D* hoặc *Cả hai* trong Cài đặt hay ở khay hệ thống. Mèo 3D mặc cùng skin với mèo 2D, gõ theo bạn trên bàn phím 65%, 98 phím, 108 phím hoặc MacBook, và có tủ đồ riêng cho từng mèo. Kéo bàn phím để dời chỗ, bấm vào mèo để vuốt ve, `Ctrl+Alt+Shift+K` để khóa cho cú bấm đi xuyên qua. Chưa thử trên Windows 11.
+- **Riêng tư khi gõ**: Pet không hiện chữ bạn gõ và chỉ lưu số lần gõ; riêng mèo 3D nhấn đúng phím tương ứng khi gõ bình thường. Pet che mắt và ngừng phản ứng ở ô mật khẩu (nhận diện trong khả năng có thể, không bảo đảm) và ứng dụng được bảo vệ, gõ ẩn danh trong terminal (mọi phím trông như nhau).
+- **Khi chơi game**: *Game Guard* giảm còn 30 FPS khi có ứng dụng toàn màn hình. *Chế độ an toàn Anti-Cheat* do bạn tự bật sẽ ẩn mèo và ngừng đọc bàn phím, chuột; không bảo đảm tương thích với phần mềm anti-cheat nào.
+- **Theo dõi trợ lý AI**: Huy hiệu trạng thái cho Claude Code và Antigravity, xem mục bên dưới.
+- **System Tray Icon**: Chuột phải biểu tượng mèo ở khay hệ thống (góc dưới phải Windows) để ẩn/hiện, gọi về, biến trò, đổi skin, đổi chế độ hiển thị, bật lá chắn riêng tư hoặc Chế độ an toàn, tắt tiếng, mở Studio, mở Cài đặt hoặc thoát.
 
 ---
 
