@@ -185,7 +185,10 @@ Các file chính:
 | `World/ParticleField.cs` | Hạt hiệu ứng và chữ bay. |
 | `World/PetRenderer.cs` | Vẽ vector HiDPI sắc nét mèo chính, đàn bé nhỏ, dây ná cao su, hiệu ứng hạt. |
 | `Runtime/PetStageCanvas.cs` | Canvas WPF với `HitTestCore` thông minh giúp vùng trống click xuyên qua 100%. |
-| `Runtime/BubbleMenuPanel.cs` | Menu bong bóng pastel nổi giống ảnh mẫu. |
+| `Runtime/BubbleMenuPanel.cs` | Menu bong bóng: mở, đóng, đặt cạnh mèo. |
+| `Runtime/BubbleCard.cs`, `Runtime/BubbleWheel.cs` | Hai kiểu menu: thẻ kính và vòng tròn. |
+| `Runtime/BubbleMenuActions.cs` | Việc mà các nút của cả hai kiểu làm. |
+| `Runtime/BubbleMenuParts.cs` | Màu và nút dùng chung của hai kiểu. |
 | `Input/GlobalKeyboardHook.cs` | Hook bàn phím `WH_KEYBOARD_LL` để pet nhảy theo nhịp gõ phím (không lưu phím). |
 | `Audio/SoundSynthesizer.cs` | Chọn âm thanh và kênh (gõ phím, hiệu ứng, cảnh báo); `SoundWaves.cs` tự tổng hợp mẫu âm trong bộ nhớ, `AudioPlayer.cs` trộn và phát qua `waveOut`. |
 | `Tray/TrayIconService.cs` | Biểu tượng & menu chuột phải ở Windows System Tray. |
