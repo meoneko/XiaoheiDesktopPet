@@ -6,8 +6,8 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using XiaoheiDesktopPet.Services;
-using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.SettingsUi;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

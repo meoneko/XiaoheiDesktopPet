@@ -1,6 +1,6 @@
 using System;
 using System.Diagnostics;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Platform;
 
 namespace XiaoheiDesktopPet.Tests;
 

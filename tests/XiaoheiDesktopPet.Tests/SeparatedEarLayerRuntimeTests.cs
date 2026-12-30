@@ -2,10 +2,9 @@ using System;
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Contracts;
-using XiaoheiDesktopPet.Engine;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.World;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

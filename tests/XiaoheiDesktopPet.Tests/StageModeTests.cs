@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using XiaoheiDesktopPet.DeskStage;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
-using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.Runtime;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.SettingsUi;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

@@ -10,9 +10,9 @@ namespace XiaoheiDesktopPet.Tests;
 public sealed class WindowOrderOwnerTests
 {
     [Theory]
-    [InlineData(@"(?<!IDesktopStage)\.KeepOnTop\(", "XiaoheiDesktopPet/Services/GameGuard.cs")]
-    [InlineData(@"Win32Interop\.EnsureAboveTaskbar\(", "XiaoheiDesktopPet/MainWindow.cs")]
-    [InlineData(@"Win32Interop\.KeepDeskStageOnTop\(", "XiaoheiDesktopPet/Program.cs")]
+    [InlineData(@"(?<!IDesktopStage)\.KeepOnTop\(", "XiaoheiDesktopPet/Runtime/GameGuard.cs")]
+    [InlineData(@"Win32Interop\.EnsureAboveTaskbar\(", "XiaoheiDesktopPet/Runtime/MainWindow.cs")]
+    [InlineData(@"Win32Interop\.KeepDeskStageOnTop\(", "XiaoheiDesktopPet/Runtime/Program.cs")]
     public void Window_order_has_one_way_in(string call, string onlyCaller)
     {
         string root = Path.Combine(RepositoryPathLocator.FindRepoRoot(), "src");

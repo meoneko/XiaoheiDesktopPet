@@ -1,6 +1,5 @@
 using System.Linq;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Companion;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

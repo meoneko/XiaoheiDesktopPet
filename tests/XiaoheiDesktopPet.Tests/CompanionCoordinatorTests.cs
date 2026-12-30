@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Input;
+using XiaoheiDesktopPet.Platform;
+using XiaoheiDesktopPet.Runtime;
+using XiaoheiDesktopPet.Settings;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

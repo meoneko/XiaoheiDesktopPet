@@ -1,6 +1,6 @@
 using System;
 using System.Threading;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Platform;
 
 namespace XiaoheiDesktopPet.Tests;
 

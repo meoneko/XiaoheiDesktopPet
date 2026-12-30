@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
 using System.Windows.Controls;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
-using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.Characters;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.SettingsUi;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

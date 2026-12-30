@@ -6,8 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Companion;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

@@ -1,7 +1,7 @@
 using System;
 using System.IO;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Audio;
+using XiaoheiDesktopPet.Settings;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

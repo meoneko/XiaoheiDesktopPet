@@ -5,7 +5,7 @@ using System.IO.Pipes;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SkiaSharp;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Characters;
 using XiaoheiPetStudio.Host.Models;
 using XiaoheiPetStudio.Host.Services;
 using Xunit;

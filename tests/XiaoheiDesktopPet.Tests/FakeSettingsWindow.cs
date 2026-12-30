@@ -1,4 +1,4 @@
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.SettingsUi;
 
 namespace XiaoheiDesktopPet.Tests;
 

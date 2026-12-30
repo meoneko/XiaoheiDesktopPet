@@ -151,21 +151,37 @@ Trợ lý không đọc được gì qua MCP: không số lần gõ phím, khôn
 | `tests` | Test của pet và của Studio. |
 | `Assets/Characters` | Character Pack của các nhân vật. |
 
-Các file chính trong `src/XiaoheiDesktopPet`:
+Trong `src/XiaoheiDesktopPet`, code chia theo tính năng, namespace trùng tên thư mục:
+
+| Thư mục | Vai trò |
+| --- | --- |
+| `Runtime` | Khởi động, cửa sổ chính, menu bong bóng, Game Guard và phần điều phối các cửa sổ. |
+| `World` | Mèo 2D và đàn bé nhỏ: vật lý, tư thế, vẽ. |
+| `Characters` | Nạp Character Pack và skin, mở Studio. |
+| `Companion` | Huy hiệu, ghi chú và cảm xúc theo phiên trợ lý AI; server nhận hook và MCP. |
+| `Connectors` | Cài và gỡ kết nối với Claude Code, Antigravity. |
+| `Input` | Bàn phím, chuột, Privacy Shield. |
+| `Desk` | Phần của pet nói chuyện với cửa sổ mèo 3D. |
+| `Audio`, `Tray` | Âm thanh; biểu tượng và menu ở khay hệ thống. |
+| `Settings` | Cài đặt, tiến độ và tủ đồ được lưu lại. |
+| `SettingsUi` | Cửa sổ Cài đặt và mọi trang của nó. |
+| `Theme`, `Platform` | Giao diện Fluent và icon; phần dùng chung với Windows, file, đồng hồ. |
+
+Các file chính:
 
 | File | Vai trò |
 | --- | --- |
-| `Models/PetSkin.cs` | Danh sách 7 skin màu lông. Thêm skin mới chỉ cần thêm 1 object vào `BuiltInSkins`. |
-| `Models/PetEntity.cs` | Trạng thái, tọa độ, lò xo co giãn (squash & stretch), hit-test từng pet. |
-| `Engine/PetWorld.cs` | Vật lý 60fps: trọng lực, súng cao su, va chạm bowling, lò xo xếp tháp, AI đi dạo/ngủ/ló đầu. |
-| `Engine/PetRenderer.cs` | Vẽ vector HiDPI sắc nét mèo chính, đàn bé nhỏ, dây ná cao su, hiệu ứng hạt. |
-| `Controls/PetStageCanvas.cs` | Canvas WPF với `HitTestCore` thông minh giúp vùng trống click xuyên qua 100%. |
-| `UI/BubbleMenuPanel.cs` | Menu bong bóng pastel nổi giống ảnh mẫu. |
-| `Services/GlobalKeyboardHook.cs` | Hook bàn phím `WH_KEYBOARD_LL` để pet nhảy theo nhịp gõ phím (không lưu phím). |
-| `Services/SoundSynthesizer.cs` | Chọn âm thanh và kênh (gõ phím, hiệu ứng, cảnh báo); `SoundWaves.cs` tự tổng hợp mẫu âm trong bộ nhớ, `AudioPlayer.cs` trộn và phát qua `waveOut`. |
-| `Services/TrayIconService.cs` | Biểu tượng & menu chuột phải ở Windows System Tray. |
-| `Services/ToolConnector.cs` | Phần chung của việc cài và gỡ hook; `ClaudeCodeConnector.cs` và `AntigravityConnector.cs` lo từng công cụ, `McpConnector.cs` lo mục MCP, `ConfigFile.cs` lo bản sao và ghi an toàn, `JsonText.cs` sửa JSON tại chỗ. |
-| `Services/SkinLoader.cs` | Tự nạp thêm skin từ file `custom_skins.json` đặt cạnh `.exe` nếu có. |
+| `Characters/PetSkin.cs` | Danh sách 7 skin màu lông. Thêm skin mới chỉ cần thêm 1 object vào `BuiltInSkins`. |
+| `World/PetEntity.cs` | Trạng thái, tọa độ, lò xo co giãn (squash & stretch), hit-test từng pet. |
+| `World/PetWorld.cs` | Vật lý 60fps: trọng lực, súng cao su, va chạm bowling, lò xo xếp tháp, AI đi dạo/ngủ/ló đầu. |
+| `World/PetRenderer.cs` | Vẽ vector HiDPI sắc nét mèo chính, đàn bé nhỏ, dây ná cao su, hiệu ứng hạt. |
+| `Runtime/PetStageCanvas.cs` | Canvas WPF với `HitTestCore` thông minh giúp vùng trống click xuyên qua 100%. |
+| `Runtime/BubbleMenuPanel.cs` | Menu bong bóng pastel nổi giống ảnh mẫu. |
+| `Input/GlobalKeyboardHook.cs` | Hook bàn phím `WH_KEYBOARD_LL` để pet nhảy theo nhịp gõ phím (không lưu phím). |
+| `Audio/SoundSynthesizer.cs` | Chọn âm thanh và kênh (gõ phím, hiệu ứng, cảnh báo); `SoundWaves.cs` tự tổng hợp mẫu âm trong bộ nhớ, `AudioPlayer.cs` trộn và phát qua `waveOut`. |
+| `Tray/TrayIconService.cs` | Biểu tượng & menu chuột phải ở Windows System Tray. |
+| `Connectors/ToolConnector.cs` | Phần chung của việc cài và gỡ hook; `ClaudeCodeConnector.cs` và `AntigravityConnector.cs` lo từng công cụ, `McpConnector.cs` lo mục MCP, `ConfigFile.cs` lo bản sao và ghi an toàn, `JsonText.cs` sửa JSON tại chỗ. |
+| `Characters/SkinLoader.cs` | Tự nạp thêm skin từ file `custom_skins.json` đặt cạnh `.exe` nếu có. |
 
 ---
 

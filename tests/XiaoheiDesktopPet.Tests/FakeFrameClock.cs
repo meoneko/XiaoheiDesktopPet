@@ -1,5 +1,5 @@
 using System;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Platform;
 
 namespace XiaoheiDesktopPet.Tests;
 

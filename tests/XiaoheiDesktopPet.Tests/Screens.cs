@@ -1,5 +1,5 @@
 using System.Windows;
-using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.Platform;
 
 namespace XiaoheiDesktopPet.Tests;
 

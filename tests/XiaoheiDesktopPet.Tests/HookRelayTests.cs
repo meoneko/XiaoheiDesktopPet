@@ -6,8 +6,9 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Connectors;
+using XiaoheiDesktopPet.Platform;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

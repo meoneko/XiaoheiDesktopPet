@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
-using XiaoheiDesktopPet.Engine;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
-using XiaoheiDesktopPet.UI;
-using XiaoheiDesktopPet.UI.Theme;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.SettingsUi;
+using XiaoheiDesktopPet.Theme;
+using XiaoheiDesktopPet.Tray;
+using XiaoheiDesktopPet.World;
 using Xunit;
 using Drawing = System.Drawing;
 using WinForms = System.Windows.Forms;

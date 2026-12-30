@@ -9,10 +9,12 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Shapes;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
-using XiaoheiDesktopPet.UI;
-using XiaoheiDesktopPet.UI.Theme;
+using XiaoheiDesktopPet.Characters;
+using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Platform;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.SettingsUi;
+using XiaoheiDesktopPet.Theme;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

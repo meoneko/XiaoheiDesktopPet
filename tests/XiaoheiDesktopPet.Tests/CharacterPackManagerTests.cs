@@ -2,9 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Contracts;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

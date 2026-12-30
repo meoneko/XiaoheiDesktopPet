@@ -1,9 +1,10 @@
 using System;
 using System.Drawing;
 using System.Text.Json.Nodes;
+using XiaoheiDesktopPet.Characters;
+using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.DeskStage;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Settings;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

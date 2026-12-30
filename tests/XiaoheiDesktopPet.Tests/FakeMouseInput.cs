@@ -1,6 +1,5 @@
 using System;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Input;
 using PointF = System.Drawing.PointF;
 
 namespace XiaoheiDesktopPet.Tests;

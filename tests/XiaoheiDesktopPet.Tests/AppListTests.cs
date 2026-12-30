@@ -1,4 +1,4 @@
-using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.Input;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

@@ -1,7 +1,8 @@
 using System;
 using System.IO;
 using System.Text.Json.Nodes;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Platform;
+using XiaoheiDesktopPet.Settings;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

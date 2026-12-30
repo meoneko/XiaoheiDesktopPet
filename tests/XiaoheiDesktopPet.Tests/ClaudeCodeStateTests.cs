@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Connectors;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

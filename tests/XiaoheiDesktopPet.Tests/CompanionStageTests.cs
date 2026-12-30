@@ -3,9 +3,11 @@ using System.Collections.Concurrent;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using XiaoheiDesktopPet.Companion;
 using XiaoheiDesktopPet.DeskStage;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Platform;
+using XiaoheiDesktopPet.Runtime;
+using XiaoheiDesktopPet.Settings;
 using Xunit;
 using Rectangle = System.Drawing.Rectangle;
 
