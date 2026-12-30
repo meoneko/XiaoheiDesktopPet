@@ -19,6 +19,7 @@ public sealed class NamedPipeDaemonClient
     private const int SyncProbeTimeoutMs = 150;
     private const int RetryConnectTimeoutMs = 200;
     private const int StartupTimeoutMs = 6000;
+    private const int BusyTimeoutMs = (RoslynCodeModeService.MaxTimeoutSeconds + 30) * 1000;
     private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
 
     public async Task<HostCommandResponse> SendAsync(
@@ -88,7 +89,7 @@ public sealed class NamedPipeDaemonClient
             return existing;
         }
 
-        return await WaitForDaemonAsync(pipeName, cancellationToken).ConfigureAwait(false);
+        return await WaitForDaemonAsync(pipeName, idleSeconds, cancellationToken).ConfigureAwait(false);
     }
 
     private static NamedPipeClientStream? EnsureDaemonStartedSynchronously(string pipeName, int idleSeconds)
@@ -112,7 +113,11 @@ public sealed class NamedPipeDaemonClient
                 return existing;
             }
 
-            StartBackgroundDaemon(pipeName, idleSeconds);
+            if (!NamedPipeDaemonServer.IsRunning(pipeName))
+            {
+                StartBackgroundDaemon(pipeName, idleSeconds);
+            }
+
             return null;
         }
         finally
@@ -126,10 +131,13 @@ public sealed class NamedPipeDaemonClient
 
     private static async Task<NamedPipeClientStream> WaitForDaemonAsync(
         string pipeName,
+        int idleSeconds,
         CancellationToken cancellationToken)
     {
         Stopwatch sw = Stopwatch.StartNew();
-        while (sw.ElapsedMilliseconds < StartupTimeoutMs)
+        bool wasRunning = NamedPipeDaemonServer.IsRunning(pipeName);
+        // A running daemon that does not answer is busy with the command of another client.
+        while (sw.ElapsedMilliseconds < (wasRunning ? BusyTimeoutMs : StartupTimeoutMs))
         {
             NamedPipeClientStream? client = await TryConnectAsync(
                 pipeName,
@@ -140,6 +148,19 @@ public sealed class NamedPipeDaemonClient
                 return client;
             }
 
+            bool isRunning = NamedPipeDaemonServer.IsRunning(pipeName);
+            if (wasRunning && !isRunning)
+            {
+                NamedPipeClientStream? restarted = EnsureDaemonStartedSynchronously(pipeName, idleSeconds);
+                if (restarted is not null)
+                {
+                    return restarted;
+                }
+
+                sw.Restart();
+            }
+
+            wasRunning = isRunning;
             await Task.Delay(50, cancellationToken).ConfigureAwait(false);
         }
 

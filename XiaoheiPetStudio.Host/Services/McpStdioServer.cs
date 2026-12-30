@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,9 +17,13 @@ public sealed class McpStdioServer
 {
     private const string ProtocolVersion = "2024-11-05";
     private const int JsonRpcParseError = -32700;
+    private const int JsonRpcInvalidRequest = -32600;
     private const int JsonRpcMethodNotFound = -32601;
     private const int JsonRpcInvalidParams = -32602;
     private const int JsonRpcInternalError = -32603;
+
+    // MCP speaks UTF-8, while the console of Windows uses the code page of the system.
+    private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly StudioHostDispatcher _dispatcher;
     private readonly TextReader _input;
@@ -30,8 +35,8 @@ public sealed class McpStdioServer
         TextWriter? output = null)
     {
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
-        _input = input ?? Console.In;
-        _output = output ?? Console.Out;
+        _input = input ?? new StreamReader(Console.OpenStandardInput(), Utf8WithoutBom);
+        _output = output ?? new StreamWriter(Console.OpenStandardOutput(), Utf8WithoutBom);
     }
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
@@ -73,9 +78,14 @@ public sealed class McpStdioServer
         using (doc)
         {
             JsonElement root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return SerializeError(0, JsonRpcInvalidRequest, "A message must be a JSON object.");
+            }
 
             bool hasId = root.TryGetProperty("id", out JsonElement idElement);
             string method = root.TryGetProperty("method", out JsonElement methodElement)
+                && (methodElement.ValueKind == JsonValueKind.String)
                 ? methodElement.GetString() ?? string.Empty
                 : string.Empty;
 

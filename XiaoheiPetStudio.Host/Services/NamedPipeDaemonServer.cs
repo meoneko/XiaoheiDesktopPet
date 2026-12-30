@@ -45,8 +45,22 @@ public sealed class NamedPipeDaemonServer
         _lastActivityUtcTicks = _utcNowProvider().UtcTicks;
     }
 
+    public static bool IsRunning(string pipeName)
+    {
+        bool isRunning = Mutex.TryOpenExisting(GetPresenceName(pipeName), out Mutex? presence);
+        presence?.Dispose();
+        return isRunning;
+    }
+
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
+        // Two daemons on one pipe would each keep their own copy of a project and overwrite the other's.
+        using var presence = new Mutex(initiallyOwned: false, GetPresenceName(_pipeName), out bool isFirst);
+        if (!isFirst)
+        {
+            return;
+        }
+
         using var shutdownCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task idleMonitorTask = MonitorIdleTimeoutAsync(shutdownCts);
 
@@ -64,17 +78,19 @@ public sealed class NamedPipeDaemonServer
                 try
                 {
                     await server.WaitForConnectionAsync(shutdownCts.Token).ConfigureAwait(false);
+                    TouchActivity();
+                    if (await HandleClientConnectionAsync(server, shutdownCts.Token).ConfigureAwait(false))
+                    {
+                        shutdownCts.Cancel();
+                    }
                 }
                 catch (OperationCanceledException)
                 {
                     break;
                 }
-
-                bool stopRequested = await HandleClientConnectionAsync(server, shutdownCts.Token).ConfigureAwait(false);
-
-                if (stopRequested)
+                catch (IOException)
                 {
-                    shutdownCts.Cancel();
+                    // The client left before its answer; the next one still finds its projects open.
                 }
             }
         }
@@ -105,8 +121,6 @@ public sealed class NamedPipeDaemonServer
         {
             return false;
         }
-
-        Interlocked.Exchange(ref _lastActivityUtcTicks, _utcNowProvider().UtcTicks);
 
         HostCommandRequest? request;
         try
@@ -140,11 +154,18 @@ public sealed class NamedPipeDaemonServer
             return true;
         }
 
+        // Never idle while a command runs.
+        Interlocked.Exchange(ref _lastActivityUtcTicks, long.MaxValue);
         HostCommandResponse response = _dispatcher.Execute(request, cancellationToken);
+        TouchActivity();
         string responseJson = JsonSerializer.Serialize(response, StudioHostDispatcher.JsonOptions);
-        await writer.WriteLineAsync(responseJson).ConfigureAwait(false);
+        await writer.WriteLineAsync(responseJson.AsMemory(), cancellationToken).ConfigureAwait(false);
         return false;
     }
+
+    private static string GetPresenceName(string pipeName) => $"Local\\xiaohei-host-daemon-running-{pipeName}";
+
+    private void TouchActivity() => Interlocked.Exchange(ref _lastActivityUtcTicks, _utcNowProvider().UtcTicks);
 
     private async Task MonitorIdleTimeoutAsync(CancellationTokenSource shutdownCts)
     {

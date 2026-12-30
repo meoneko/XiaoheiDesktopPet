@@ -25,11 +25,23 @@ public static class CodeModeGuardrailValidator
             SyntaxNode root = tree.GetRoot();
             SemanticModel semanticModel = compilation.GetSemanticModel(tree);
 
+            CheckLoadDirectives(root, violations);
             CheckUsingDirectives(root, violations);
             CheckReferencedSymbols(root, semanticModel, violations);
         }
 
         return violations.ToList();
+    }
+
+    private static void CheckLoadDirectives(SyntaxNode root, HashSet<string> violations)
+    {
+        foreach (SyntaxTrivia trivia in root.DescendantTrivia())
+        {
+            if (trivia.IsKind(SyntaxKind.ReferenceDirectiveTrivia) || trivia.IsKind(SyntaxKind.LoadDirectiveTrivia))
+            {
+                violations.Add($"Blocked directive '{trivia.ToString().Trim()}'. A script may only use the Studio Host APIs.");
+            }
+        }
     }
 
     private static void CheckUsingDirectives(SyntaxNode root, HashSet<string> violations)
