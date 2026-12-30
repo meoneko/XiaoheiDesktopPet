@@ -173,7 +173,11 @@ Các file chính:
 | --- | --- |
 | `Characters/PetSkin.cs` | Danh sách 7 skin màu lông. Thêm skin mới chỉ cần thêm 1 object vào `BuiltInSkins`. |
 | `World/PetEntity.cs` | Trạng thái, tọa độ, lò xo co giãn (squash & stretch), hit-test từng pet. |
-| `World/PetWorld.cs` | Vật lý 60fps: trọng lực, súng cao su, va chạm bowling, lò xo xếp tháp, AI đi dạo/ngủ/ló đầu. |
+| `World/PetWorld.cs` | Cả đàn mèo và sân khấu ở 60fps, AI đi dạo/ngủ/ló đầu; cửa vào duy nhất của bốn phần dưới đây. |
+| `World/PetPhysics.cs` | Trọng lực, nảy, va chạm giữa các bé, đổ tháp, đổ pin bowling. |
+| `World/PointerInteraction.cs` | Kéo thả, súng cao su và đường bay dự đoán. |
+| `World/PetFormations.cs` | Đội hình (xếp tháp, diễu hành, quỹ đạo…), gọi về, điểm bowling. |
+| `World/ParticleField.cs` | Hạt hiệu ứng và chữ bay. |
 | `World/PetRenderer.cs` | Vẽ vector HiDPI sắc nét mèo chính, đàn bé nhỏ, dây ná cao su, hiệu ứng hạt. |
 | `Runtime/PetStageCanvas.cs` | Canvas WPF với `HitTestCore` thông minh giúp vùng trống click xuyên qua 100%. |
 | `Runtime/BubbleMenuPanel.cs` | Menu bong bóng pastel nổi giống ảnh mẫu. |
