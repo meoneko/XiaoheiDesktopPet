@@ -349,7 +349,7 @@ public sealed class SilhouetteCalibrationEstimator
     {
         int yStart = Math.Clamp((int)Math.Round((earBottomY + 0.04) * (height - 1)), 0, height - 1);
         int yEnd = Math.Clamp((int)Math.Round((headBottomY - 0.04) * (height - 1)), yStart, height - 1);
-        int centerPx = Math.Clamp((int)Math.Round(mainCenterX * (width - 1)), 1, width - 2);
+        int centerPx = (int)Math.Round(mainCenterX * (width - 1));
 
         double leftSumX = 0;
         double leftSumY = 0;
