@@ -37,6 +37,29 @@ public sealed class ImageCleanupService
     /// Returns a newly allocated unpremultiplied BGRA8888 bitmap owned by the caller.
     /// </summary>
     public SKBitmap Process(SKBitmap source, ImageCleanupOptions? options = null)
+        => Process(source, options, wantedArea: null, out _);
+
+    public SKBitmap Process(SKBitmap source, ImageCleanupOptions options, out SKRectI area)
+        => Process(source, options, wantedArea: null, out area);
+
+    /// <summary>
+    /// Cleans one part. A body layer on the same canvas as the character is cut to the same
+    /// <paramref name="characterArea"/>, or it would no longer lie over the layers split from the character.
+    /// </summary>
+    public SKBitmap ProcessPart(
+        CharacterPartKind kind,
+        PartImageSource part,
+        ImageCleanupOptions options,
+        SKBitmap? character,
+        SKRectI characterArea)
+    {
+        bool sharesCanvas = CharacterPartCatalog.IsBodyLayer(kind) && !characterArea.IsEmpty
+            && (character?.Width == part.Bitmap.Width) && (character.Height == part.Bitmap.Height);
+        ImageCleanupOptions partOptions = options.ForPart(kind, part.RequiresBackgroundRemoval);
+        return Process(part.Bitmap, partOptions, sharesCanvas ? characterArea : null, out _);
+    }
+
+    private static SKBitmap Process(SKBitmap source, ImageCleanupOptions? options, SKRectI? wantedArea, out SKRectI area)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -53,9 +76,13 @@ public sealed class ImageCleanupService
             RemoveBackgroundAndDefringe(working, effectiveOptions);
         }
 
-        SKBitmap cropped = effectiveOptions.CropToContentBounds
-            ? CropToContent(working, effectiveOptions.AlphaCutoff, effectiveOptions.CropPaddingPixels)
-            : CopyBitmap(working);
+        // A picture that reaches out of the wanted area is not from the same drawing, and would lose that part.
+        bool fitsWantedArea = wantedArea?.Contains(FindContent(working, effectiveOptions.AlphaCutoff, 0)) == true;
+        SKRectI ownArea = effectiveOptions.CropToContentBounds
+            ? FindContent(working, effectiveOptions.AlphaCutoff, effectiveOptions.CropPaddingPixels)
+            : SKRectI.Create(working.Width, working.Height);
+        area = fitsWantedArea ? wantedArea!.Value : ownArea;
+        SKBitmap cropped = Crop(working, area);
 
         if (!NeedsDownscale(cropped.Width, cropped.Height, effectiveOptions))
         {
@@ -92,11 +119,18 @@ public sealed class ImageCleanupService
         return copy;
     }
 
-    private static SKBitmap CopyBitmap(SKBitmap source)
+    private static SKBitmap Crop(SKBitmap source, SKRectI area)
     {
-        var copy = new SKBitmap(source.Info);
-        source.CopyTo(copy);
-        return copy;
+        if (area.IsEmpty)
+        {
+            var empty = new SKBitmap(1, 1, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+            empty.Erase(SKColors.Transparent);
+            return empty;
+        }
+
+        using var part = new SKBitmap();
+        source.ExtractSubset(part, area);
+        return part.Copy();
     }
 
     private static void RemoveBackgroundAndDefringe(SKBitmap bitmap, ImageCleanupOptions options)
@@ -435,7 +469,7 @@ public sealed class ImageCleanupService
         return (byte)Math.Clamp((int)Math.Round(blended), 0, 255);
     }
 
-    private static SKBitmap CropToContent(SKBitmap source, byte alphaCutoff, int paddingPixels)
+    private static SKRectI FindContent(SKBitmap source, byte alphaCutoff, int paddingPixels)
     {
         int width = source.Width;
         int height = source.Height;
@@ -478,32 +512,15 @@ public sealed class ImageCleanupService
 
         if ((maxX < minX) || (maxY < minY))
         {
-            var empty = new SKBitmap(1, 1, SKColorType.Bgra8888, SKAlphaType.Unpremul);
-            empty.Erase(SKColors.Transparent);
-            return empty;
+            return SKRectI.Empty;
         }
 
         int pad = Math.Max(0, paddingPixels);
-        int cropLeft = Math.Max(0, minX - pad);
-        int cropTop = Math.Max(0, minY - pad);
-        int cropRight = Math.Min(width - 1, maxX + pad);
-        int cropBottom = Math.Min(height - 1, maxY + pad);
-
-        int cropWidth = (cropRight - cropLeft) + 1;
-        int cropHeight = (cropBottom - cropTop) + 1;
-
-        var cropped = new SKBitmap(cropWidth, cropHeight, SKColorType.Bgra8888, SKAlphaType.Unpremul);
-        var croppedPixels = new SKColor[cropWidth * cropHeight];
-
-        for (int y = 0; y < cropHeight; y++)
-        {
-            int srcRow = (cropTop + y) * width;
-            int dstRow = y * cropWidth;
-            Array.Copy(pixels, srcRow + cropLeft, croppedPixels, dstRow, cropWidth);
-        }
-
-        cropped.Pixels = croppedPixels;
-        return cropped;
+        return new SKRectI(
+            Math.Max(0, minX - pad),
+            Math.Max(0, minY - pad),
+            Math.Min(width, maxX + pad + 1),
+            Math.Min(height, maxY + pad + 1));
     }
 
     private static bool NeedsDownscale(int width, int height, ImageCleanupOptions options)

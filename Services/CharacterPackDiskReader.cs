@@ -31,7 +31,8 @@ internal sealed class CharacterPackDiskReader
     public DiscoveredCharacterPack? TryInspectPackDirectory(string packDir)
     {
         string folderName = Path.GetFileName(packDir);
-        if (string.IsNullOrWhiteSpace(folderName))
+        // The Studio keeps an export in progress in a folder whose name starts with a dot.
+        if (string.IsNullOrWhiteSpace(folderName) || folderName.StartsWith('.'))
         {
             return null;
         }
@@ -148,7 +149,7 @@ internal sealed class CharacterPackDiskReader
         try
         {
             Span<byte> header = stackalloc byte[8];
-            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             int read = stream.Read(header);
             return (read == 8)
                 && (header[0] == 0x89)
@@ -210,7 +211,7 @@ internal sealed class CharacterPackDiskReader
 
     private static string ReadAllTextShared(string path)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
@@ -225,7 +226,7 @@ internal sealed class CharacterPackDiskReader
         try
         {
             byte[] fileBytes;
-            using (var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 fileBytes = new byte[fileStream.Length];
                 fileStream.ReadExactly(fileBytes);

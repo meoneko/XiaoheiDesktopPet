@@ -59,7 +59,8 @@ public sealed class RoslynCodeModeService
         int effectiveTimeout = Math.Clamp(timeoutSeconds, MinTimeoutSeconds, MaxTimeoutSeconds);
         var stopwatch = Stopwatch.StartNew();
 
-        Script<object> script = CSharpScript.Create<object>(code, _scriptOptions, typeof(CodeModeGlobals));
+        // The line end closes a comment on the last line, where the loop guard may add a brace.
+        Script<object> script = CSharpScript.Create<object>(code + "\n", _scriptOptions, typeof(CodeModeGlobals));
         Compilation compilation = script.GetCompilation();
 
         IReadOnlyList<string> violations = CodeModeGuardrailValidator.Validate(compilation);
@@ -114,9 +115,12 @@ public sealed class RoslynCodeModeService
         using var capturedOut = new StringWriter();
         using IDisposable consoleCapture = ScopedConsoleOutRouter.BeginCapture(capturedOut);
 
+        CodeModeDeadline.Set(timeoutCts.Token);
         try
         {
-            ScriptState<object> state = script.RunAsync(globals, timeoutCts.Token).GetAwaiter().GetResult();
+            string guardedCode = CodeModeLoopGuard.Apply(compilation.SyntaxTrees.Single().GetRoot(CancellationToken.None));
+            Script<object> guarded = CSharpScript.Create<object>(guardedCode, _scriptOptions, typeof(CodeModeGlobals));
+            ScriptState<object> state = guarded.RunAsync(globals, timeoutCts.Token).GetAwaiter().GetResult();
             stopwatch.Stop();
             AppendCapturedStdout(capturedOut, logs);
 
@@ -180,6 +184,10 @@ public sealed class RoslynCodeModeService
                 Error = ex.Message,
                 ExceptionType = ex.GetType().FullName
             };
+        }
+        finally
+        {
+            CodeModeDeadline.Set(CancellationToken.None);
         }
     }
 

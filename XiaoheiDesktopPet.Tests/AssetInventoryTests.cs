@@ -15,7 +15,10 @@ public sealed class AssetInventoryTests
     {
         "XiaoheiDesktopPet.csproj",
         "XiaoheiDesktopPet.Contracts/XiaoheiDesktopPet.Contracts.csproj",
-        "XiaoheiDesktopPet.DeskStage/XiaoheiDesktopPet.DeskStage.csproj"
+        "XiaoheiDesktopPet.DeskStage/XiaoheiDesktopPet.DeskStage.csproj",
+        "XiaoheiPetStudio/XiaoheiPetStudio.csproj",
+        "XiaoheiPetStudio.Core/XiaoheiPetStudio.Core.csproj",
+        "XiaoheiPetStudio.Host/XiaoheiPetStudio.Host.csproj"
     };
 
     [Fact]

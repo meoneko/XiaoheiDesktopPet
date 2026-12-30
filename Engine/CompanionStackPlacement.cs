@@ -1,4 +1,5 @@
 using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.Services;
 
 namespace XiaoheiDesktopPet.Engine;
 
@@ -73,26 +74,10 @@ public static class CompanionStackPlacement
     public static Rect ScreenOf(PetWorld world, IReadOnlyList<MonitorFloorBand> screens)
     {
         PetEntity cat = world.MainCat;
-        MonitorFloorBand band = world.GetMonitorBandAt(cat.X);
-        // The world picks a screen by X alone, which is the wrong one for screens above each other.
         double middle = cat.Y - cat.EffectiveRadius;
-        double nearest = double.PositiveInfinity;
-        for (int index = 0; index < screens.Count; index++)
-        {
-            MonitorFloorBand screen = screens[index];
-            if ((cat.X < screen.Left) || (cat.X > screen.Right))
-            {
-                continue;
-            }
-
-            double distance = Math.Max(0, Math.Max(screen.Top - middle, middle - screen.FloorY));
-            if (distance < nearest)
-            {
-                nearest = distance;
-                band = screen;
-            }
-        }
-
+        MonitorFloorBand band = screens.Count == 0
+            ? world.GetMonitorBandAt(cat.X, middle)
+            : MonitorFloors.At(screens, cat.X, middle);
         return new Rect(band.Left, band.Top, Math.Max(0, band.Right - band.Left), Math.Max(0, band.FloorY - band.Top));
     }
 

@@ -115,8 +115,7 @@ public sealed class WalkOptimizerService
             label: "Baseline",
             objective,
             cancellationToken,
-            out WalkBakeResult unusedBaselineBake);
-        unusedBaselineBake.Dispose();
+            out WalkBakeResult baselineBake);
 
         var scoredFinalists = new List<(WalkOptimizationCandidate Candidate, WalkBakeResult Bake)>(finalists.Count);
         try
@@ -139,6 +138,17 @@ public sealed class WalkOptimizerService
             }
 
             scoredFinalists.Sort(static (a, b) => a.Candidate.TotalScore.CompareTo(b.Candidate.TotalScore));
+            // The finalists were picked on the first tier alone, and the pixels can still speak for the old gait.
+            if (baselineCandidate.TotalScore < scoredFinalists[0].Candidate.TotalScore)
+            {
+                scoredFinalists[^1].Bake.Dispose();
+                scoredFinalists.RemoveAt(scoredFinalists.Count - 1);
+                scoredFinalists.Insert(0, (baselineCandidate, baselineBake));
+            }
+            else
+            {
+                baselineBake.Dispose();
+            }
 
             var ranked = new List<WalkOptimizationCandidate>(scoredFinalists.Count);
             for (int i = 0; i < scoredFinalists.Count; i++)
@@ -178,6 +188,7 @@ public sealed class WalkOptimizerService
         }
         catch
         {
+            baselineBake.Dispose();
             for (int i = 0; i < scoredFinalists.Count; i++)
             {
                 scoredFinalists[i].Bake.Dispose();

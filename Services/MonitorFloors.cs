@@ -23,6 +23,28 @@ public static class MonitorFloors
         return new Matrix(scale, 0, 0, scale, 0, 0);
     }
 
+    // The monitor a point is on, or the nearest one.
+    public static MonitorFloorBand At(IReadOnlyList<MonitorFloorBand> bands, double x, double y)
+    {
+        MonitorFloorBand nearest = bands[0];
+        (double, double) shortest = (double.PositiveInfinity, double.PositiveInfinity);
+        // A plain loop: the physics asks hundreds of times a frame, and LINQ would allocate each time.
+        for (int index = 0; index < bands.Count; index++)
+        {
+            MonitorFloorBand band = bands[index];
+            (double, double) distance = (Outside(x, band.Left, band.Right), Outside(y, band.Top, band.FloorY));
+            if (distance.CompareTo(shortest) < 0)
+            {
+                shortest = distance;
+                nearest = band;
+            }
+        }
+
+        return nearest;
+    }
+
+    private static double Outside(double value, double from, double to) => Math.Max(0, Math.Max(from - value, value - to));
+
     /// <summary>
     /// Where the pets stand on each monitor, in the coordinates of a window that covers <paramref name="stage"/>.
     /// Monitors and taskbar are in pixels, the stage in DIPs.
@@ -48,9 +70,10 @@ public static class MonitorFloors
             bool showsTaskbar = work.Bottom < (bounds.Bottom - SmallestTaskbarHeight);
             double taskbarTop = showsTaskbar ? work.Bottom : (bounds.Bottom - DefaultTaskbarHeight);
             double taskbarBottom = bounds.Bottom;
-            if (monitor.IsPrimary && (primaryTaskbar != null))
+            // A taskbar on another edge starts at the top of the monitor and holds no floor.
+            if (monitor.IsPrimary && (primaryTaskbar != null) && (ToStage(primaryTaskbar.Value) is Rect taskbar)
+                && (taskbar.Top > bounds.Top))
             {
-                Rect taskbar = ToStage(primaryTaskbar.Value);
                 taskbarTop = taskbar.Top;
                 taskbarBottom = taskbar.Bottom;
             }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using SkiaSharp;
 using XiaoheiDesktopPet.Contracts;
@@ -58,7 +59,7 @@ public sealed class AtomicPackExporter
 
             StageImages(request, stagingDirectory, exportedFiles);
             StageMetadataFiles(request.RigConfig, animationConfig, stagingDirectory, exportedFiles);
-            CommitStagedDirectory(stagingDirectory, targetDirectory);
+            CommitStagedDirectory(stagingDirectory, targetDirectory, exportedFiles);
 
             return new CharacterPackExportResult
             {
@@ -118,9 +119,11 @@ public sealed class AtomicPackExporter
         bool idleOverridden = (request.PartOverrides is not null)
             && request.PartOverrides.ContainsKey(CharacterPartKind.MainIdle);
 
+        SKRectI characterArea = SKRectI.Empty;
         if (request.RawSourceImage is not null)
         {
-            using SKBitmap cleaned = _cleanupService.Process(request.RawSourceImage, request.CleanupOptions);
+            using SKBitmap cleaned = _cleanupService.Process(
+                request.RawSourceImage, request.CleanupOptions, out characterArea);
             if (!idleOverridden)
             {
                 string idleFileName = CharacterPartCatalog.GetFileName(CharacterPartKind.MainIdle);
@@ -167,11 +170,8 @@ public sealed class AtomicPackExporter
             foreach (KeyValuePair<CharacterPartKind, PartImageSource> entry in request.PartOverrides)
             {
                 string fileName = CharacterPartCatalog.GetFileName(entry.Key);
-                ImageCleanupOptions partOptions = request.CleanupOptions.ForPart(
-                    entry.Key,
-                    entry.Value.RequiresBackgroundRemoval);
-
-                using SKBitmap processed = _cleanupService.Process(entry.Value.Bitmap, partOptions);
+                using SKBitmap processed = _cleanupService.ProcessPart(
+                    entry.Key, entry.Value, request.CleanupOptions, request.RawSourceImage, characterArea);
                 if (request.FillEyeSocketsSclera)
                 {
                     if ((entry.Key == CharacterPartKind.MainHeadCore)
@@ -222,7 +222,10 @@ public sealed class AtomicPackExporter
         exportedFiles.Add(AnimationFileName);
     }
 
-    private static void CommitStagedDirectory(string stagingDirectory, string targetDirectory)
+    private static void CommitStagedDirectory(
+        string stagingDirectory,
+        string targetDirectory,
+        IReadOnlyCollection<string> exportedFiles)
     {
         if (!Directory.Exists(targetDirectory))
         {
@@ -230,33 +233,95 @@ public sealed class AtomicPackExporter
             return;
         }
 
-        // Move PNG assets before metadata JSONs so hot-reload watchers observing rig.json/anim.json
-        // only see the updated pack once all bitmaps are already in place.
-        string[] stagedFiles = Directory.GetFiles(stagingDirectory);
-        var deferredMetadata = new List<string>();
-
-        foreach (string stagedFile in stagedFiles)
+        string backupDirectory = stagingDirectory + "_backup";
+        Directory.CreateDirectory(backupDirectory);
+        var undo = new Stack<Action>();
+        try
         {
-            string fileName = Path.GetFileName(stagedFile);
-            bool isMetadata = string.Equals(fileName, RigFileName, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(fileName, AnimationFileName, StringComparison.OrdinalIgnoreCase);
-
-            if (isMetadata)
+            // Copied before the first change, so that a running pet sees a half-written pack for as short as possible.
+            string[] stagedFiles = Directory.GetFiles(stagingDirectory).OrderBy(IsMetadata).ToArray();
+            foreach (string fileName in stagedFiles.Select(file => Path.GetFileName(file)))
             {
-                deferredMetadata.Add(stagedFile);
-                continue;
+                if (File.Exists(Path.Combine(targetDirectory, fileName)))
+                {
+                    File.Copy(Path.Combine(targetDirectory, fileName), Path.Combine(backupDirectory, fileName));
+                }
             }
 
-            File.Move(stagedFile, Path.Combine(targetDirectory, fileName), overwrite: true);
-        }
+            foreach (string layer in FindOldLayers(targetDirectory, exportedFiles))
+            {
+                string backup = Path.Combine(backupDirectory, Path.GetFileName(layer));
+                File.Move(layer, backup);
+                undo.Push(() => File.Move(backup, layer));
+            }
 
-        foreach (string metadataFile in deferredMetadata)
+            // Metadata last, so hot-reload watchers of rig.json and anim.json find every bitmap in place.
+            foreach (string stagedFile in stagedFiles)
+            {
+                string target = Path.Combine(targetDirectory, Path.GetFileName(stagedFile));
+                Replace(stagedFile, target, Path.Combine(backupDirectory, Path.GetFileName(stagedFile)), undo);
+            }
+        }
+        catch
         {
-            string fileName = Path.GetFileName(metadataFile);
-            File.Move(metadataFile, Path.Combine(targetDirectory, fileName), overwrite: true);
+            if (UndoAll(undo))
+            {
+                TryDeleteDirectory(backupDirectory);
+            }
+
+            throw;
         }
 
+        TryDeleteDirectory(backupDirectory);
         TryDeleteDirectory(stagingDirectory);
+    }
+
+    // One locked file must not keep the others from coming back; the backup then stays on disk.
+    private static bool UndoAll(Stack<Action> undo)
+    {
+        bool isComplete = true;
+        while (undo.TryPop(out Action? stepBack))
+        {
+            try
+            {
+                stepBack();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                isComplete = false;
+            }
+        }
+
+        return isComplete;
+    }
+
+    private static void Replace(string stagedFile, string target, string backup, Stack<Action> undo)
+    {
+        File.Move(stagedFile, target, overwrite: true);
+        undo.Push(File.Exists(backup) ? () => File.Move(backup, target, overwrite: true) : () => File.Delete(target));
+    }
+
+    // The pet prefers layers to the whole picture, so layers of an earlier export would hide the new character.
+    private static IEnumerable<string> FindOldLayers(string targetDirectory, IReadOnlyCollection<string> exportedFiles)
+    {
+        string[] layers = Enum.GetValues<CharacterPartKind>()
+            .Where(CharacterPartCatalog.IsBodyLayer)
+            .Select(CharacterPartCatalog.GetFileName)
+            .ToArray();
+        bool Exports(CharacterPartKind kind) => exportedFiles.Contains(CharacterPartCatalog.GetFileName(kind));
+        bool isWholeCharacter = Exports(CharacterPartKind.MainIdle)
+            || (Exports(CharacterPartKind.MainBody)
+                && (Exports(CharacterPartKind.MainHead) || Exports(CharacterPartKind.MainHeadCore)));
+        return isWholeCharacter
+            ? layers.Except(exportedFiles).Select(layer => Path.Combine(targetDirectory, layer)).Where(File.Exists)
+            : Array.Empty<string>();
+    }
+
+    private static bool IsMetadata(string path)
+    {
+        string fileName = Path.GetFileName(path);
+        return string.Equals(fileName, RigFileName, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fileName, AnimationFileName, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void WritePng(SKBitmap bitmap, string outputPath)

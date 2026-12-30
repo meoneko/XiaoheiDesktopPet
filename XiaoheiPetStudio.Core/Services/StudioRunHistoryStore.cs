@@ -43,6 +43,11 @@ public sealed class StudioRunHistoryStore
             throw new ArgumentException("RunId cannot be empty.", nameof(run));
         }
 
+        if ((run.RunId is "." or "..") || (Path.GetFileName(run.RunId) != run.RunId))
+        {
+            throw new ArgumentException("RunId must be a plain folder name.", nameof(run));
+        }
+
         string fullProjectDir = Path.GetFullPath(projectDirectory);
         string runsDir = Path.Combine(fullProjectDir, RunsFolderName);
         string runDir = Path.Combine(runsDir, run.RunId);
@@ -92,7 +97,8 @@ public sealed class StudioRunHistoryStore
                 RunArtifactManifest? item = JsonSerializer.Deserialize<RunArtifactManifest>(json, JsonOptions);
                 if (item is not null)
                 {
-                    runs.Add(item);
+                    // The folder names the run: the text inside may be edited, and pruning deletes by this name.
+                    runs.Add(item with { RunId = Path.GetFileName(runDir) });
                 }
             }
             catch (JsonException)

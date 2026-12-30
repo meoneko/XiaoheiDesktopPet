@@ -325,6 +325,7 @@ public partial class MainWindow : Window
     {
         try
         {
+            WalkBakerTab.SyncToWorkspace();
             _workspace.RefreshPreview(ReadCleanupOptionsFromInputs());
             _workspace.LoadRawImage(filePath);
 
