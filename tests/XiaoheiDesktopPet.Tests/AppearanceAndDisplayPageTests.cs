@@ -7,9 +7,10 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
-using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.Characters;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.SettingsUi;
+using XiaoheiDesktopPet.World;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

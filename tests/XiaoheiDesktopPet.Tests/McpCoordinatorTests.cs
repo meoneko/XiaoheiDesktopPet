@@ -5,8 +5,11 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Platform;
+using XiaoheiDesktopPet.Runtime;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.World;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

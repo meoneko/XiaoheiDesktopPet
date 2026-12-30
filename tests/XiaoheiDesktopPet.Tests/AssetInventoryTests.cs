@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.Settings;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

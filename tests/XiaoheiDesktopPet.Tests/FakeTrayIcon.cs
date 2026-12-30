@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Tray;
 
 namespace XiaoheiDesktopPet.Tests;
 

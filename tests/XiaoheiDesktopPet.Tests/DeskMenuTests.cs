@@ -1,8 +1,9 @@
 using System;
 using System.Linq;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
-using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.Characters;
+using XiaoheiDesktopPet.Desk;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.SettingsUi;
 using Xunit;
 using WinForms = System.Windows.Forms;
 

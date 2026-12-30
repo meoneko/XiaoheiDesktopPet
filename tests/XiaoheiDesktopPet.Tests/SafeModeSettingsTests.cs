@@ -5,10 +5,11 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
-using XiaoheiDesktopPet.UI;
-using XiaoheiDesktopPet.UI.Theme;
+using XiaoheiDesktopPet.Characters;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.SettingsUi;
+using XiaoheiDesktopPet.Theme;
+using XiaoheiDesktopPet.Tray;
 using Xunit;
 using Drawing = System.Drawing;
 

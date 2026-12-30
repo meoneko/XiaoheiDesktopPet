@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Platform;
 
 namespace XiaoheiDesktopPet.Tests;
 

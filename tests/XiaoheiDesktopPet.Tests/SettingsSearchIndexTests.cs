@@ -1,5 +1,5 @@
 using System.Windows.Controls;
-using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.SettingsUi;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

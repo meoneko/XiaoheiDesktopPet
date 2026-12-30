@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Connectors;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

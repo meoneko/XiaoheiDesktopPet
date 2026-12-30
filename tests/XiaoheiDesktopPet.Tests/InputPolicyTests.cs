@@ -1,5 +1,6 @@
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Input;
+using XiaoheiDesktopPet.Platform;
+using XiaoheiDesktopPet.Settings;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

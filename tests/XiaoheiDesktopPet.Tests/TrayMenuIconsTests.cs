@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
-using XiaoheiDesktopPet.Services;
-using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.Theme;
+using XiaoheiDesktopPet.Tray;
 using Xunit;
 using Drawing = System.Drawing;
 

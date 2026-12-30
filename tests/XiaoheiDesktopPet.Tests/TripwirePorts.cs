@@ -1,7 +1,8 @@
 using System;
 using System.Windows;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Input;
+using XiaoheiDesktopPet.Platform;
+using XiaoheiDesktopPet.Runtime;
 
 namespace XiaoheiDesktopPet.Tests;
 

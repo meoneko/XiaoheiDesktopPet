@@ -1,6 +1,6 @@
 using System.Text.Json;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Connectors;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

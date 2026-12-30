@@ -1,6 +1,6 @@
 using System;
 using System.Windows;
-using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.Platform;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

@@ -1,4 +1,4 @@
-using XiaoheiDesktopPet.UI;
+using XiaoheiDesktopPet.Runtime;
 using Rectangle = System.Drawing.Rectangle;
 
 namespace XiaoheiDesktopPet.Tests;

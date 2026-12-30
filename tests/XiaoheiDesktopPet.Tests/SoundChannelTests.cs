@@ -1,8 +1,8 @@
 using System;
 using System.Linq;
-using XiaoheiDesktopPet.Engine;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Audio;
+using XiaoheiDesktopPet.Settings;
+using XiaoheiDesktopPet.World;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

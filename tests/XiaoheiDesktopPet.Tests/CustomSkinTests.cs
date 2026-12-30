@@ -1,5 +1,5 @@
 using System.Linq;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Characters;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

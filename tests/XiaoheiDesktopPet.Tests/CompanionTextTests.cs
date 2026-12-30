@@ -1,4 +1,4 @@
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Companion;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Audio;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using XiaoheiDesktopPet.UI.Theme;
+using XiaoheiDesktopPet.Theme;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

@@ -1,6 +1,5 @@
 using System;
-using XiaoheiDesktopPet.Models;
-using XiaoheiDesktopPet.Services;
+using XiaoheiDesktopPet.Input;
 
 namespace XiaoheiDesktopPet.Tests;
 

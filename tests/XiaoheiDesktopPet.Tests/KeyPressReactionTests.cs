@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media;
-using XiaoheiDesktopPet.Engine;
-using XiaoheiDesktopPet.Models;
+using XiaoheiDesktopPet.Theme;
+using XiaoheiDesktopPet.World;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;
