@@ -69,11 +69,13 @@ public sealed class PetStudioLauncherTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Debug")]
-    [InlineData("Release")]
-    public void Launcher_resolves_the_sibling_studio_build_from_a_dev_build_of_the_pet(string configuration)
+    [InlineData("Debug", "")]
+    [InlineData("Release", "")]
+    [InlineData("Release", "win-x64")]
+    public void Launcher_resolves_the_sibling_studio_build_from_a_dev_build_of_the_pet(string configuration, string runtime)
     {
-        string petBinDir = Path.Combine(_tempRoot, "bin", configuration, "net10.0-windows");
+        string petBinDir = Path.Combine(
+            _tempRoot, "XiaoheiDesktopPet", "bin", configuration, "net10.0-windows", runtime);
         string studioBinDir = Path.Combine(_tempRoot, "XiaoheiPetStudio", "bin", configuration, "net10.0-windows");
         Directory.CreateDirectory(petBinDir);
         Directory.CreateDirectory(studioBinDir);

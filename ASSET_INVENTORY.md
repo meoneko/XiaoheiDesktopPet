@@ -7,8 +7,8 @@ work are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 | Files | What | Origin | License |
 |---|---|---|---|
-| `DeskStage/index.html`, `DeskStage/src/*.ts`, `DeskStage/src/*.css` | The Desk Stage page, the Host Bridge and the 3D cats | This project | This project's |
-| `DeskStage/kurocat/src/*.ts`, `DeskStage/kurocat/src/handoverLite/*.ts`, `DeskStage/kurocat/src/handoverLite/yowl.json` | 3D cat, keyboards and wardrobe, with their procedural models and textures | KuroCat at `b83b31b`, patched and in part stubbed (`DeskStage/kurocat/PATCHES.md`) | MIT |
+| `src/DeskStage.Web/index.html`, `src/DeskStage.Web/src/*.ts`, `src/DeskStage.Web/src/*.css` | The Desk Stage page, the Host Bridge and the 3D cats | This project | This project's |
+| `src/DeskStage.Web/kurocat/src/*.ts`, `src/DeskStage.Web/kurocat/src/handoverLite/*.ts`, `src/DeskStage.Web/kurocat/src/handoverLite/yowl.json` | 3D cat, keyboards and wardrobe, with their procedural models and textures | KuroCat at `b83b31b`, patched and in part stubbed (`src/DeskStage.Web/kurocat/PATCHES.md`) | MIT |
 | `Assets/Characters/*/rig.json` | Where the parts of a 2D character join | This project | This project's |
 | `Assets/Characters/*/*.png`, `Assets/Characters/*/*.json` | Character Pack pictures | The user's own; not in the repository | Not distributed by this project |
 
@@ -31,9 +31,9 @@ build is published. Get permission before any public release or commercial use.
 
 | Files | What | Origin | License |
 |---|---|---|---|
-| `DeskStage/dist/index.html` | The page | `DeskStage/index.html` | This project's |
-| `DeskStage/dist/assets/*.css` | Its style | `DeskStage/src/desk.css` | This project's |
-| `DeskStage/dist/assets/*.js` | Its code | `DeskStage/src`, `DeskStage/kurocat/src`, three.js and Vite's chunk loader | This project's and MIT |
+| `src/DeskStage.Web/dist/index.html` | The page | `src/DeskStage.Web/index.html` | This project's |
+| `src/DeskStage.Web/dist/assets/*.css` | Its style | `src/DeskStage.Web/src/desk.css` | This project's |
+| `src/DeskStage.Web/dist/assets/*.js` | Its code | `src/DeskStage.Web/src`, `src/DeskStage.Web/kurocat/src`, three.js and Vite's chunk loader | This project's and MIT |
 
 The page bundles no picture, model, font or sound file.
 

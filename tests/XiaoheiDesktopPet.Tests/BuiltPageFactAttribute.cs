@@ -10,7 +10,7 @@ internal sealed class BuiltPageFactAttribute : FactAttribute
     {
         if (!File.Exists(Path.Combine(DeskStageFiles.Built, "index.html")))
         {
-            Skip = "The Desk Stage page is not built (npm ci and npm run build in DeskStage).";
+            Skip = "The Desk Stage page is not built (npm ci and npm run build in src/DeskStage.Web).";
         }
     }
 }

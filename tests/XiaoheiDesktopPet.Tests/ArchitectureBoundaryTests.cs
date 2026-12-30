@@ -15,7 +15,7 @@ public sealed class ArchitectureBoundaryTests
     public void Desktop_pet_project_has_zero_skiasharp_or_third_party_package_references()
     {
         string repoRoot = RepositoryPathLocator.FindRepoRoot();
-        string csprojPath = Path.Combine(repoRoot, "XiaoheiDesktopPet.csproj");
+        string csprojPath = Path.Combine(repoRoot, "src", "XiaoheiDesktopPet", "XiaoheiDesktopPet.csproj");
         XDocument projectDoc = XDocument.Load(csprojPath);
 
         string[] packageRefs = projectDoc
@@ -61,6 +61,7 @@ public sealed class ArchitectureBoundaryTests
         string repoRoot = RepositoryPathLocator.FindRepoRoot();
         string csprojPath = Path.Combine(
             repoRoot,
+            "src",
             "XiaoheiDesktopPet.Contracts",
             "XiaoheiDesktopPet.Contracts.csproj");
         XDocument projectDoc = XDocument.Load(csprojPath);
@@ -80,6 +81,7 @@ public sealed class ArchitectureBoundaryTests
         string repoRoot = RepositoryPathLocator.FindRepoRoot();
         string csprojPath = Path.Combine(
             repoRoot,
+            "src",
             "XiaoheiPetStudio.Core",
             "XiaoheiPetStudio.Core.csproj");
         XDocument projectDoc = XDocument.Load(csprojPath);

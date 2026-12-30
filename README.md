@@ -30,13 +30,13 @@ Cài [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (hoặc m�
 
 ```powershell
 cd XiaoheiDesktopPet
-dotnet run
+dotnet run --project src/XiaoheiDesktopPet
 ```
 
 Mèo 3D (chế độ hiển thị "Chỉ mèo 3D" hoặc "Cả mèo 2D và mèo 3D") cần build trang của nó bằng Node.js trước, và máy chạy cần Microsoft Edge WebView2 Runtime:
 
 ```powershell
-cd DeskStage
+cd src/DeskStage.Web
 npm ci
 npm run build
 ```
@@ -46,19 +46,19 @@ npm run build
 Máy đóng gói cần .NET 10 SDK và Node.js. Chạy lần lượt ở thư mục gốc của repo, đúng thứ tự này (trang của mèo 3D phải build trước khi publish):
 
 ```powershell
-npm --prefix DeskStage ci
+npm --prefix src/DeskStage.Web ci
 ```
 
 ```powershell
-npm --prefix DeskStage run build
+npm --prefix src/DeskStage.Web run build
 ```
 
 ```powershell
-dotnet publish XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --self-contained true -o bin/Portable/XiaoheiDesktopPet
+dotnet publish src/XiaoheiPetStudio/XiaoheiPetStudio.csproj -c Release -r win-x64 --self-contained true -o bin/Portable/XiaoheiDesktopPet
 ```
 
 ```powershell
-dotnet publish XiaoheiDesktopPet.csproj -c Release -r win-x64 --self-contained true -o bin/Portable/XiaoheiDesktopPet
+dotnet publish src/XiaoheiDesktopPet/XiaoheiDesktopPet.csproj -c Release -r win-x64 --self-contained true -o bin/Portable/XiaoheiDesktopPet
 ```
 
 Cả thư mục `bin/Portable/XiaoheiDesktopPet` là bản portable: chép nguyên thư mục sang máy khác rồi chạy `XiaoheiDesktopPet.exe`. XiaoheiPetStudio nằm cùng thư mục nên mở được từ menu của pet.
@@ -141,7 +141,19 @@ Trợ lý không đọc được gì qua MCP: không số lần gõ phím, khôn
 
 ## 🛠️ Cấu trúc dự án (để bạn dễ chỉnh sửa)
 
-| Thư mục / File | Vai trò |
+| Thư mục | Vai trò |
+| --- | --- |
+| `src/XiaoheiDesktopPet` | App pet: mèo 2D, menu, cài đặt, khay hệ thống, theo dõi trợ lý AI. |
+| `src/XiaoheiDesktopPet.DeskStage` | Cửa sổ (C#) chứa mèo 3D. |
+| `src/DeskStage.Web` | Trang web (TypeScript) vẽ mèo 3D. |
+| `src/XiaoheiDesktopPet.Contracts` | Định dạng Character Pack, dùng chung giữa pet và Studio. |
+| `src/XiaoheiPetStudio`, `.Core`, `.Host` | Studio tạo nhân vật: giao diện, phần xử lý, CLI/MCP. |
+| `tests` | Test của pet và của Studio. |
+| `Assets/Characters` | Character Pack của các nhân vật. |
+
+Các file chính trong `src/XiaoheiDesktopPet`:
+
+| File | Vai trò |
 | --- | --- |
 | `Models/PetSkin.cs` | Danh sách 7 skin màu lông. Thêm skin mới chỉ cần thêm 1 object vào `BuiltInSkins`. |
 | `Models/PetEntity.cs` | Trạng thái, tọa độ, lò xo co giãn (squash & stretch), hit-test từng pet. |
