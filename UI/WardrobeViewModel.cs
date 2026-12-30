@@ -8,18 +8,20 @@ public sealed class WardrobeViewModel
     private readonly SettingsStore _settings;
     private readonly Func<PetSkin> _skinOnScreen;
     private readonly List<SettingChoice> _choices = new();
-    private string _skinId;
+    private (string Id, string Name) _cat;
 
     // The items offered depend on the cat, so another cat needs other choices.
     public event Action? CatChanged;
 
     public string CatName => _skinOnScreen().Name;
 
+    private (string Id, string Name) CatOnScreen => (_skinOnScreen().Id, _skinOnScreen().Name);
+
     public WardrobeViewModel(SettingsStore settings, Func<PetSkin> skinOnScreen)
     {
         _settings = settings;
         _skinOnScreen = skinOnScreen;
-        _skinId = skinOnScreen().Id;
+        _cat = CatOnScreen;
     }
 
     // "Nothing" first, then what can be worn.
@@ -36,9 +38,9 @@ public sealed class WardrobeViewModel
 
     public void Refresh()
     {
-        if (_skinOnScreen().Id != _skinId)
+        if (CatOnScreen != _cat)
         {
-            _skinId = _skinOnScreen().Id;
+            _cat = CatOnScreen;
             _choices.Clear();
             CatChanged?.Invoke();
             return;

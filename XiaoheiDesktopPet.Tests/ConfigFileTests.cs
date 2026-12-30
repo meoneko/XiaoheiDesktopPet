@@ -93,6 +93,17 @@ public sealed class ConfigFileTests : IDisposable
     }
 
     [Fact]
+    public void A_file_its_owner_is_writing_can_be_read_without_getting_in_the_way()
+    {
+        File.WriteAllText(Target, "one");
+
+        using (new FileStream(Target, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            Assert.Equal(Bytes("one"), new ConfigFile(Target, _time).Read());
+        }
+    }
+
+    [Fact]
     public void A_folder_that_takes_no_new_file_leaves_the_config_alone()
     {
         File.WriteAllText(Target, "one");

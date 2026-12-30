@@ -59,8 +59,6 @@ public sealed class FrozenRenderPaletteCache
     public Brush ShadowBrush { get; }
     public Brush SlingshotWoodBrush { get; }
     public Pen SlingshotWoodOutline { get; }
-    public Pen RubberBackPen { get; }
-    public Pen RubberFrontPen { get; }
     public Brush TrajectoryDotBrush { get; }
     public Brush TrajectoryHaloBrush { get; }
     public Pen TrajectoryHaloPen { get; }
@@ -104,16 +102,6 @@ public sealed class FrozenRenderPaletteCache
         ShadowBrush = Freeze(new SolidColorBrush(Color.FromArgb(46, 15, 18, 28)));
         SlingshotWoodBrush = Freeze(new SolidColorBrush(Color.FromRgb(236, 178, 72)));
         SlingshotWoodOutline = FreezePen(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(145, 92, 32))), 2.2));
-        RubberBackPen = FreezePen(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(198, 74, 92))), 4.0)
-        {
-            StartLineCap = PenLineCap.Round,
-            EndLineCap = PenLineCap.Round
-        });
-        RubberFrontPen = FreezePen(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(235, 98, 118))), 4.5)
-        {
-            StartLineCap = PenLineCap.Round,
-            EndLineCap = PenLineCap.Round
-        });
         TrajectoryDotBrush = Freeze(new SolidColorBrush(Color.FromArgb(195, 245, 102, 126)));
         TrajectoryHaloBrush = Freeze(new SolidColorBrush(Color.FromArgb(145, 15, 18, 28)));
         Brush haloPenBrush = Freeze(new SolidColorBrush(Color.FromArgb(165, 12, 15, 24)));

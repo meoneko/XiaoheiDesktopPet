@@ -13,6 +13,8 @@ public sealed class CompanionSessions
     private const double DoneSeconds = 6.5;
     private const double ErrorSeconds = 8.5;
     private const double WaitingSeconds = 30 * 60;
+    // Tools called together start within this time of the first one's request.
+    private const double ParallelStartSeconds = 3;
 
     private readonly List<CompanionSession> _sessions = new();
 
@@ -37,6 +39,15 @@ public sealed class CompanionSessions
 
             _sessions.RemoveAt(index);
             return true;
+        }
+
+        // Later starts may follow a refusal, which reports nothing of its own.
+        if (received.IsToolStart
+            && (index >= 0)
+            && (_sessions[index].State == CompanionState.WaitingApproval)
+            && ((nowSeconds - _sessions[index].EnteredSeconds) < ParallelStartSeconds))
+        {
+            return false;
         }
 
         string project = received.Project;

@@ -39,6 +39,19 @@ public sealed class SingleInstanceLockTests : IDisposable
     }
 
     [Fact]
+    public void A_lock_given_back_knows_when_the_next_pet_has_it()
+    {
+        SingleInstanceLock first = SingleInstanceLock.TryAcquire(_temp.Path)!;
+        Assert.False(first.IsTakenOver);
+        first.Dispose();
+        Assert.False(first.IsTakenOver);
+
+        using SingleInstanceLock? next = SingleInstanceLock.TryAcquire(_temp.Path);
+
+        Assert.True(first.IsTakenOver);
+    }
+
+    [Fact]
     public void A_copy_in_another_folder_can_still_run()
     {
         using SingleInstanceLock? first = SingleInstanceLock.TryAcquire(_temp.File("one"));

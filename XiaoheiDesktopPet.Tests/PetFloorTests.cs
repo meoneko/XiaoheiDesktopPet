@@ -61,6 +61,21 @@ public sealed class PetFloorTests
         Assert.All(minis, mini => Assert.Equal(mini.X > 1920 ? RightFloor : UpperFloor, mini.Y));
     }
 
+    [Theory]
+    [InlineData(FormationMode.TowerStack)]
+    [InlineData(FormationMode.ParadeLine)]
+    [InlineData(FormationMode.BowlingGame)]
+    public void Minis_that_peeked_out_stand_up_whole_in_the_next_formation(FormationMode next)
+    {
+        PetWorld world = WorldWithALowerFloorOnTheRight();
+        world.SetFormation(FormationMode.PeekSquad);
+        StepAndFindLowest(world, seconds: 1);
+
+        world.SetFormation(next);
+
+        Assert.All(world.Pets, pet => Assert.Equal(0, pet.PeekProgress));
+    }
+
     [Fact]
     public void Each_pet_naps_on_the_floor_of_its_own_monitor()
     {

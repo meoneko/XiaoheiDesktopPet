@@ -248,6 +248,7 @@ public sealed class PetWorld
                 m.Y = MainCat.CenterY;
             }
             m.BowlingKnocked = false;
+            m.PeekProgress = 0;
             m.StackIndex = -1;
             m.RotationDeg = 0;
             m.AngularVelDeg = 0;
@@ -326,7 +327,6 @@ public sealed class PetWorld
                     minis[i].State = PetState.Peeking;
                     minis[i].X = startX + i * spacing;
                     minis[i].Y = GetFloorYAt(minis[i].X, MainCat.CenterY);
-                    minis[i].PeekProgress = 0.0;
                     minis[i].StateTimer = 18.0;
                 }
                 SpawnFloatingText(MainCat.X, MainCat.HeadTopY - 18, "Trốn tìm!", Color.FromRgb(70, 145, 115));
@@ -1405,7 +1405,7 @@ public sealed class PetWorld
         pet.LookOffsetX += (targetOx - pet.LookOffsetX) * Math.Min(1.0, dt * 11.0);
         pet.LookOffsetY += (targetOy - pet.LookOffsetY) * Math.Min(1.0, dt * 11.0);
 
-        // Drive the 9-bone 60fps skeletal rig pose & smooth state blending
+        // Drive the rig pose & smooth state blending
         pet.RigPose.Update(pet, dt, _worldTime);
     }
 

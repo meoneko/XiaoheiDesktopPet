@@ -68,6 +68,20 @@ public sealed class CompanionEventTests : IDisposable
         Assert.Empty(_rig.Sessions);
     }
 
+    // Tools called together: another one starts while the first still waits for its answer.
+    [Theory]
+    [InlineData("PreToolUse", CompanionState.WaitingApproval)]
+    [InlineData("PostToolUse", CompanionState.Coding)]
+    [InlineData("UserPromptSubmit", CompanionState.Thinking)]
+    public void Only_a_tool_that_starts_leaves_a_request_for_approval_open(string eventName, CompanionState state)
+    {
+        _rig.Send(CompanionWire.Event(source: "claude-code", eventName: "PermissionRequest"));
+
+        _rig.Send(CompanionWire.Event(source: "claude-code", eventName: eventName));
+
+        Assert.Equal(state, Assert.Single(_rig.Sessions).State);
+    }
+
     [Theory]
     [InlineData("SubagentStop")]
     [InlineData("SubagentStart")]

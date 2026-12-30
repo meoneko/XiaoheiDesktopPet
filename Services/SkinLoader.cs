@@ -32,14 +32,22 @@ public static class SkinLoader
 
     public static List<PetSkin> LoadCustomSkins()
     {
-        var result = new List<PetSkin>();
         try
         {
             string path = Path.Combine(AppContext.BaseDirectory, "custom_skins.json");
-            if (!File.Exists(path))
-                return result;
+            return File.Exists(path) ? Parse(File.ReadAllText(path)) : new List<PetSkin>();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new List<PetSkin>();
+        }
+    }
 
-            string json = File.ReadAllText(path);
+    public static List<PetSkin> Parse(string json)
+    {
+        var result = new List<PetSkin>();
+        try
+        {
             var dtos = JsonSerializer.Deserialize<List<SkinDto>>(json, new JsonSerializerOptions
             {
                 PropertyNameCaseInsensitive = true
@@ -48,12 +56,12 @@ public static class SkinLoader
             if (dtos == null)
                 return result;
 
-            foreach (var d in dtos)
+            foreach (var d in dtos.Where(d => !string.IsNullOrWhiteSpace(d?.Id)))
             {
                 result.Add(new PetSkin
                 {
                     Id = d.Id,
-                    Name = d.Name,
+                    Name = string.IsNullOrWhiteSpace(d.Name) ? d.Id : d.Name,
                     BadgeColorHex = d.BodyColor,
                     BodyColor = ParseColor(d.BodyColor, Colors.Black),
                     BodyHighlightColor = ParseColor(d.BodyHighlightColor, Colors.DimGray),

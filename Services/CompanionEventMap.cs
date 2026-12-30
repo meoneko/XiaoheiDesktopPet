@@ -4,6 +4,8 @@ namespace XiaoheiDesktopPet.Services;
 
 public static class CompanionEventMap
 {
+    public const string ToolStart = "PreToolUse";
+
     // Names the Antigravity relay makes up for what its payloads say without naming.
     public const string Working = "Working";
     public const string Finished = "Stop";
@@ -26,7 +28,7 @@ public static class CompanionEventMap
         {
             ["UserPromptSubmit"] = CompanionState.Thinking,
             ["PermissionDenied"] = CompanionState.Thinking,
-            ["PreToolUse"] = CompanionState.Coding,
+            [ToolStart] = CompanionState.Coding,
             ["PostToolUse"] = CompanionState.Coding,
             ["PostToolUseFailure"] = CompanionState.Coding,
             ["PermissionRequest"] = CompanionState.WaitingApproval,

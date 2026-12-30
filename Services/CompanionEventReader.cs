@@ -43,7 +43,8 @@ public static class CompanionEventReader
 
             if (CompanionEventMap.StateFor(source, eventName) is CompanionState state)
             {
-                received = new CompanionEvent(source, sessionId, state, project);
+                bool isToolStart = eventName == CompanionEventMap.ToolStart;
+                received = new CompanionEvent(source, sessionId, state, project, isToolStart);
             }
 
             return true;

@@ -39,8 +39,12 @@ public sealed class HookRelayTests : IDisposable
     private void Run(string payload, params string[] arguments)
         => RunUntil(() => true, payload, () => _relay.Start(arguments.Length == 0 ? ClaudeCode : arguments));
 
-    private void Deliver(FakeCompanionListener listener, string payload)
-        => RunUntil(() => listener.Requests.Count > 0, payload, () => _relay.Start(ClaudeCode));
+    // The tests may themselves run under Claude Code, which sets the folder of its project.
+    private void Deliver(FakeCompanionListener listener, string payload, string projectFolder = "")
+        => RunUntil(
+            () => listener.Requests.Count > 0,
+            payload,
+            () => _relay.Start(new[] { ("CLAUDE_PROJECT_DIR", projectFolder) }, ClaudeCode));
 
     // A busy machine can starve any new process, so a run that is late or gets nothing out in time is tried
     // again. A relay that breaks its limit does so every time. Exit code and output get no second chance.
@@ -148,6 +152,17 @@ public sealed class HookRelayTests : IDisposable
         Deliver(listener, Payload(cwd: cwd));
 
         Assert.Equal(project, (string?)Body(listener)["project"]);
+    }
+
+    [Fact]
+    public void The_name_of_a_session_stays_when_its_agent_changes_folder()
+    {
+        using var listener = new FakeCompanionListener();
+        using CompanionBeacon pet = PetOn(_relay.PortableData, listener.Port);
+
+        Deliver(listener, Payload(cwd: @"C:\Work\demo\src"), projectFolder: @"C:\Work\demo");
+
+        Assert.Equal("demo", (string?)Body(listener)["project"]);
     }
 
     [Theory]
