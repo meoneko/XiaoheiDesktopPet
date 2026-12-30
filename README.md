@@ -130,7 +130,7 @@ Claude Code cũng ghi vào `.claude.json` khi đang chạy. Pet kiểm tra lại
 
 Trợ lý làm được hai việc:
 
-- **`set_mood`**: mèo vui (`happy`), thả tim (`love`) hoặc ăn mừng (`celebrate`) trong 6 giây. Chỉ đổi nét mặt và thêm hiệu ứng, không làm mèo nhảy, không đánh thức mèo đang ngủ và không ngắt tư thế gõ phím. Đang che mắt (Privacy Shield) thì vẫn che.
+- **`set_mood`**: mèo vui (`happy`), thả tim (`love`), ăn mừng (`celebrate`), buồn (`sad`, rơi nước mắt), giận (`angry`, dấu #), ngạc nhiên (`surprised`, dấu chấm than) hoặc buồn ngủ (`sleepy`, chữ z) trong 6 giây. Chỉ ba cảm xúc vui đổi nét mặt; tất cả đều thêm hiệu ứng, không làm mèo nhảy, không đánh thức mèo đang ngủ và không ngắt tư thế gõ phím. Đang che mắt (Privacy Shield) thì vẫn che.
 - **`show_note`**: hiện một ghi chú ngắn hoặc báo một cột mốc (`kind: milestone`) cạnh mèo trong 10 giây. Thẻ luôn có tiêu đề **Trợ lý AI nhắn** hoặc **Trợ lý AI báo cột mốc**, chỉ là chữ thuần, tối đa 140 ký tự, cái mới thay cái cũ. Emoji hiện đơn sắc.
 
 Mỗi loại nhận tối đa một lần trong 2 giây. Trợ lý chỉ nhận lại một câu: đã hiện, pet đang ẩn, gửi quá sớm, pet đang bận, hoặc pet đang đóng. Khi pet đang ẩn (bạn ẩn đi, Chế độ an toàn Anti-Cheat, hoặc Game Guard thấy chỗ của mèo bị che) thì không có gì hiện ra, kể cả về sau.

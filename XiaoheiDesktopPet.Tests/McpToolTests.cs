@@ -48,7 +48,7 @@ public sealed class McpToolTests : IDisposable
 
         Assert.Equal(200, answer.Status);
         Assert.True(answer.IsToolError);
-        Assert.Contains(tool == "set_mood" ? "happy, love, celebrate" : "note", answer.Text);
+        Assert.Contains(tool == "set_mood" ? "happy, love, celebrate, sad, angry, surprised, sleepy" : "note", answer.Text);
         Assert.Null(Note);
     }
 

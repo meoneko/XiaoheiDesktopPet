@@ -178,7 +178,7 @@ describe('host bridge', () => {
     pose({ typing: true });
     pose({ typing: false, mood: 'love' });
     pose({ typing: 'yes' });
-    pose({ typing: true, mood: 'angry' });
+    pose({ typing: true, mood: 'bored' });
 
     expect(page.told).toEqual([
       { isTyping: true, mood: undefined },

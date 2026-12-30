@@ -522,7 +522,7 @@ public sealed class PetRenderer
                     break;
 
                 case ParticleKind.SleepZ:
-                    DrawTextLabel(dc, p.Text, p.X, p.Y, p.Size, p.Color, dpiScale, withPill: false);
+                    DrawTextLabel(dc, p.Text.Length == 0 ? "z" : p.Text, p.X, p.Y, p.Size, p.Color, dpiScale, withPill: false);
                     break;
 
                 case ParticleKind.KeyPop:
@@ -531,6 +531,18 @@ public sealed class PetRenderer
 
                 case ParticleKind.FloatingText:
                     DrawTextLabel(dc, p.Text, p.X, p.Y, p.Size, p.Color, dpiScale, withPill: true, pillColor: Color.FromArgb(238, 255, 255, 255));
+                    break;
+
+                case ParticleKind.Tear:
+                    dc.DrawEllipse(_palette.GetFrozenBrush(p.Color), null, new Point(p.X, p.Y), p.Size * 0.4, p.Size * 0.65);
+                    break;
+
+                case ParticleKind.AngerMark:
+                    DrawTextLabel(dc, "#", p.X, p.Y, p.Size * 1.6, p.Color, dpiScale, withPill: false);
+                    break;
+
+                case ParticleKind.Exclamation:
+                    DrawTextLabel(dc, "!", p.X, p.Y, p.Size * 1.8, p.Color, dpiScale, withPill: false);
                     break;
             }
 

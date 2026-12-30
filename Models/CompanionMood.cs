@@ -4,5 +4,9 @@ public enum CompanionMood
 {
     Happy,
     Love,
-    Celebrate
+    Celebrate,
+    Sad,
+    Angry,
+    Surprised,
+    Sleepy
 }
