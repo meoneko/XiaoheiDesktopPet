@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Windows.Media.Imaging;
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Contracts;
-using XiaoheiDesktopPet.Theme;
 
 namespace XiaoheiDesktopPet.World;
 
@@ -28,7 +27,7 @@ public sealed class PetRenderer
     public void Render(DrawingContext dc, PetWorld world, double dpiScale)
     {
         PetSkin skin = world.CurrentSkin;
-        CharacterSpritePack? spritePack = SpritePackLoader.GetPack(skin.Id);
+        CharacterSpritePack? spritePack = world.SkinRegistry.GetPack(skin.Id);
         _palette.EnsureFor(skin, spritePack?.Rig);
         _coverEyes = world.IsEyeCovered;
 

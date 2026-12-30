@@ -4,6 +4,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Data;
 using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Settings;
 using XiaoheiDesktopPet.Theme;
 
 namespace XiaoheiDesktopPet.SettingsUi;

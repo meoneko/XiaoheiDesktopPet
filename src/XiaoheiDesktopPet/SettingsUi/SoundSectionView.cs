@@ -6,6 +6,7 @@ using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
 using XiaoheiDesktopPet.Audio;
+using XiaoheiDesktopPet.Settings;
 using XiaoheiDesktopPet.Theme;
 
 namespace XiaoheiDesktopPet.SettingsUi;

@@ -52,6 +52,10 @@ public static class Program
             mutableSkins.AddRange(customSkins);
         }
 
+        // After the custom skins, which it lists too.
+        var skins = new CharacterSkinRegistry(new CharacterPackManager(
+            CharactersFolder.Resolve(AppContext.BaseDirectory, Environment.CurrentDirectory)));
+
         var app = new Application
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown
@@ -66,7 +70,7 @@ public static class Program
         SettingsWindowHost? settingsHost = null;
         var deskMenu = new DeskMenu(
             settings,
-            () => SpritePackLoader.Skins,
+            () => skins.Skins,
             action => app.Dispatcher.BeginInvoke(action),
             () => settingsHost?.OpenWardrobe());
         var coordinator = new RuntimeCoordinator(
@@ -74,7 +78,8 @@ public static class Program
             new Win32ForegroundApp(),
             new Win32FocusSource(),
             new WpfFrameClock(),
-            SpritePackLoader.Manager,
+            skins.Packs,
+            skins,
             settings,
             new ProgressStore(dataRoot, new TimerDebounceScheduler()),
             TimeProvider.System,

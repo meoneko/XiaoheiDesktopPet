@@ -1,3 +1,4 @@
+using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.World;
 
 namespace XiaoheiDesktopPet.Companion;

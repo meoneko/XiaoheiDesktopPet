@@ -1,8 +1,7 @@
 using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.Platform;
-using XiaoheiDesktopPet.Settings;
 
-namespace XiaoheiDesktopPet.SettingsUi;
+namespace XiaoheiDesktopPet.Settings;
 
 public static class SettingLabels
 {

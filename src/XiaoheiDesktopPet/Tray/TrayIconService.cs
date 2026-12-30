@@ -4,7 +4,6 @@ using System.Drawing;
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using XiaoheiDesktopPet.Theme;
 using XiaoheiDesktopPet.World;
 using static XiaoheiDesktopPet.Theme.VectorIcons;
@@ -294,10 +293,10 @@ public sealed class TrayIconService : ITrayIcon
             return;
         }
 
-        SpritePackLoader.RefreshSkins();
+        _world.SkinRegistry.Refresh();
         _skinsMenuItem.DropDownItems.Clear();
 
-        IReadOnlyList<PetSkin> skins = SpritePackLoader.Skins;
+        IReadOnlyList<PetSkin> skins = _world.SkinRegistry.Skins;
         for (int i = 0; i < skins.Count; i++)
         {
             PetSkin skin = skins[i];

@@ -8,7 +8,7 @@ namespace XiaoheiDesktopPet.Tests;
 
 public sealed class CompanionMoodPoseTests
 {
-    private readonly PetWorld _world = new();
+    private readonly PetWorld _world = TestSkins.World();
     private readonly CompanionMoodPose _mood = new();
 
     private PetEntity Cat => _world.MainCat;
@@ -51,7 +51,7 @@ public sealed class CompanionMoodPoseTests
     {
         ParticleKind[] kinds = Enum.GetValues<CompanionMood>().Select(mood =>
         {
-            var world = new PetWorld();
+            var world = TestSkins.World();
             var pose = new CompanionMoodPose();
             pose.Play(mood, 0);
             pose.Step(world, 0);

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
-using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.World;
 using Xunit;
 
@@ -13,7 +12,7 @@ public sealed class TypingPoseTests
 {
     private const double Frame = 1.0 / 60;
 
-    private readonly PetWorld _world = new();
+    private readonly PetWorld _world = TestSkins.World();
     private readonly TypingPose _pose = new();
 
     public static IEnumerable<object[]> BusyStates()
@@ -160,7 +159,7 @@ public sealed class TypingPoseTests
     {
         for (int choice = 0; choice < 500; choice++)
         {
-            var world = new PetWorld();
+            var world = TestSkins.World();
             world.MainCat.StateTimer = 0;
             world.MainCat.TypingPoseSeconds = 1;
 
@@ -174,7 +173,7 @@ public sealed class TypingPoseTests
     [MemberData(nameof(Skins))]
     public void Every_character_types_on_a_keyboard_with_alternating_paws(string skinId, double facing)
     {
-        int index = SpritePackLoader.Skins.ToList().FindIndex(skin => skin.Id == skinId);
+        int index = _world.SkinRegistry.Skins.ToList().FindIndex(skin => skin.Id == skinId);
         Assert.True(index >= 0, skinId);
         _world.SelectSkin(index);
         Cat.Facing = facing;

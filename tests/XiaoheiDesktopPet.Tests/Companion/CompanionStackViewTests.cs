@@ -13,7 +13,7 @@ public sealed class CompanionStackViewTests
 {
     private readonly CompanionSessions _sessions = new();
     private readonly CompanionStack _stack = new();
-    private readonly PetWorld _world = new();
+    private readonly PetWorld _world = TestSkins.World();
     private double _now;
 
     public CompanionStackViewTests()

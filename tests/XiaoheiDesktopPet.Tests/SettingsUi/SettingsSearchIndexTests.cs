@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using XiaoheiDesktopPet.Settings;
 using XiaoheiDesktopPet.SettingsUi;
 using Xunit;
 

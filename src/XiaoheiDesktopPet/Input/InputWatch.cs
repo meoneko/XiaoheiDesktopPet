@@ -1,6 +1,5 @@
 using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using PointF = System.Drawing.PointF;
 
 namespace XiaoheiDesktopPet.Input;

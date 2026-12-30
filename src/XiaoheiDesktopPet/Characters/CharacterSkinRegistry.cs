@@ -6,10 +6,11 @@ namespace XiaoheiDesktopPet.Characters;
 /// </summary>
 public sealed class CharacterSkinRegistry
 {
-    private readonly CharacterPackManager _packManager;
     private readonly IReadOnlyList<PetSkin> _builtInSkins;
     private readonly object _gate = new();
     private IReadOnlyList<PetSkin> _skins = Array.Empty<PetSkin>();
+
+    public CharacterPackManager Packs { get; }
 
     public IReadOnlyList<PetSkin> Skins
     {
@@ -29,17 +30,34 @@ public sealed class CharacterSkinRegistry
         IReadOnlyList<PetSkin>? builtInSkins = null)
     {
         ArgumentNullException.ThrowIfNull(packManager);
-        _packManager = packManager;
+        Packs = packManager;
         _builtInSkins = builtInSkins ?? PetSkin.BuiltInSkins;
         Refresh();
     }
+
+    public CharacterSpritePack? GetPack(string skinId) => Packs.GetPack(skinId);
+
+    // Any index is valid: one past either end wraps around.
+    public PetSkin GetSkinAt(int index)
+    {
+        IReadOnlyList<PetSkin> skins = Skins;
+        return skins.Count == 0 ? PetSkin.BuiltInSkins[0] : skins[Wrap(index, skins.Count)];
+    }
+
+    public int NormalizeSkinIndex(int index)
+    {
+        int count = Skins.Count;
+        return count == 0 ? 0 : Wrap(index, count);
+    }
+
+    private static int Wrap(int index, int count) => ((index % count) + count) % count;
 
     /// <summary>
     /// Re-scans character packs on disk and rebuilds the available skin catalog.
     /// </summary>
     public void Refresh()
     {
-        IReadOnlyList<DiscoveredCharacterPack> discovered = _packManager.DiscoverPacks();
+        IReadOnlyList<DiscoveredCharacterPack> discovered = Packs.DiscoverPacks();
         var discoveredById = new Dictionary<string, DiscoveredCharacterPack>(StringComparer.OrdinalIgnoreCase);
 
         foreach (DiscoveredCharacterPack pack in discovered)

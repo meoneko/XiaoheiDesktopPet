@@ -292,6 +292,7 @@ public sealed class DeskInputTests : IDisposable
             _focus,
             _clock,
             new FakePackWatcher(),
+            TestSkins.Create(),
             store,
             new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()),
             _time,

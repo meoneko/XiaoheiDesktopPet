@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Microsoft.Win32;
+using XiaoheiDesktopPet.Settings;
 using XiaoheiDesktopPet.Theme;
 
 namespace XiaoheiDesktopPet.SettingsUi;

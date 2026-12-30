@@ -3,70 +3,15 @@ using System.IO;
 namespace XiaoheiDesktopPet.Characters;
 
 /// <summary>
-/// Application-wide facade over the default <see cref="CharacterPackManager"/> and <see cref="CharacterSkinRegistry"/>.
+/// Finds the folder that holds the Character Packs, in a published app and in a development build.
 /// </summary>
-public static class SpritePackLoader
+public static class CharactersFolder
 {
-    private static readonly CharacterPackManager DefaultManagerInstance = CreateDefaultManager();
-    private static readonly CharacterSkinRegistry DefaultRegistryInstance = new(DefaultManagerInstance);
-
-    public static CharacterPackManager Manager => DefaultManagerInstance;
-    public static CharacterSkinRegistry SkinRegistry => DefaultRegistryInstance;
-    public static IReadOnlyList<PetSkin> Skins => DefaultRegistryInstance.Skins;
-
-    public static CharacterSpritePack? GetPack(string skinId)
-    {
-        return DefaultManagerInstance.GetPack(skinId);
-    }
-
-    public static PetSkin GetSkinAt(int index)
-    {
-        IReadOnlyList<PetSkin> skins = DefaultRegistryInstance.Skins;
-        if (skins.Count == 0)
-        {
-            return PetSkin.BuiltInSkins[0];
-        }
-
-        return skins[NormalizeSkinIndex(index)];
-    }
-
-    public static int NormalizeSkinIndex(int index)
-    {
-        int count = DefaultRegistryInstance.Skins.Count;
-        if (count == 0)
-        {
-            return 0;
-        }
-
-        return ((index % count) + count) % count;
-    }
-
-    public static void RefreshSkins()
-    {
-        DefaultRegistryInstance.Refresh();
-    }
-
-    public static void StartWatching()
-    {
-        DefaultManagerInstance.StartWatching();
-    }
-
-    public static void StopWatching()
-    {
-        DefaultManagerInstance.StopWatching();
-    }
-
-    private static CharacterPackManager CreateDefaultManager()
-    {
-        string charactersRoot = ResolveDefaultCharactersRoot(AppContext.BaseDirectory, Environment.CurrentDirectory);
-        return new CharacterPackManager(charactersRoot);
-    }
-
     // From src/<project>/bin/<configuration>/<framework>/win-x64/publish up to the root of the repository.
     private const int MaxWorkspaceSearchDepth = 8;
     private const string SolutionFileName = "XiaoheiDesktopPet.sln";
 
-    public static string ResolveDefaultCharactersRoot(string baseDirectory, string currentDirectory)
+    public static string Resolve(string baseDirectory, string currentDirectory)
     {
         // When running from a dev build output (e.g. bin/Debug/net10.0-windows), prefer the live workspace
         // Assets/Characters folder so Studio and AI Connector exports trigger hot-reload immediately.

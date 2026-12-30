@@ -220,7 +220,7 @@ public sealed class SoundChannelTests
     [Fact]
     public void A_new_tower_chimes_once_rather_than_once_per_blob()
     {
-        var world = new PetWorld { Sound = _rig.Sound };
+        var world = new PetWorld(TestSkins.Create()) { Sound = _rig.Sound };
         short[] oneChime = SoundRig.Mixed(sound => sound.PlayStackPop(world.MiniBlobCount - 1));
 
         world.SetFormation(FormationMode.TowerStack);

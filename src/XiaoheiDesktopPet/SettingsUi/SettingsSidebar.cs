@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Shapes;
 using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Settings;
 using XiaoheiDesktopPet.Theme;
 
 namespace XiaoheiDesktopPet.SettingsUi;

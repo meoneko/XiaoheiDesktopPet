@@ -1,3 +1,4 @@
+using System.Windows.Media.Imaging;
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Connectors;
 using XiaoheiDesktopPet.Platform;
@@ -39,15 +40,22 @@ public sealed class SettingsWindowHost : ISettingsWindow
 
     public void Close() => _window?.Close();
 
+    private BitmapSource? ThumbnailOf(string skinId)
+    {
+        CharacterSpritePack? pack = _runtime.World.SkinRegistry.GetPack(skinId);
+        return pack?.MainHead ?? pack?.MainHeadCore ?? pack?.MainIdle;
+    }
+
     private SettingsWindow CreateWindow()
     {
         var model = new SettingsViewModel(
             _runtime.Settings,
-            () => SpritePackLoader.Skins,
+            () => _runtime.World.SkinRegistry.Skins,
             () => _runtime.World.CurrentSkin,
             new SystemProcessStarter(),
             () => _runtime.World.Sound.PlayAlert(),
-            deskShortcut: _runtime.DeskShortcut);
+            deskShortcut: _runtime.DeskShortcut,
+            skinThumbnailProvider: ThumbnailOf);
         var typing = new TypingViewModel(_runtime.Typing, _runtime.Progress.LoadOutcome);
         var companion = new CompanionViewModel(_runtime.Settings, _runtime.Companion);
         string dataRoot = _runtime.Settings.DataRoot;

@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using XiaoheiDesktopPet.Companion;
-using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.Runtime;
 using XiaoheiDesktopPet.Settings;
@@ -258,6 +257,7 @@ public sealed class CompanionStageTests : IDisposable
             new FakeFocusSource(),
             _clock,
             new FakePackWatcher(),
+            TestSkins.Create(),
             settings,
             new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()),
             _time,

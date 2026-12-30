@@ -6,7 +6,6 @@ using XiaoheiDesktopPet.Input;
 using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.Runtime;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using XiaoheiDesktopPet.World;
 using Xunit;
 
@@ -336,6 +335,7 @@ public sealed class SafeModeTests : IDisposable
             (IFocusSource?)ports ?? _focus,
             _clock,
             new FakePackWatcher(),
+            TestSkins.Create(),
             new SettingsStore(_dataRoot.Path, _settingsScheduler),
             new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()),
             _time,

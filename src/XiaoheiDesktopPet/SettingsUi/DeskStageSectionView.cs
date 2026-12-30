@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using XiaoheiDesktopPet.DeskStage;
+using XiaoheiDesktopPet.Settings;
 
 namespace XiaoheiDesktopPet.SettingsUi;
 

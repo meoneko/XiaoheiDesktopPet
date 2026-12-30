@@ -22,7 +22,7 @@ public sealed class DesktopWindowTests
         StaThread.Run(() =>
         {
             using var settings = new SettingsStore(dataRoot.Path, new ManualDebounceScheduler());
-            var world = new PetWorld();
+            var world = TestSkins.World();
             var window = new MainWindow(world, settings, () => { }, hub);
             try
             {

@@ -1,6 +1,4 @@
-using XiaoheiDesktopPet.World;
-
-namespace XiaoheiDesktopPet.Theme;
+namespace XiaoheiDesktopPet.World;
 
 public static class PawIcon
 {

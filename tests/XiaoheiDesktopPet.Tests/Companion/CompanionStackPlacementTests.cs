@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Windows;
 using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.World;
 using Xunit;
 
@@ -113,7 +114,7 @@ public sealed class CompanionStackPlacementTests
     [Fact]
     public void The_cat_is_measured_from_the_pose_drawn_now_and_grows_in_the_giant_form()
     {
-        var world = new PetWorld();
+        var world = TestSkins.World();
         // A new world starts with the minis stacked on the cat.
         world.SetFormation(FormationMode.FreeRoam);
         Rect normal = CompanionStackPlacement.CatArea(world);
@@ -131,7 +132,7 @@ public sealed class CompanionStackPlacementTests
     [Fact]
     public void Squashing_on_landing_does_not_shake_the_stack()
     {
-        var world = new PetWorld();
+        var world = TestSkins.World();
         Rect still = CompanionStackPlacement.CatArea(world);
 
         world.MainCat.ScaleY = 0.6;
@@ -143,7 +144,7 @@ public sealed class CompanionStackPlacementTests
     [Fact]
     public void Above_a_tower_of_twelve_minis_it_clears_the_top_one()
     {
-        var world = new PetWorld(12);
+        var world = TestSkins.World(12);
         world.UpdateStageBounds(1920, 1080, 1040);
         // Long enough to settle, and over before the cat first does something of its own, which can topple the tower.
         for (int frame = 0; frame < 90; frame++)
@@ -160,7 +161,7 @@ public sealed class CompanionStackPlacementTests
     [Fact]
     public void Typing_does_not_shake_the_stack_above_a_tower()
     {
-        var world = new PetWorld(12);
+        var world = TestSkins.World(12);
         world.UpdateStageBounds(1920, 1080, 1040);
         Step(world, frames: 90);
         Rect still = CompanionStackPlacement.CatArea(world);
@@ -184,7 +185,7 @@ public sealed class CompanionStackPlacementTests
             new MonitorFloorBand(0, 1920, 1080, 2120, true),
             new MonitorFloorBand(0, 1920, 0, 1040, false)
         };
-        var world = new PetWorld();
+        var world = TestSkins.World();
         world.UpdateStageBounds(1920, 2160, 2120, screens);
         world.MainCat.X = 960;
         world.MainCat.Y = catY;

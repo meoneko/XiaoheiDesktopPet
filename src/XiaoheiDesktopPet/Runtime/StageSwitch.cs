@@ -4,7 +4,6 @@ using XiaoheiDesktopPet.Companion;
 using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 
 namespace XiaoheiDesktopPet.Runtime;
 

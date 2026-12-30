@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media;
-using XiaoheiDesktopPet.Theme;
 using XiaoheiDesktopPet.World;
 using Xunit;
 
@@ -91,7 +90,7 @@ public sealed class KeyPressReactionTests
 
     private static PetWorld CreateSilentWorld()
     {
-        var world = new PetWorld();
+        var world = TestSkins.World();
         AdvancePastThrottle(world);
         return world;
     }

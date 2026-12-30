@@ -1,6 +1,5 @@
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using XiaoheiDesktopPet.Theme;
 using XiaoheiDesktopPet.Tray;
 using WinForms = System.Windows.Forms;

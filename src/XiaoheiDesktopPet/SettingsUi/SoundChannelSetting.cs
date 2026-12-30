@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using XiaoheiDesktopPet.Audio;
+using XiaoheiDesktopPet.Settings;
 
 namespace XiaoheiDesktopPet.SettingsUi;
 

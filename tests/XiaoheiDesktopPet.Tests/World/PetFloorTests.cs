@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.Settings;
 using XiaoheiDesktopPet.World;
 using Xunit;
@@ -170,7 +171,7 @@ public sealed class PetFloorTests
 
     private static PetWorld WorldWithALowerFloorOnTheRight()
     {
-        var world = new PetWorld();
+        var world = TestSkins.World();
         world.UpdateStageBounds(3840, 1080, UpperFloor, new[]
         {
             new MonitorFloorBand(0, 1920, 0, UpperFloor, true),
@@ -184,7 +185,7 @@ public sealed class PetFloorTests
     {
         foreach (MonitorFloorBand[] monitors in new[] { new[] { Upper, Lower }, new[] { Lower, Upper } })
         {
-            var world = new PetWorld();
+            var world = TestSkins.World();
             world.UpdateStageBounds(1920, 2160, LowerFloor, monitors);
             world.MainCat.X = 960;
             yield return world;

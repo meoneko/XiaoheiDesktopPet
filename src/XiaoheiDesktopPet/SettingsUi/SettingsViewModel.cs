@@ -126,7 +126,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _availableSkins = availableSkins;
         _skinOnScreen = skinOnScreen;
         _processStarter = processStarter;
-        _skinThumbnailProvider = skinThumbnailProvider ?? ResolveDefaultSkinThumbnail;
+        _skinThumbnailProvider = skinThumbnailProvider ?? (static _ => null);
 
         Wardrobe = new WardrobeViewModel(settings, skinOnScreen);
         _listedSkins = ListSkins();
@@ -252,12 +252,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public BitmapSource? ResolveSkinThumbnail(string skinId) => _skinThumbnailProvider(skinId);
-
-    private static BitmapSource? ResolveDefaultSkinThumbnail(string skinId)
-    {
-        CharacterSpritePack? pack = SpritePackLoader.GetPack(skinId);
-        return pack?.MainHead ?? pack?.MainHeadCore ?? pack?.MainIdle;
-    }
 
     public void Dispose()
     {
