@@ -44,4 +44,7 @@ The page bundles no picture, model, font or sound file.
 | `npm:three` | three.js 0.187.0, including its meshoptimizer decoder | MIT |
 | `npm:vite` | The small loader Vite adds for lazy chunks | MIT |
 | `nuget:Microsoft.Web.WebView2` | WebView2 SDK assemblies and loader, 1.0.4443.33 | BSD 3-Clause |
+| `nuget:SkiaSharp` | Drawing in the Studio, with the native Skia library, 2.88.9 | MIT, Skia BSD 3-Clause |
+| `nuget:SkiaSharp.Views.WPF` | The Studio's Skia surface, 2.88.9 | MIT |
+| `nuget:Microsoft.CodeAnalysis.CSharp.Scripting` | Roslyn, for scripts in the Studio Host, 4.8.0 | MIT |
 | `dotnet:runtime` | .NET 10 runtime and desktop libraries, only in a self-contained build | MIT |
