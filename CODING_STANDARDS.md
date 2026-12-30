@@ -53,6 +53,7 @@ Adapted from `reco-match/CODING_STANDARDS.md` for `XiaoheiDesktopPet` (.NET 10 /
 
 ## Tests (C#)
 
+- `XiaoheiDesktopPet.Tests` chia thư mục giống app, đồ giả nằm trong `Fakes/`, nhưng mọi file giữ một namespace `XiaoheiDesktopPet.Tests` (ADR 0011).
 - Test hành vi bên ngoài và bất biến (invariants) — ví dụ: file export ra, độ trong suốt, kích thước frame, schema JSON, phát hiện pack, giải phóng RAM khi đổi nhân vật, hot-reload — không test private method nào được gọi.
 - Mọi bug fix phải đi kèm test fail trước khi sửa và pass sau khi sửa.
 - Mọi automated test phải chạy headless (`dotnet test`) không cần mở cửa sổ desktop overlay hay Studio UI.
