@@ -2,7 +2,7 @@ using XiaoheiDesktopPet.Models;
 
 namespace XiaoheiDesktopPet.Engine;
 
-// Only the face and particles: no state, speed or squash changes, so it cannot make the cat hop or wake, and it
+// Only the happy face and particles: no state, speed or squash changes, so it cannot make the cat hop or wake, and it
 // goes on top of dragging, formations and the typing pose.
 public sealed class CompanionMoodPose
 {
@@ -44,7 +44,7 @@ public sealed class CompanionMoodPose
 
         PetEntity cat = world.MainCat;
         // The shield's cover pose wins, and a happy face would read as waking the sleeper.
-        if (!world.IsEyeCovered && (cat.State != PetState.Sleeping))
+        if (IsCheerful && !world.IsEyeCovered && (cat.State != PetState.Sleeping))
         {
             cat.HappyTimer = Math.Max(cat.HappyTimer, FaceHoldSeconds);
         }
@@ -56,12 +56,18 @@ public sealed class CompanionMoodPose
         }
     }
 
+    private bool IsCheerful => _mood is CompanionMood.Happy or CompanionMood.Love or CompanionMood.Celebrate;
+
     private void Burst(PetWorld world, PetEntity cat)
     {
         (ParticleKind kind, int count, Color color) = _mood switch
         {
             CompanionMood.Love => (ParticleKind.Heart, 4, Color.FromRgb(255, 120, 152)),
             CompanionMood.Celebrate => (ParticleKind.HitStar, 8, Color.FromRgb(255, 204, 88)),
+            CompanionMood.Sad => (ParticleKind.Tear, 5, Color.FromRgb(96, 165, 232)),
+            CompanionMood.Angry => (ParticleKind.AngerMark, 3, Color.FromRgb(226, 70, 60)),
+            CompanionMood.Surprised => (ParticleKind.Exclamation, 3, Color.FromRgb(245, 150, 40)),
+            CompanionMood.Sleepy => (ParticleKind.SleepZ, 3, Color.FromRgb(140, 150, 220)),
             _ => (ParticleKind.Sparkle, 5, Color.FromRgb(255, 224, 130))
         };
 

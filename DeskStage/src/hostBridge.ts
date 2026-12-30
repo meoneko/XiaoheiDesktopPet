@@ -18,7 +18,7 @@ const INPUT_RESET_TYPE = 'input_reset';
 const PRIVACY_CHANGED_TYPE = 'privacy_changed';
 const GAME_GUARD_CHANGED_TYPE = 'game_guard_changed';
 const COMPANION_POSE_TYPE = 'companion_pose';
-const MOODS = ['happy', 'love', 'celebrate'] as const;
+const MOODS = ['happy', 'love', 'celebrate', 'sad', 'angry', 'surprised', 'sleepy'] as const;
 const ERROR_TYPE = 'bridge_error';
 const MALFORMED_REASON = 'malformed';
 

@@ -17,7 +17,7 @@ public static class McpTools
     private const string Milestone = "milestone";
 
     // In the order of CompanionMood.
-    private static readonly string[] Moods = { "happy", "love", "celebrate" };
+    private static readonly string[] Moods = { "happy", "love", "celebrate", "sad", "angry", "surprised", "sleepy" };
 
     private static readonly string MoodUsage = $"{SetMood} takes one argument, mood: {string.Join(", ", Moods)}.";
     private static readonly string NoteUsage =
@@ -33,7 +33,8 @@ public static class McpTools
                 SetMood,
                 "Set the pet's mood",
                 "Make the desktop pet on the user's screen react for a few seconds. Use it sparingly, when something "
-                + "happens that is worth a reaction, such as a task finished or a hard problem solved.",
+                + "happens that is worth a reaction, such as a task finished or a hard problem solved, "
+                + "or something that went wrong or was unexpected.",
                 new JsonObject
                 {
                     [MoodArgument] = Choice("How the pet reacts.", Moods)

@@ -34,6 +34,11 @@ const playMood = {
   happy: () => engine.triggerHappyDemo(6),
   love: () => engine.callCatByName(),
   celebrate: () => engine.triggerCheerDemo(),
+  // The engine has no sad face; dozing is its drooping one.
+  sad: () => engine.triggerDozeDemo(),
+  angry: () => engine.triggerCrossDemo(),
+  surprised: () => engine.triggerCuriousDemo(),
+  sleepy: () => engine.triggerYawnDemo(),
 };
 const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
 

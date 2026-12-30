@@ -331,7 +331,7 @@ public sealed class McpProtocolTests : IDisposable
         }
 
         Assert.Equal(
-            new[] { "happy", "love", "celebrate" },
+            new[] { "happy", "love", "celebrate", "sad", "angry", "surprised", "sleepy" },
             tools[0].GetProperty("inputSchema").GetProperty("properties").GetProperty("mood").GetProperty("enum")
                 .EnumerateArray().Select(mood => mood.GetString()));
     }

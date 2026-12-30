@@ -963,7 +963,7 @@ public sealed class PetWorld
             p.Y += p.Vy * dt;
             p.Rotation += p.AngularVelocity * dt;
 
-            if (p.Kind == ParticleKind.HitStar)
+            if (p.Kind is ParticleKind.HitStar or ParticleKind.Tear)
                 p.Vy += 420 * dt;
             else if (p.Kind == ParticleKind.SleepZ)
                 p.X += Math.Sin(_worldTime * 3.0 + p.Y * 0.05) * 18 * dt;

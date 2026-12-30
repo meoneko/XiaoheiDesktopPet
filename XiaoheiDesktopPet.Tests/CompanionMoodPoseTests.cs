@@ -42,7 +42,8 @@ public sealed class CompanionMoodPoseTests
         Assert.Equal(formation, _world.CurrentFormation);
         Assert.NotEmpty(_world.Particles);
         // A sleeping cat is not given a face that reads as awake.
-        Assert.Equal(state == PetState.Sleeping ? 0 : 1, Cat.HappyTimer > 0 ? 1 : 0);
+        bool isCheerful = mood is CompanionMood.Happy or CompanionMood.Love or CompanionMood.Celebrate;
+        Assert.Equal(isCheerful && (state != PetState.Sleeping), Cat.HappyTimer > 0);
     }
 
     [Fact]

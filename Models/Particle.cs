@@ -7,7 +7,10 @@ public enum ParticleKind
     SleepZ,
     KeyPop,
     HitStar,
-    FloatingText
+    FloatingText,
+    Tear,
+    AngerMark,
+    Exclamation
 }
 
 /// <summary>
