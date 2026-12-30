@@ -26,13 +26,13 @@ public static class HookRelay
     private static readonly Dictionary<string, PayloadFields> Sources = new()
     {
         ["claude-code"] = new(
-            "session_id", "hook_event_name", "cwd", "agent_id",
+            "session_id", "hook_event_name", "cwd", "CLAUDE_PROJECT_DIR", "agent_id",
             new[] { "Stop", "StopFailure", "Interrupt", "SessionEnd" })
     };
 
     // A subagent's payload carries the main session's id, which only the main agent may finish or remove.
     private sealed record PayloadFields(
-        string Session, string Event, string Folder, string Subagent, string[] EndsSession);
+        string Session, string Event, string Folder, string ProjectVariable, string Subagent, string[] EndsSession);
 
     public static void Run(string[] args)
     {
@@ -134,7 +134,9 @@ public static class HookRelay
         }
 
         CompanionEventReader.TryText(root, fields.Folder, out string folder);
-        return new RelayedHook(sessionId, eventName, folder);
+        // The payload's folder follows the agent around, which would rename the session.
+        string? project = Environment.GetEnvironmentVariable(fields.ProjectVariable);
+        return new RelayedHook(sessionId, eventName, string.IsNullOrEmpty(project) ? folder : project);
     }
 
     private static byte[] Body(string source, RelayedHook hook)

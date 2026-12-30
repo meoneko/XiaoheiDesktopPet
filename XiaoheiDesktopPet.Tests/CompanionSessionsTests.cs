@@ -90,6 +90,18 @@ public sealed class CompanionSessionsTests
         }
     }
 
+    [Fact]
+    public void A_tool_that_starts_long_after_a_request_shows_that_it_was_answered()
+    {
+        _sessions.Apply(new CompanionEvent("claude-code", "a", CompanionState.WaitingApproval, "demo"), 10);
+
+        _sessions.Apply(new CompanionEvent("claude-code", "a", CompanionState.Coding, "demo", IsToolStart: true), 12);
+        Assert.Equal(CompanionState.WaitingApproval, Assert.Single(_sessions.All).State);
+
+        _sessions.Apply(new CompanionEvent("claude-code", "a", CompanionState.Coding, "demo", IsToolStart: true), 20);
+        Assert.Equal(CompanionState.Coding, Assert.Single(_sessions.All).State);
+    }
+
     private bool Apply(string id, CompanionState state)
         => _sessions.Apply(new CompanionEvent("manual", id, state, "demo"), ++_now);
 
