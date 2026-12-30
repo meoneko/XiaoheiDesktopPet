@@ -1,13 +1,7 @@
 namespace XiaoheiDesktopPet.Models;
 
 /// <summary>
-/// Per-leg procedural gait output (swing angle in degrees + vertical paw lift in DIPs).
-/// </summary>
-public readonly record struct LegBonePose(double AngleDeg, double LiftY);
-
-/// <summary>
-/// Full 9-bone 2D skeletal animation pose with smooth exponential state blending,
-/// procedural 60fps quadruped walk gait, 3-bone spring tail chain, and independent ear twitching.
+/// Head, ear and tail pose with smooth exponential state blending and independent ear twitching.
 /// </summary>
 public sealed class PetRigPose
 {
@@ -17,9 +11,7 @@ public sealed class PetRigPose
     public double SleepWeight { get; private set; }
     public double HappyWeight { get; private set; }
 
-    // Torso & Head bones
-    public double TorsoBobY { get; private set; }
-    public double TorsoTiltDeg { get; private set; }
+    // Head bone
     public double BreathScale { get; private set; }
     public double HeadTiltDeg { get; private set; }
     public double HeadBobY { get; private set; }
@@ -31,17 +23,8 @@ public sealed class PetRigPose
     private double _earTwitchProgress;
     private int _earTwitchSide = 1; // -1 = left, +1 = right, 0 = both
 
-    // 3-Bone Kinematic Tail Chain (Base -> Mid -> Tip)
     public double TailAngle1 { get; private set; }
-    public double TailAngle2 { get; private set; }
-    public double TailAngle3 { get; private set; }
     private double _tailVelocityDrag;
-
-    // 4 Articulated Legs (Front-Left, Front-Right, Back-Left, Back-Right)
-    public LegBonePose LegFL { get; private set; }
-    public LegBonePose LegFR { get; private set; }
-    public LegBonePose LegBL { get; private set; }
-    public LegBonePose LegBR { get; private set; }
 
     private double _gaitPhase;
 
@@ -79,17 +62,9 @@ public sealed class PetRigPose
         double gaitRate = 6.5 + Math.Clamp(speed / 28.0, 0.0, 8.5);
         _gaitPhase += dt * gaitRate * Math.Max(0.15, WalkWeight);
 
-        // 3. Torso breathing, gait bounce, and lean
+        // 3. Breathing
         double breathFreq = isSleepingState ? 1.8 : 2.6;
         BreathScale = Math.Sin(worldTime * breathFreq + pet.Id * 0.7) * (isSleepingState ? 0.028 : 0.018);
-
-        double walkBob = -Math.Abs(Math.Sin(_gaitPhase)) * 4.2 * WalkWeight;
-        double sleepSink = 6.0 * SleepWeight;
-        TorsoBobY = walkBob + sleepSink;
-
-        double targetTorsoTilt = (4.5 * WalkWeight)
-                                 + Math.Clamp(pet.Vy * 0.018, -14.0, 14.0) * FlyWeight;
-        TorsoTiltDeg += (targetTorsoTilt - TorsoTiltDeg) * blendFast;
 
         // 4. Head tilt (tracks cursor + secondary motion lag during walk + nuzzles down in sleep)
         double lookXLocal = pet.Facing < 0 ? -pet.LookOffsetX : pet.LookOffsetX;
@@ -133,7 +108,7 @@ public sealed class PetRigPose
         EarLeftDeg = flyFold + happyPerk + walkEarBob + (_earTwitchSide <= 0 ? -twitchWave : 0.0);
         EarRightDeg = -flyFold - happyPerk - walkEarBob + (_earTwitchSide >= 0 ? twitchWave : 0.0);
 
-        // 6. 3-Bone Kinematic Tail Chain (Base -> Mid -> Tip with phase delay + velocity drag!)
+        // 6. Tail with velocity drag
         double targetDrag = Math.Clamp(-pet.Vx * 0.045 * pet.Facing, -22.0, 22.0);
         _tailVelocityDrag += (targetDrag - _tailVelocityDrag) * blendMed;
 
@@ -142,39 +117,5 @@ public sealed class PetRigPose
         double t = worldTime * tailSpeed + pet.Id * 1.1;
 
         TailAngle1 = Math.Sin(t) * tailAmp * 0.65 + _tailVelocityDrag * 0.45;
-        TailAngle2 = Math.Sin(t - 0.85) * tailAmp * 0.95 + _tailVelocityDrag * 0.35;
-        TailAngle3 = Math.Sin(t - 1.70) * tailAmp * 1.25 + _tailVelocityDrag * 0.25;
-
-        // 7. Procedural 60fps Quadruped Walk Gait for all 4 Legs!
-        // Diagonal trot pairs: (FL + BR) in phase, (FR + BL) opposite phase (+PI)
-        LegFL = ComputeLegBone(_gaitPhase, isFront: true, isFar: false, pet.Vy);
-        LegFR = ComputeLegBone(_gaitPhase + Math.PI, isFront: true, isFar: true, pet.Vy);
-        LegBL = ComputeLegBone(_gaitPhase + Math.PI, isFront: false, isFar: false, pet.Vy);
-        LegBR = ComputeLegBone(_gaitPhase, isFront: false, isFar: true, pet.Vy);
-    }
-
-    private LegBonePose ComputeLegBone(double phase, bool isFront, bool isFar, double vy)
-    {
-        // Walk contribution: smooth pendulum swing + parabolic paw lift on forward swing
-        double swing = Math.Sin(phase);
-        double lift = Math.Max(0.0, Math.Cos(phase));
-        double walkAngle = swing * (isFront ? 30.0 : 26.0);
-        double walkLift = -lift * 6.5;
-
-        // Fly / mid-air contribution: playful outstretched front paws, dangling back paws
-        double flyAngle = isFront
-            ? (isFar ? -42.0 : -28.0) + Math.Clamp(vy * 0.02, -12, 12)
-            : (isFar ? 32.0 : 22.0) + Math.Clamp(vy * 0.02, -12, 12);
-        double flyLift = isFront ? -3.0 : 2.0;
-
-        // Sleep contribution: paws tucked gently forward/under
-        double sleepAngle = isFront ? -18.0 : 22.0;
-
-        double angle = walkAngle * WalkWeight
-                       + flyAngle * FlyWeight
-                       + sleepAngle * SleepWeight;
-        double finalLift = walkLift * WalkWeight + flyLift * FlyWeight;
-
-        return new LegBonePose(angle, finalLift);
     }
 }
