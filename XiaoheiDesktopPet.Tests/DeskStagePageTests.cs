@@ -35,7 +35,11 @@ public sealed class DeskStagePageTests
         using var folder = new TemporaryDirectory();
         var failures = new List<DeskStageFailure>();
         var stage = new DeskStageWindow(
-            folder.File("data"), folder.File("no-page"), _ => { }, () => new System.Windows.Forms.ContextMenuStrip());
+            folder.File("data"),
+            folder.File("no-page"),
+            _ => { },
+            () => new System.Windows.Forms.ContextMenuStrip(),
+            () => false);
 
         stage.Open(() => Assert.Fail("It has nothing to show."), failures.Add);
         stage.Close();

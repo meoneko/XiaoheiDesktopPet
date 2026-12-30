@@ -62,11 +62,13 @@ public sealed class MainWindow : Window, IDesktopStage
         _stage.MouseMove += OnStageMouseMove;
         _stage.MouseLeftButtonUp += OnStageMouseLeftButtonUp;
         _stage.MouseRightButtonUp += OnStageMouseRightButtonUp;
+        _stage.LostMouseCapture += (_, _) => _world.CancelPointerInteraction();
 
         Loaded += OnWindowLoaded;
         Deactivated += (_, _) => _orderDisturbed?.Invoke();
         Closing += OnWindowClosing;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
         SyncToPrimaryScreen();
     }
@@ -87,6 +89,7 @@ public sealed class MainWindow : Window, IDesktopStage
         }
 
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
     }
 
     public void OpenBubbleMenu()
@@ -178,6 +181,15 @@ public sealed class MainWindow : Window, IDesktopStage
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
         Dispatcher.BeginInvoke(SyncToPrimaryScreen);
+    }
+
+    // Windows reports a taskbar that was moved or resized as a change of the desktop.
+    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category == UserPreferenceCategory.Desktop)
+        {
+            Dispatcher.BeginInvoke(SyncToPrimaryScreen);
+        }
     }
 
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
@@ -319,8 +331,9 @@ public sealed class MainWindow : Window, IDesktopStage
         if (_world.ActivePet == null)
             return;
 
-        _stage.ReleaseMouseCapture();
+        // Before the release, whose own event cancels a drag that is still on.
         _world.EndPointerInteraction(wasClickWithoutDrag: !_pointerMovedBeyondThreshold);
+        _stage.ReleaseMouseCapture();
         e.Handled = true;
     }
 

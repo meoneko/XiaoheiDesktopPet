@@ -85,7 +85,8 @@ public static class Program
                 Path.Combine(AppContext.BaseDirectory, DeskPage.FolderName),
                 window => Win32Interop.KeepDeskStageOnTop(
                     window, overlay is { IsVisible: true } ? overlay : desktopStage),
-                deskMenu.Build),
+                deskMenu.Build,
+                () => instance.IsTakenOver),
             new RawMouseInput(),
             runtime => overlay = new CompanionOverlayWindow(
                 runtime.Companion, window => Win32Interop.KeepDeskStageOnTop(window, desktopStage)));
