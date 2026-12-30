@@ -131,13 +131,8 @@ internal sealed class PointerInteraction
             ActivePet.X = targetX;
             ActivePet.Y = targetY;
 
-            _dragSamples.Enqueue((new Point(targetX, targetY), _world.Time));
-            while (_dragSamples.Count > 2 && _world.Time - _dragSamples.Peek().Time > 0.065)
-            {
-                _dragSamples.Dequeue();
-            }
-
-            var (vx, _) = EstimateDragVelocity();
+            SampleDrag(ActivePet);
+            var (vx, _) = EstimateDragVelocity(ActivePet);
             ActivePet.RotationDeg = Math.Clamp(vx * 0.024, -26, 26);
         }
     }
@@ -230,7 +225,9 @@ internal sealed class PointerInteraction
             return false;
         }
 
-        var (throwVx, throwVy) = EstimateDragVelocity();
+        // The mouse reports nothing while it is still, so without this a pause would not take the speed away.
+        SampleDrag(pet);
+        var (throwVx, throwVy) = EstimateDragVelocity(pet);
         _dragSamples.Clear();
         pet.Vx = throwVx * 0.78;
         pet.Vy = throwVy * 0.78;
@@ -254,9 +251,18 @@ internal sealed class PointerInteraction
         return true;
     }
 
-    private (double Vx, double Vy) EstimateDragVelocity()
+    private void SampleDrag(PetEntity pet)
     {
-        if (_dragSamples.Count < 2 || ActivePet == null)
+        _dragSamples.Enqueue((new Point(pet.X, pet.Y), _world.Time));
+        while (_dragSamples.Count > 2 && _world.Time - _dragSamples.Peek().Time > 0.065)
+        {
+            _dragSamples.Dequeue();
+        }
+    }
+
+    private (double Vx, double Vy) EstimateDragVelocity(PetEntity pet)
+    {
+        if (_dragSamples.Count < 2)
         {
             return (0, 0);
         }
@@ -268,8 +274,8 @@ internal sealed class PointerInteraction
             return (0, 0);
         }
 
-        double vx = (ActivePet.X - oldest.Pos.X) / elapsed;
-        double vy = (ActivePet.Y - oldest.Pos.Y) / elapsed;
+        double vx = (pet.X - oldest.Pos.X) / elapsed;
+        double vy = (pet.Y - oldest.Pos.Y) / elapsed;
         return (Math.Clamp(vx, -1350, 1350), Math.Clamp(vy, -1350, 700));
     }
 
