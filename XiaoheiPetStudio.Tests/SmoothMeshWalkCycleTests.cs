@@ -393,6 +393,14 @@ public sealed class SmoothMeshWalkCycleTests
                 {
                     Command = "project",
                     Arguments = JsonSerializer.SerializeToElement(
+                        new { action = "import-raw", projectPath = projectDir, imagePath = walkSourcePath },
+                        StudioHostDispatcher.JsonOptions)
+                }).Success);
+
+                Assert.True(d1.Execute(new HostCommandRequest
+                {
+                    Command = "project",
+                    Arguments = JsonSerializer.SerializeToElement(
                         new { action = "import-walk", projectPath = projectDir, imagePath = walkSourcePath },
                         StudioHostDispatcher.JsonOptions)
                 }).Success);

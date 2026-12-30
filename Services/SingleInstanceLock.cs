@@ -10,10 +10,13 @@ namespace XiaoheiDesktopPet.Services;
 public sealed class SingleInstanceLock : IDisposable
 {
     private readonly EventWaitHandle _secondLaunch;
+    private readonly string _name;
     private RegisteredWaitHandle? _registration;
+    private volatile bool _isDisposed;
 
-    private SingleInstanceLock(EventWaitHandle secondLaunch)
+    private SingleInstanceLock(string name, EventWaitHandle secondLaunch)
     {
+        _name = name;
         _secondLaunch = secondLaunch;
     }
 
@@ -33,10 +36,11 @@ public sealed class SingleInstanceLock : IDisposable
     {
         try
         {
-            var handle = new EventWaitHandle(false, EventResetMode.AutoReset, NameFor(dataRoot), out bool createdNew);
+            string name = NameFor(dataRoot);
+            var handle = new EventWaitHandle(false, EventResetMode.AutoReset, name, out bool createdNew);
             if (createdNew)
             {
-                return new SingleInstanceLock(handle);
+                return new SingleInstanceLock(name, handle);
             }
 
             handle.Set();
@@ -50,6 +54,29 @@ public sealed class SingleInstanceLock : IDisposable
         }
     }
 
+    // Another pet runs on this data root now that this one has given the lock back.
+    public bool IsTakenOver
+    {
+        get
+        {
+            if (!_isDisposed)
+            {
+                return false;
+            }
+
+            try
+            {
+                bool isTaken = EventWaitHandle.TryOpenExisting(_name, out EventWaitHandle? next);
+                next?.Dispose();
+                return isTaken;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+    }
+
     public void OnSecondLaunch(Action bringForward)
     {
         _registration = ThreadPool.RegisterWaitForSingleObject(
@@ -60,5 +87,6 @@ public sealed class SingleInstanceLock : IDisposable
     {
         _registration?.Unregister(null);
         _secondLaunch.Dispose();
+        _isDisposed = true;
     }
 }

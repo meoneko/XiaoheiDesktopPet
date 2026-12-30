@@ -59,6 +59,12 @@ public sealed class AtomicPackExporter
 
             StageImages(request, stagingDirectory, exportedFiles);
             StageMetadataFiles(request.RigConfig, animationConfig, stagingDirectory, exportedFiles);
+            if (!HasCharacter(file => exportedFiles.Contains(file) || File.Exists(Path.Combine(targetDirectory, file))))
+            {
+                throw new InvalidOperationException(
+                    "The pet cannot show this pack: add a character picture, or a body and a head, or a mini character.");
+            }
+
             CommitStagedDirectory(stagingDirectory, targetDirectory, exportedFiles);
 
             return new CharacterPackExportResult
@@ -308,13 +314,21 @@ public sealed class AtomicPackExporter
             .Where(CharacterPartCatalog.IsBodyLayer)
             .Select(CharacterPartCatalog.GetFileName)
             .ToArray();
-        bool Exports(CharacterPartKind kind) => exportedFiles.Contains(CharacterPartCatalog.GetFileName(kind));
-        bool isWholeCharacter = Exports(CharacterPartKind.MainIdle)
-            || (Exports(CharacterPartKind.MainBody)
-                && (Exports(CharacterPartKind.MainHead) || Exports(CharacterPartKind.MainHeadCore)));
-        return isWholeCharacter
+        return HasMainCharacter(exportedFiles.Contains)
             ? layers.Except(exportedFiles).Select(layer => Path.Combine(targetDirectory, layer)).Where(File.Exists)
             : Array.Empty<string>();
+    }
+
+    private static bool HasCharacter(Func<string, bool> hasFile)
+        => HasMainCharacter(hasFile)
+            || hasFile(CharacterPartCatalog.GetFileName(CharacterPartKind.MiniRigBase))
+            || hasFile(CharacterPartCatalog.GetFileName(CharacterPartKind.MiniIdle));
+
+    private static bool HasMainCharacter(Func<string, bool> hasFile)
+    {
+        bool Has(CharacterPartKind kind) => hasFile(CharacterPartCatalog.GetFileName(kind));
+        return Has(CharacterPartKind.MainIdle)
+            || (Has(CharacterPartKind.MainBody) && (Has(CharacterPartKind.MainHead) || Has(CharacterPartKind.MainHeadCore)));
     }
 
     private static bool IsMetadata(string path)

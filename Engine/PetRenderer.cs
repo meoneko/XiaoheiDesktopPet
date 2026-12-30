@@ -349,29 +349,6 @@ public sealed class PetRenderer
         dc.Pop();
     }
 
-    private static Color GetSlingshotPowerColor(double powerFrac)
-    {
-        double t = Math.Clamp(powerFrac, 0.0, 1.0);
-        if (t < 0.5)
-        {
-            double k = t * 2.0;
-            // Emerald (#34D399) -> Amber (#FBBF24)
-            byte r = (byte)(52 + (251 - 52) * k);
-            byte g = (byte)(211 + (191 - 211) * k);
-            byte b = (byte)(153 + (36 - 153) * k);
-            return Color.FromRgb(r, g, b);
-        }
-        else
-        {
-            double k = (t - 0.5) * 2.0;
-            // Amber (#FBBF24) -> Coral Red (#FB7185)
-            byte r = (byte)(251 + (251 - 251) * k);
-            byte g = (byte)(191 + (113 - 191) * k);
-            byte b = (byte)(36 + (133 - 36) * k);
-            return Color.FromRgb(r, g, b);
-        }
-    }
-
     private void DrawSlingshotTrajectory(DrawingContext dc, PetWorld world, double dpiScale)
     {
         var traj = world.GetSlingshotTrajectoryPreview(42);

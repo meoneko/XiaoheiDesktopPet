@@ -24,6 +24,7 @@ public sealed class DeskStageWindow : IDeskStage
     private readonly string _pageFolder;
     private readonly Action<nint> _keepOnTop;
     private readonly Func<ContextMenuStrip> _createMenu;
+    private readonly Func<bool> _isTakenOver;
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
 
     private DeskForm? _form;
@@ -51,8 +52,13 @@ public sealed class DeskStageWindow : IDeskStage
     public event Action? LockShortcutPressed;
 
     public DeskStageWindow(
-        string userDataFolder, string pageFolder, Action<nint> keepOnTop, Func<ContextMenuStrip> createMenu)
+        string userDataFolder,
+        string pageFolder,
+        Action<nint> keepOnTop,
+        Func<ContextMenuStrip> createMenu,
+        Func<bool> isTakenOver)
     {
+        _isTakenOver = isTakenOver;
         _createMenu = createMenu;
         _userDataFolder = userDataFolder;
         _pageFolder = pageFolder;
@@ -402,7 +408,7 @@ public sealed class DeskStageWindow : IDeskStage
         }
     }
 
-    private static void EndBrowserIfItStays(int processId)
+    private void EndBrowserIfItStays(int processId)
     {
         if (processId == 0)
         {
@@ -423,13 +429,16 @@ public sealed class DeskStageWindow : IDeskStage
         new Thread(() => EndAfterTimeout(browser)).Start();
     }
 
-    private static void EndAfterTimeout(Process browser)
+    // A pet started since then may already use this browser, which serves every process of its data folder.
+    private void EndAfterTimeout(Process browser)
     {
         using (browser)
         {
             try
             {
-                if (!browser.WaitForExit(BrowserExitTimeoutMilliseconds) && (Volatile.Read(ref _openWindows) == 0))
+                if (!browser.WaitForExit(BrowserExitTimeoutMilliseconds)
+                    && (Volatile.Read(ref _openWindows) == 0)
+                    && !_isTakenOver())
                 {
                     browser.Kill(entireProcessTree: true);
                 }

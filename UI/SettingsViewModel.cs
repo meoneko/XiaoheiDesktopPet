@@ -213,6 +213,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     // Editing a sprite also reports a pack change; rebuilding then would move the keyboard focus.
     public void RefreshSkins()
     {
+        Wardrobe.Refresh();
         (string Id, string Name)[] skins = ListSkins();
         if (skins.SequenceEqual(_listedSkins))
         {

@@ -6,80 +6,14 @@ using XiaoheiPetStudio.Models;
 namespace XiaoheiPetStudio.Services;
 
 /// <summary>
-/// Aligns individual walk frames to a shared foot baseline and horizontal center inside uniform
-/// cells, and packs aligned frames into a horizontal walk_sheet.png strip.
+/// Aligns individual walk frames to a fixed anatomical anchor inside uniform cells,
+/// and packs aligned frames into a horizontal walk_sheet.png strip.
 /// </summary>
 public sealed class WalkFrameAligner
 {
     private const int DefaultHorizontalMarginPx = 6;
     private const int DefaultTopMarginPx = 6;
     private const int DefaultBottomBaselineMarginPx = 4;
-
-    /// <summary>
-    /// Computes uniform scaling across all frames, aligns each frame's bottom opaque pixel to the
-    /// cell baseline and centers it horizontally, returning one <see cref="WalkAlignedFrame"/> per input.
-    /// </summary>
-    public IReadOnlyList<WalkAlignedFrame> AlignFrames(
-        IReadOnlyList<SKBitmap> frames,
-        int frameWidth,
-        int frameHeight,
-        byte alphaCutoff)
-    {
-        ArgumentNullException.ThrowIfNull(frames);
-
-        if (frames.Count == 0)
-        {
-            throw new ArgumentException("At least one frame is required.", nameof(frames));
-        }
-
-        if ((frameWidth <= 0) || (frameHeight <= 0))
-        {
-            throw new ArgumentException("Frame dimensions must be positive.");
-        }
-
-        var boundsList = new SKRect[frames.Count];
-        float maxContentWidth = 1f;
-        float maxContentHeight = 1f;
-
-        for (int i = 0; i < frames.Count; i++)
-        {
-            SKRect contentBounds = MeasureContentBounds(frames[i], alphaCutoff);
-            boundsList[i] = contentBounds;
-            maxContentWidth = Math.Max(maxContentWidth, contentBounds.Width);
-            maxContentHeight = Math.Max(maxContentHeight, contentBounds.Height);
-        }
-
-        (int horizontalMargin, int topMargin, int bottomMargin) = ComputeFrameMargins(frameWidth, frameHeight);
-
-        float usableWidth = Math.Max(1f, frameWidth - (horizontalMargin * 2));
-        float usableHeight = Math.Max(1f, frameHeight - topMargin - bottomMargin);
-        float uniformScale = Math.Min(usableWidth / maxContentWidth, usableHeight / maxContentHeight);
-        float baselineY = frameHeight - bottomMargin;
-
-        var aligned = new List<WalkAlignedFrame>(frames.Count);
-        try
-        {
-            for (int i = 0; i < frames.Count; i++)
-            {
-                SKRect srcBounds = boundsList[i];
-                float destWidth = srcBounds.Width * uniformScale;
-                float destHeight = srcBounds.Height * uniformScale;
-                float destLeft = (frameWidth - destWidth) / 2f;
-                float destTop = baselineY - destHeight;
-                var destRect = new SKRect(destLeft, destTop, destLeft + destWidth, baselineY);
-
-                SKBitmap cellBitmap = RenderAlignedCell(frames[i], srcBounds, destRect, frameWidth, frameHeight);
-                aligned.Add(new WalkAlignedFrame(cellBitmap, srcBounds, destRect, uniformScale: uniformScale));
-            }
-
-            return aligned;
-        }
-        catch
-        {
-            DisposeAlignedFrames(aligned);
-            throw;
-        }
-    }
 
     /// <summary>
     /// Computes uniform scaling across all frames and locks each frame horizontally and vertically
@@ -143,7 +77,6 @@ public sealed class WalkFrameAligner
         float targetAnchorX = horizontalMargin + ((usableWidth - scaledWidth) * 0.5f) + (maxLeftExtent * uniformScale);
         float baselineY = frameHeight - bottomMargin;
         float targetAnchorY = baselineY - (maxBottomExtent * uniformScale);
-        var fixedAnchorInCell = new SKPoint(targetAnchorX, targetAnchorY);
 
         var aligned = new List<WalkAlignedFrame>(frames.Count);
         try
@@ -160,12 +93,7 @@ public sealed class WalkFrameAligner
                 var destRect = new SKRect(destLeft, destTop, destLeft + destWidth, destTop + destHeight);
 
                 SKBitmap cellBitmap = RenderAlignedCell(frames[i], srcBounds, destRect, frameWidth, frameHeight);
-                aligned.Add(new WalkAlignedFrame(
-                    cellBitmap,
-                    srcBounds,
-                    destRect,
-                    fixedAnchorInCell,
-                    uniformScale));
+                aligned.Add(new WalkAlignedFrame(cellBitmap, srcBounds, destRect));
             }
 
             return aligned;

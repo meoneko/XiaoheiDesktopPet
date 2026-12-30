@@ -9,6 +9,8 @@ namespace XiaoheiDesktopPet.Services;
 // Another program's config file. Every change leaves the file it replaced beside it, or changes nothing.
 public sealed class ConfigFile
 {
+    // An agent that saves its config while it is read here must not fail.
+    private const FileShare OwnerMayWrite = FileShare.ReadWrite | FileShare.Delete;
     private const string BackupSuffix = ".bak";
 
     private readonly string _path;
@@ -31,7 +33,7 @@ public sealed class ConfigFile
     public byte[]? Read()
     {
         string? link = _linkTarget(_path);
-        return link == null ? ReadOrNull(_path) : File.ReadAllBytes(link);
+        return link == null ? ReadOrNull(_path) : ReadShared(link);
     }
 
     // Newest first.
@@ -226,11 +228,19 @@ public sealed class ConfigFile
     private static bool IsSame(byte[]? one, byte[]? other)
         => (one == null) || (other == null) ? one == other : one.AsSpan().SequenceEqual(other);
 
+    private static byte[] ReadShared(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, OwnerMayWrite);
+        using var content = new MemoryStream();
+        file.CopyTo(content);
+        return content.ToArray();
+    }
+
     private static byte[]? ReadOrNull(string path)
     {
         try
         {
-            return File.ReadAllBytes(path);
+            return ReadShared(path);
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -245,7 +255,7 @@ public sealed class ConfigFile
 
     private static uint NameCount(string path)
     {
-        using SafeFileHandle handle = File.OpenHandle(path);
+        using SafeFileHandle handle = File.OpenHandle(path, share: OwnerMayWrite);
         return GetFileInformationByHandle(handle, out FileInformation information) ? information.Links : 1;
     }
 

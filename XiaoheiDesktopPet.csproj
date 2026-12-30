@@ -31,4 +31,8 @@
     </Content>
   </ItemGroup>
 
+  <Target Name="RequireDeskPage" BeforeTargets="PrepareForPublish" Condition="!Exists('DeskStage\dist\index.html')">
+    <Error Text="The page of the 3D cat is not built. Run: npm --prefix DeskStage ci, then npm --prefix DeskStage run build" />
+  </Target>
+
 </Project>

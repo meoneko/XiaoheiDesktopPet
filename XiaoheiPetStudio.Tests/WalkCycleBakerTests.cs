@@ -274,6 +274,13 @@ public sealed class WalkCycleBakerTests
                 EyeTrackingInWalk = eyeTrackingInWalk
             });
 
+            string characterPath = Path.Combine(tempRoot, "character.png");
+            using (SKData character = sideView.Encode(SKEncodedImageFormat.Png, 100))
+            {
+                File.WriteAllBytes(characterPath, character.ToArray());
+            }
+
+            workspace.LoadRawImage(characterPath);
             workspace.SetBakedWalkSheet(bakeResult);
             CharacterPackExportResult exportResult = workspace.ExportPack(
                 "walk-cat",

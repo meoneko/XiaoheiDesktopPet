@@ -198,6 +198,24 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void The_wardrobe_follows_the_cat_on_screen_when_its_pack_changes_or_goes_away()
+    {
+        _store.Update(settings => settings with { SkinId = "pack" });
+        _skins.Add(new PetSkin { Id = "pack", Name = "Gói mới" });
+        using SettingsViewModel viewModel = OpenViewModel();
+        int catChanges = 0;
+        viewModel.Wardrobe.CatChanged += () => catChanges++;
+
+        _skins[2] = new PetSkin { Id = "pack", Name = "Tên khác" };
+        viewModel.RefreshSkins();
+        Assert.Equal(1, catChanges);
+
+        _skins.RemoveAt(2);
+        viewModel.RefreshSkins();
+        Assert.Equal(2, catChanges);
+    }
+
+    [Fact]
     public void A_pack_file_edit_that_leaves_the_list_alone_does_not_rebuild_it()
     {
         using SettingsViewModel viewModel = OpenViewModel();
