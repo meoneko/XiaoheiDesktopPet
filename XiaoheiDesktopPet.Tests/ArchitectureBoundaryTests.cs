@@ -44,6 +44,8 @@ public sealed class ArchitectureBoundaryTests
 
         string[] referencing = Directory
             .EnumerateFiles(repoRoot, "*.csproj", SearchOption.AllDirectories)
+            // Git worktrees under .claude hold copies of every project.
+            .Where(path => !Path.GetRelativePath(repoRoot, path).StartsWith('.'))
             .Where(path => XDocument.Load(path).Descendants("PackageReference").Any(reference =>
                 ((string?)reference.Attribute("Include") ?? string.Empty)
                     .StartsWith("Microsoft.Web.WebView2", StringComparison.OrdinalIgnoreCase)))
