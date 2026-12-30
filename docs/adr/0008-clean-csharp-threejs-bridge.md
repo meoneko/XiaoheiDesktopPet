@@ -4,7 +4,7 @@ status: accepted
 
 # Clean C# Host Bridge Over Tauri Shim
 
-The **Desk Stage** uses a dedicated TypeScript entry point (`DeskStage/src/deskMain.ts`) on top of the KuroCat engine and **Desk Activity** modules, communicating directly with C# via WebView2 `postMessage` and receiving all configuration from the C#-owned **Settings Store**. KuroCat source is vendored **as one cluster pinned to a single commit** (`b83b31b5febfc896e3abeb7834d82e9778f7d6a6`, v5.2.7), with our changes kept as a short, listed patch set.
+The **Desk Stage** uses a dedicated TypeScript entry point (`src/DeskStage.Web/src/deskMain.ts`) on top of the KuroCat engine and **Desk Activity** modules, communicating directly with C# via WebView2 `postMessage` and receiving all configuration from the C#-owned **Settings Store**. KuroCat source is vendored **as one cluster pinned to a single commit** (`b83b31b5febfc896e3abeb7834d82e9778f7d6a6`, v5.2.7), with our changes kept as a short, listed patch set.
 
 ## Considered Options
 

@@ -6,5 +6,5 @@ obj/
 .scratch/
 Assets/Characters/**/*.png
 StudioProjects/
-DeskStage/node_modules/
-DeskStage/dist/
+src/DeskStage.Web/node_modules/
+src/DeskStage.Web/dist/

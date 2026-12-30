@@ -161,10 +161,12 @@ public partial class MainWindow : Window
             AppContext.BaseDirectory
         };
 
+        // From src/<project>/bin/<configuration>/<framework>/win-x64/publish up to the root of the repository.
+        const int maxSearchDepth = 8;
         foreach (string root in candidateRoots)
         {
             var current = new DirectoryInfo(root);
-            for (int depth = 0; (current is not null) && (depth < 6); depth++)
+            for (int depth = 0; (current is not null) && (depth < maxSearchDepth); depth++)
             {
                 string candidate = Path.Combine(current.FullName, "Assets", "Characters");
                 if (Directory.Exists(candidate))

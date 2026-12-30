@@ -63,8 +63,8 @@ public static class SpritePackLoader
         return new CharacterPackManager(charactersRoot);
     }
 
-    private const int MaxWorkspaceSearchDepth = 6;
-    private const string DesktopPetProjectFileName = "XiaoheiDesktopPet.csproj";
+    // From src/<project>/bin/<configuration>/<framework>/win-x64/publish up to the root of the repository.
+    private const int MaxWorkspaceSearchDepth = 8;
     private const string SolutionFileName = "XiaoheiDesktopPet.sln";
 
     public static string ResolveDefaultCharactersRoot(string baseDirectory, string currentDirectory)
@@ -103,8 +103,7 @@ public static class SpritePackLoader
         DirectoryInfo? current = new DirectoryInfo(startDirectory);
         for (int depth = 0; (depth < MaxWorkspaceSearchDepth) && (current != null); depth++)
         {
-            bool isRepoRoot = File.Exists(Path.Combine(current.FullName, DesktopPetProjectFileName))
-                || File.Exists(Path.Combine(current.FullName, SolutionFileName));
+            bool isRepoRoot = File.Exists(Path.Combine(current.FullName, SolutionFileName));
             if (isRepoRoot)
             {
                 string candidate = Path.Combine(current.FullName, "Assets", "Characters");

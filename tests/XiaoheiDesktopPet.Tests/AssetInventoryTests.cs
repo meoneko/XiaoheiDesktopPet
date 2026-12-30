@@ -13,20 +13,20 @@ public sealed class AssetInventoryTests
 {
     private static readonly string[] ShippedProjects =
     {
-        "XiaoheiDesktopPet.csproj",
-        "XiaoheiDesktopPet.Contracts/XiaoheiDesktopPet.Contracts.csproj",
-        "XiaoheiDesktopPet.DeskStage/XiaoheiDesktopPet.DeskStage.csproj",
-        "XiaoheiPetStudio/XiaoheiPetStudio.csproj",
-        "XiaoheiPetStudio.Core/XiaoheiPetStudio.Core.csproj",
-        "XiaoheiPetStudio.Host/XiaoheiPetStudio.Host.csproj"
+        "src/XiaoheiDesktopPet/XiaoheiDesktopPet.csproj",
+        "src/XiaoheiDesktopPet.Contracts/XiaoheiDesktopPet.Contracts.csproj",
+        "src/XiaoheiDesktopPet.DeskStage/XiaoheiDesktopPet.DeskStage.csproj",
+        "src/XiaoheiPetStudio/XiaoheiPetStudio.csproj",
+        "src/XiaoheiPetStudio.Core/XiaoheiPetStudio.Core.csproj",
+        "src/XiaoheiPetStudio.Host/XiaoheiPetStudio.Host.csproj"
     };
 
     [Fact]
     public void Every_source_of_bundled_content_has_a_row_in_the_inventory()
     {
-        string[] files = new[] { "Assets", "DeskStage/src", "DeskStage/kurocat/src" }
+        string[] files = new[] { "Assets", "src/DeskStage.Web/src", "src/DeskStage.Web/kurocat/src" }
             .SelectMany(DeskStageFiles.Under)
-            .Append("DeskStage/index.html")
+            .Append("src/DeskStage.Web/index.html")
             .ToArray();
 
         AssertListed(files);
@@ -35,7 +35,7 @@ public sealed class AssetInventoryTests
     [Fact]
     public void Every_bundled_package_has_a_row_and_a_notice()
     {
-        using JsonDocument page = JsonDocument.Parse(Read("DeskStage/package.json"));
+        using JsonDocument page = JsonDocument.Parse(Read("src/DeskStage.Web/package.json"));
         string[] npm = page.RootElement.GetProperty("dependencies").EnumerateObject()
             .Select(package => package.Name)
             .ToArray();
@@ -60,7 +60,7 @@ public sealed class AssetInventoryTests
     [BuiltPageFact]
     public void Every_built_file_has_a_row_in_the_inventory()
     {
-        AssertListed(DeskStageFiles.Under("DeskStage/dist"));
+        AssertListed(DeskStageFiles.Under("src/DeskStage.Web/dist"));
     }
 
     // A row starts with its files in backticks; * stands for part of a name and ** for any folders.

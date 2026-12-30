@@ -52,7 +52,7 @@ public sealed class DeskStagePageTests
     public void The_page_carries_the_content_security_policy_of_the_spec()
     {
         string page = File.ReadAllText(
-            Path.Combine(RepositoryPathLocator.FindRepoRoot(), "DeskStage", "index.html"));
+            Path.Combine(RepositoryPathLocator.FindRepoRoot(), "src", "DeskStage.Web", "index.html"));
 
         Assert.Contains($"<meta http-equiv=\"Content-Security-Policy\" content=\"{Policy}\"", page);
     }

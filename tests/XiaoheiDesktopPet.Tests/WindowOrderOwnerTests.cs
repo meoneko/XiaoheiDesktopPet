@@ -10,16 +10,16 @@ namespace XiaoheiDesktopPet.Tests;
 public sealed class WindowOrderOwnerTests
 {
     [Theory]
-    [InlineData(@"(?<!IDesktopStage)\.KeepOnTop\(", "Services/GameGuard.cs")]
-    [InlineData(@"Win32Interop\.EnsureAboveTaskbar\(", "MainWindow.cs")]
-    [InlineData(@"Win32Interop\.KeepDeskStageOnTop\(", "Program.cs")]
+    [InlineData(@"(?<!IDesktopStage)\.KeepOnTop\(", "XiaoheiDesktopPet/Services/GameGuard.cs")]
+    [InlineData(@"Win32Interop\.EnsureAboveTaskbar\(", "XiaoheiDesktopPet/MainWindow.cs")]
+    [InlineData(@"Win32Interop\.KeepDeskStageOnTop\(", "XiaoheiDesktopPet/Program.cs")]
     public void Window_order_has_one_way_in(string call, string onlyCaller)
     {
-        string root = RepositoryPathLocator.FindRepoRoot();
-        string[] folders = { "Controls", "Engine", "Models", "Services", "UI", "XiaoheiDesktopPet.DeskStage" };
+        string root = Path.Combine(RepositoryPathLocator.FindRepoRoot(), "src");
+        string[] projects = { "XiaoheiDesktopPet", "XiaoheiDesktopPet.DeskStage" };
 
-        string[] callers = Directory.GetFiles(root, "*.cs")
-            .Concat(folders.SelectMany(folder => Directory.GetFiles(Path.Combine(root, folder), "*.cs")))
+        string[] callers = projects
+            .SelectMany(project => Directory.GetFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), call)
                 .Select(_ => Path.GetRelativePath(root, file).Replace('\\', '/')))
             .Distinct()
@@ -31,7 +31,7 @@ public sealed class WindowOrderOwnerTests
     [Fact]
     public void The_desk_stage_window_never_raises_itself()
     {
-        string folder = Path.Combine(RepositoryPathLocator.FindRepoRoot(), "XiaoheiDesktopPet.DeskStage");
+        string folder = Path.Combine(RepositoryPathLocator.FindRepoRoot(), "src", "XiaoheiDesktopPet.DeskStage");
 
         Assert.All(
             Directory.GetFiles(folder, "*.cs"),

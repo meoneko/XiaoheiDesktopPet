@@ -22,11 +22,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\XiaoheiDesktopPet.Contracts\XiaoheiDesktopPet.Contracts.csproj" />
-    <ProjectReference Include="..\XiaoheiPetStudio.Core\XiaoheiPetStudio.Core.csproj" />
-    <ProjectReference Include="..\XiaoheiPetStudio\XiaoheiPetStudio.csproj" />
-    <ProjectReference Include="..\XiaoheiPetStudio.Host\XiaoheiPetStudio.Host.csproj" />
-    <ProjectReference Include="..\XiaoheiDesktopPet.csproj" />
+    <ProjectReference Include="..\..\src\XiaoheiDesktopPet.Contracts\XiaoheiDesktopPet.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\XiaoheiPetStudio.Core\XiaoheiPetStudio.Core.csproj" />
+    <ProjectReference Include="..\..\src\XiaoheiPetStudio\XiaoheiPetStudio.csproj" />
+    <ProjectReference Include="..\..\src\XiaoheiPetStudio.Host\XiaoheiPetStudio.Host.csproj" />
+    <ProjectReference Include="..\..\src\XiaoheiDesktopPet\XiaoheiDesktopPet.csproj" />
   </ItemGroup>
 
 </Project>

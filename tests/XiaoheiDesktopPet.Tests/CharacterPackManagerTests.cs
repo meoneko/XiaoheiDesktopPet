@@ -391,16 +391,18 @@ public sealed class CharacterPackManagerTests : IDisposable
         Assert.True(registry.Skins.Count >= PetSkin.BuiltInSkins.Count);
     }
 
-    [Fact]
-    public void SpritePackLoader_prefers_workspace_assets_over_bin_output_copy_for_live_hot_reload()
+    [Theory]
+    [InlineData("bin/Debug/net10.0-windows")]
+    [InlineData("bin/Release/net10.0-windows/win-x64/publish")]
+    public void SpritePackLoader_prefers_workspace_assets_over_bin_output_copy_for_live_hot_reload(string output)
     {
         string workspaceRoot = Path.Combine(_tempRoot, "dev_repo");
         string workspaceChars = Path.Combine(workspaceRoot, "Assets", "Characters");
-        string binDir = Path.Combine(workspaceRoot, "bin", "Debug", "net10.0-windows");
+        string binDir = Path.Combine(workspaceRoot, "src", "XiaoheiDesktopPet", output);
         string binChars = Path.Combine(binDir, "Assets", "Characters");
         Directory.CreateDirectory(workspaceChars);
         Directory.CreateDirectory(binChars);
-        File.WriteAllText(Path.Combine(workspaceRoot, "XiaoheiDesktopPet.csproj"), "<Project />");
+        File.WriteAllText(Path.Combine(workspaceRoot, "XiaoheiDesktopPet.sln"), string.Empty);
 
         string resolvedDev = SpritePackLoader.ResolveDefaultCharactersRoot(binDir, binDir);
         Assert.Equal(Path.GetFullPath(workspaceChars), Path.GetFullPath(resolvedDev));

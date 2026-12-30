@@ -9,7 +9,7 @@ internal static class DeskStageFiles
 {
     public static string Root => RepositoryPathLocator.FindRepoRoot();
 
-    public static string Built => Path.Combine(Root, "DeskStage", "dist");
+    public static string Built => Path.Combine(Root, "src", "DeskStage.Web", "dist");
 
     // Relative to the repository, with forward slashes.
     public static IEnumerable<string> Under(string folder) => Directory

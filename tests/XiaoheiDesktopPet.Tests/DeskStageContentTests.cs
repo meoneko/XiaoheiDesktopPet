@@ -24,19 +24,19 @@ public sealed class DeskStageContentTests
     [Fact]
     public void The_page_sources_hold_nothing_that_must_not_be_bundled()
     {
-        string[] files = DeskStageFiles.Under("DeskStage")
-            .Where(file => !file.StartsWith("DeskStage/dist/", StringComparison.Ordinal))
+        string[] files = DeskStageFiles.Under("src/DeskStage.Web")
+            .Where(file => !file.StartsWith("src/DeskStage.Web/dist/", StringComparison.Ordinal))
             .Where(file => !file.EndsWith(".md", StringComparison.Ordinal))
             .ToArray();
 
-        Assert.Contains("DeskStage/kurocat/src/catEngine3d.ts", files);
+        Assert.Contains("src/DeskStage.Web/kurocat/src/catEngine3d.ts", files);
         AssertClean(files, text => Comments.Replace(text, string.Empty));
     }
 
     [BuiltPageFact]
     public void The_built_page_holds_nothing_that_must_not_be_bundled()
     {
-        AssertClean(DeskStageFiles.Under("DeskStage/dist").ToArray(), text => text);
+        AssertClean(DeskStageFiles.Under("src/DeskStage.Web/dist").ToArray(), text => text);
     }
 
     private static void AssertClean(IReadOnlyCollection<string> files, Func<string, string> withoutComments)

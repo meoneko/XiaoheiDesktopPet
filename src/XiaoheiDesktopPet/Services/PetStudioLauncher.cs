@@ -12,6 +12,9 @@ public sealed class PetStudioLauncher
     private const string StudioExecutableName = "XiaoheiPetStudio.exe";
     private const string StudioTargetFramework = "net10.0-windows";
 
+    // From XiaoheiDesktopPet/bin/<configuration>/<framework>/win-x64 up to the folder that holds both projects.
+    private const int MaxSiblingSearchDepth = 6;
+
     private readonly IStudioStarter _studioStarter;
     private readonly string _baseDirectory;
 
@@ -29,9 +32,9 @@ public sealed class PetStudioLauncher
             return directPath;
         }
 
-        // Support running from bin/<Config>/net10.0-windows alongside a sibling XiaoheiPetStudio project build.
+        // Support running from XiaoheiDesktopPet/bin/<Config>/net10.0-windows alongside a sibling XiaoheiPetStudio project build.
         DirectoryInfo? dir = new DirectoryInfo(_baseDirectory);
-        for (int depth = 0; (depth < 5) && (dir != null); depth++)
+        for (int depth = 0; (depth < MaxSiblingSearchDepth) && (dir != null); depth++)
         {
             string debugCandidate = Path.Combine(
                 dir.FullName,

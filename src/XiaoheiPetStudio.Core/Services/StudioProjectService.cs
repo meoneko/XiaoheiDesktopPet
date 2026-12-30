@@ -25,7 +25,8 @@ public sealed class StudioProjectService
     public const string WalkSourceFileName = "walk-source.png";
     public const string BakedWalkSheetFileName = "walk-sheet-baked.png";
 
-    private const int MaxDirectorySearchDepth = 6;
+    // From src/<project>/bin/<configuration>/<framework>/win-x64/publish up to the root of the repository.
+    private const int MaxDirectorySearchDepth = 8;
     private const string AssetsFolderName = "Assets";
     private const string CharactersFolderName = "Characters";
     private const string CharactersPathSegment = "/Assets/Characters";
