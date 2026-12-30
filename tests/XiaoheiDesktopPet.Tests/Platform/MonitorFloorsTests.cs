@@ -3,7 +3,6 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using XiaoheiDesktopPet.Platform;
-using XiaoheiDesktopPet.World;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;

@@ -5,7 +5,6 @@ using System.Linq;
 using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Runtime;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;
@@ -444,6 +443,7 @@ public sealed class StageModeTests : IDisposable
             new FakeFocusSource { AnswersAtOnce = false },
             _clock,
             new FakePackWatcher(),
+            TestSkins.Create(),
             OpenStore(),
             new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()),
             _time,

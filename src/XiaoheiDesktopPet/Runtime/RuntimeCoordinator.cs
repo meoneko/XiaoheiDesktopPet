@@ -59,6 +59,7 @@ public sealed class RuntimeCoordinator
         IFocusSource focus,
         IFrameClock clock,
         ICharacterPackWatcher packWatcher,
+        CharacterSkinRegistry skins,
         SettingsStore settings,
         ProgressStore progress,
         TimeProvider time,
@@ -96,9 +97,9 @@ public sealed class RuntimeCoordinator
         Settings = settings;
         Progress = progress;
         Typing = new TypingProgress(progress, time);
-        World = new PetWorld(settings.Current.MiniCount)
+        World = new PetWorld(skins, settings.Current.MiniCount)
         {
-            CurrentSkinIndex = SkinIndexOf(settings.Current.SkinId),
+            CurrentSkinIndex = SkinIndexOf(skins, settings.Current.SkinId),
             Sound = sound
         };
         World.Sound.Apply(settings.Current);
@@ -232,7 +233,7 @@ public sealed class RuntimeCoordinator
     public void LaunchPetStudio()
     {
         string activePackDir = Path.Combine(
-            SpritePackLoader.Manager.CharactersRootDirectory,
+            World.SkinRegistry.Packs.CharactersRootDirectory,
             World.CurrentSkin.Id);
         StudioLaunchResult result = _studioLauncher.Launch(activePackDir);
         string message = result.Succeeded
@@ -246,7 +247,7 @@ public sealed class RuntimeCoordinator
     {
         if (current.SkinId != previous.SkinId)
         {
-            World.SelectSkin(SkinIndexOf(current.SkinId));
+            World.SelectSkin(SkinIndexOf(World.SkinRegistry, current.SkinId));
         }
 
         if (current.MiniCount != previous.MiniCount)
@@ -343,9 +344,9 @@ public sealed class RuntimeCoordinator
     }
 
     // A skin that is gone shows the default; the saved id is kept, so it returns with its pack.
-    private static int SkinIndexOf(string skinId)
+    private static int SkinIndexOf(CharacterSkinRegistry registry, string skinId)
     {
-        IReadOnlyList<PetSkin> skins = SpritePackLoader.Skins;
+        IReadOnlyList<PetSkin> skins = registry.Skins;
         for (int index = 0; index < skins.Count; index++)
         {
             if (string.Equals(skins[index].Id, skinId, StringComparison.OrdinalIgnoreCase))
@@ -486,8 +487,8 @@ public sealed class RuntimeCoordinator
     {
         _postToUiThread(() =>
         {
-            SpritePackLoader.RefreshSkins();
-            World.CurrentSkinIndex = SkinIndexOf(Settings.Current.SkinId);
+            World.SkinRegistry.Refresh();
+            World.CurrentSkinIndex = SkinIndexOf(World.SkinRegistry, Settings.Current.SkinId);
             _stages.RefreshSkin();
             SkinsChanged?.Invoke();
         });

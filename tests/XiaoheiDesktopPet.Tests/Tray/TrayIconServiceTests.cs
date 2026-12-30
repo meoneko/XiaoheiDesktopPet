@@ -1,10 +1,8 @@
 using System;
 using System.Linq;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using XiaoheiDesktopPet.Theme;
 using XiaoheiDesktopPet.Tray;
-using XiaoheiDesktopPet.World;
 using Xunit;
 using Drawing = System.Drawing;
 using WinForms = System.Windows.Forms;
@@ -19,7 +17,7 @@ public sealed class TrayIconServiceTests
     {
         using var dir = new TemporaryDirectory();
         var settings = new SettingsStore(dir.Path, new ManualDebounceScheduler());
-        var world = new PetWorld(settings.Current.MiniCount);
+        var world = TestSkins.World(settings.Current.MiniCount);
 
         using var withStudio = new TrayIconService(
             world,
@@ -55,7 +53,7 @@ public sealed class TrayIconServiceTests
     {
         using var dir = new TemporaryDirectory();
         var settings = new SettingsStore(dir.Path, new ManualDebounceScheduler());
-        var world = new PetWorld(settings.Current.MiniCount);
+        var world = TestSkins.World(settings.Current.MiniCount);
 
         using var tray = new TrayIconService(
             world,
@@ -80,7 +78,7 @@ public sealed class TrayIconServiceTests
     {
         using var dir = new TemporaryDirectory();
         var settings = new SettingsStore(dir.Path, new ManualDebounceScheduler());
-        var world = new PetWorld(settings.Current.MiniCount);
+        var world = TestSkins.World(settings.Current.MiniCount);
         bool isVisible = true;
 
         using var tray = new TrayIconService(
@@ -117,7 +115,7 @@ public sealed class TrayIconServiceTests
     {
         using var dir = new TemporaryDirectory();
         var settings = new SettingsStore(dir.Path, new ManualDebounceScheduler());
-        var world = new PetWorld(settings.Current.MiniCount);
+        var world = TestSkins.World(settings.Current.MiniCount);
 
         using var tray = new TrayIconService(
             world,
@@ -153,7 +151,7 @@ public sealed class TrayIconServiceTests
     {
         using var dir = new TemporaryDirectory();
         var settings = new SettingsStore(dir.Path, new ManualDebounceScheduler());
-        var world = new PetWorld(settings.Current.MiniCount);
+        var world = TestSkins.World(settings.Current.MiniCount);
 
         using var tray = new TrayIconService(
             world,
@@ -217,7 +215,7 @@ public sealed class TrayIconServiceTests
     {
         using var dir = new TemporaryDirectory();
         var settings = new SettingsStore(dir.Path, new ManualDebounceScheduler());
-        var world = new PetWorld(settings.Current.MiniCount);
+        var world = TestSkins.World(settings.Current.MiniCount);
 
         using var tray = new TrayIconService(
             world,

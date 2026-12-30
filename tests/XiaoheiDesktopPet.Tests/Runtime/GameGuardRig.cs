@@ -35,6 +35,7 @@ internal sealed class GameGuardRig : IDisposable
             new FakeFocusSource { AnswersAtOnce = false },
             Clock,
             new FakePackWatcher(),
+            TestSkins.Create(),
             new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler()),
             new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()),
             new FakeTimeProvider(),

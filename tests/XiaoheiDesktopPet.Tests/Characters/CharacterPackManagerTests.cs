@@ -393,7 +393,7 @@ public sealed class CharacterPackManagerTests : IDisposable
     [Theory]
     [InlineData("bin/Debug/net10.0-windows")]
     [InlineData("bin/Release/net10.0-windows/win-x64/publish")]
-    public void SpritePackLoader_prefers_workspace_assets_over_bin_output_copy_for_live_hot_reload(string output)
+    public void The_characters_folder_prefers_workspace_assets_over_bin_output_copy_for_live_hot_reload(string output)
     {
         string workspaceRoot = Path.Combine(_tempRoot, "dev_repo");
         string workspaceChars = Path.Combine(workspaceRoot, "Assets", "Characters");
@@ -403,14 +403,14 @@ public sealed class CharacterPackManagerTests : IDisposable
         Directory.CreateDirectory(binChars);
         File.WriteAllText(Path.Combine(workspaceRoot, "XiaoheiDesktopPet.sln"), string.Empty);
 
-        string resolvedDev = SpritePackLoader.ResolveDefaultCharactersRoot(binDir, binDir);
+        string resolvedDev = CharactersFolder.Resolve(binDir, binDir);
         Assert.Equal(Path.GetFullPath(workspaceChars), Path.GetFullPath(resolvedDev));
 
         string standaloneDir = Path.Combine(_tempRoot, "published_app");
         string standaloneChars = Path.Combine(standaloneDir, "Assets", "Characters");
         Directory.CreateDirectory(standaloneChars);
 
-        string resolvedStandalone = SpritePackLoader.ResolveDefaultCharactersRoot(standaloneDir, _tempRoot);
+        string resolvedStandalone = CharactersFolder.Resolve(standaloneDir, _tempRoot);
         Assert.Equal(Path.GetFullPath(standaloneChars), Path.GetFullPath(resolvedStandalone));
     }
 }

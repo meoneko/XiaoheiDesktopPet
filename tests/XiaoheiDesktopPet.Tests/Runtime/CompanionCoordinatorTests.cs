@@ -177,6 +177,7 @@ public sealed class CompanionCoordinatorTests : IDisposable
             (IFocusSource?)ports ?? new FakeFocusSource(),
             _clock,
             new FakePackWatcher(),
+            TestSkins.Create(),
             new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler()),
             new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()),
             new FakeTimeProvider(),

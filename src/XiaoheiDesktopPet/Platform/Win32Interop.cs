@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Interop;
-using XiaoheiDesktopPet.World;
 using WinForms = System.Windows.Forms;
 
 namespace XiaoheiDesktopPet.Platform;

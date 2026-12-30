@@ -4,7 +4,6 @@ using System.Linq;
 using XiaoheiDesktopPet.Input;
 using XiaoheiDesktopPet.Runtime;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using XiaoheiDesktopPet.World;
 using Xunit;
 
@@ -313,6 +312,7 @@ public sealed class InputLevelTests : IDisposable
             new FakeFocusSource(),
             _clock,
             new FakePackWatcher(),
+            TestSkins.Create(),
             new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler()),
             new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()),
             new FakeTimeProvider(),

@@ -11,7 +11,7 @@ public sealed class CompanionHighlightTests
 {
     private readonly CompanionSessions _sessions = new();
     private readonly CompanionStack _stack;
-    private readonly PetWorld _world = new();
+    private readonly PetWorld _world = TestSkins.World();
     private double _now = 100;
 
     public CompanionHighlightTests()

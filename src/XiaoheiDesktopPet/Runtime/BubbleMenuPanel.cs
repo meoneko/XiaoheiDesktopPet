@@ -4,7 +4,6 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using XiaoheiDesktopPet.Theme;
 using XiaoheiDesktopPet.World;
 using static XiaoheiDesktopPet.Theme.VectorIcons;
@@ -491,10 +490,10 @@ public sealed class BubbleMenuPanel : Canvas
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        for (int i = 0; i < SpritePackLoader.Skins.Count; i++)
+        for (int i = 0; i < _world.SkinRegistry.Skins.Count; i++)
         {
             int idx = i;
-            var s = SpritePackLoader.Skins[i];
+            var s = _world.SkinRegistry.Skins[i];
             swatches.Children.Add(CreateSkinSwatchDot(s, idx == _world.CurrentSkinIndex, () => SelectSkin(s)));
         }
 
@@ -728,10 +727,10 @@ public sealed class BubbleMenuPanel : Canvas
                 break;
 
             case WheelSubArc.Skins:
-                for (int i = 0; i < SpritePackLoader.Skins.Count; i++)
+                for (int i = 0; i < _world.SkinRegistry.Skins.Count; i++)
                 {
                     int idx = i;
-                    var s = SpritePackLoader.Skins[i];
+                    var s = _world.SkinRegistry.Skins[i];
                     row.Children.Add(CreateSkinSwatchDot(
                         s, idx == _world.CurrentSkinIndex, () => SelectSkin(s), size: 22));
                 }

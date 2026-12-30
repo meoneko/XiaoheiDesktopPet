@@ -542,6 +542,7 @@ public sealed class RuntimeCoordinatorTests : IDisposable
             new FakeFocusSource { AnswersAtOnce = false },
             _clock,
             _packs,
+            TestSkins.Create(),
             settings,
             new ProgressStore(_dataRoot.Path, _progressScheduler),
             _time,

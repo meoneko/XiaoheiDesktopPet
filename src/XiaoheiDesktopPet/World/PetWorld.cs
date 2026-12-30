@@ -56,7 +56,8 @@ public sealed class PetWorld
 
     // Appearance & configuration
     public int CurrentSkinIndex { get; internal set; }
-    public PetSkin CurrentSkin => SpritePackLoader.GetSkinAt(CurrentSkinIndex);
+    public CharacterSkinRegistry SkinRegistry { get; }
+    public PetSkin CurrentSkin => SkinRegistry.GetSkinAt(CurrentSkinIndex);
     public FormationMode CurrentFormation { get; private set; } = FormationMode.TowerStack;
     public int MiniBlobCount => _pets.Count(p => p.Kind == PetKind.MiniBlob);
 
@@ -74,17 +75,15 @@ public sealed class PetWorld
     public int BowlingPinsKnocked { get; private set; }
     public event Action? StateChanged;
 
-    public PetWorld(int miniCount = PetSettings.DefaultMiniCount)
+    public PetWorld(CharacterSkinRegistry skins, int miniCount = PetSettings.DefaultMiniCount)
     {
+        SkinRegistry = skins;
         _walkController = new TaskbarWalkController(_rng);
-        _walkSheetConfigProvider = static skinId => SpritePackLoader.GetPack(skinId)?.Animation?.WalkSheet;
+        _walkSheetConfigProvider = skinId => skins.GetPack(skinId)?.Animation?.WalkSheet;
         InitializeEntities(miniCount);
     }
 
-    public void SetWalkSheetConfigProvider(Func<string, WalkSheetConfig?>? provider)
-    {
-        _walkSheetConfigProvider = provider ?? (static skinId => SpritePackLoader.GetPack(skinId)?.Animation?.WalkSheet);
-    }
+    public void SetWalkSheetConfigProvider(Func<string, WalkSheetConfig?> provider) => _walkSheetConfigProvider = provider;
 
     public MonitorFloorBand GetMonitorBandAt(double x, double y) => _monitorBands.Count == 0
         ? new MonitorFloorBand(0, StageWidth, 0, FloorY, true)
@@ -218,7 +217,7 @@ public sealed class PetWorld
 
     public void SelectSkin(int index)
     {
-        CurrentSkinIndex = SpritePackLoader.NormalizeSkinIndex(index);
+        CurrentSkinIndex = SkinRegistry.NormalizeSkinIndex(index);
 
         foreach (var pet in _pets)
         {

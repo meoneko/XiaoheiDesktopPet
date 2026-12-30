@@ -359,7 +359,7 @@ public sealed class TaskbarRootMotionHybridTests : IDisposable
         Assert.Equal(0.0, legacyPet.RotationDeg, precision: 6);
 
         // PetWorld integration with injected WalkSheetConfig
-        var world = new PetWorld();
+        var world = TestSkins.World();
         world.SetWalkSheetConfigProvider(_ => new WalkSheetConfig
         {
             FrameCount = 12,

@@ -3,7 +3,6 @@ using System.Linq;
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using Xunit;
 using WinForms = System.Windows.Forms;
 

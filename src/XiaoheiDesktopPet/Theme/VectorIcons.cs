@@ -1,3 +1,5 @@
+using XiaoheiDesktopPet.World;
+
 namespace XiaoheiDesktopPet.Theme;
 
 public static class VectorIcons

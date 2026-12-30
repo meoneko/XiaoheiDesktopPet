@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media;
-using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.World;
 using Xunit;
 
@@ -53,8 +52,8 @@ public sealed class EyeCoverTests
 
     private static PetWorld WorldWith(string skinId, PetState state, double facing)
     {
-        var world = new PetWorld();
-        int index = SpritePackLoader.Skins.ToList().FindIndex(skin => skin.Id == skinId);
+        var world = TestSkins.World();
+        int index = world.SkinRegistry.Skins.ToList().FindIndex(skin => skin.Id == skinId);
         Assert.True(index >= 0, skinId);
         world.SelectSkin(index);
         foreach (PetEntity pet in world.Pets)

@@ -4,7 +4,6 @@ using System.Linq;
 using XiaoheiDesktopPet.Input;
 using XiaoheiDesktopPet.Runtime;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.SettingsUi;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;
@@ -390,6 +389,7 @@ public sealed class PasswordFieldTests : IDisposable
             _focus,
             _clock,
             new FakePackWatcher(),
+            TestSkins.Create(),
             new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler()),
             new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler()),
             _time,

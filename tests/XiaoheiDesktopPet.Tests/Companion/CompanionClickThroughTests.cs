@@ -6,7 +6,6 @@ using System.Windows.Interop;
 using XiaoheiDesktopPet.Companion;
 using XiaoheiDesktopPet.Runtime;
 using XiaoheiDesktopPet.Settings;
-using XiaoheiDesktopPet.World;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;
@@ -33,7 +32,7 @@ public sealed class CompanionClickThroughTests
         StaThread.Run(() =>
         {
             using var settings = new SettingsStore(dataRoot.Path, new ManualDebounceScheduler());
-            var window = new MainWindow(new PetWorld(), settings, () => { }, hub);
+            var window = new MainWindow(TestSkins.World(), settings, () => { }, hub);
             IDesktopStage stage = window;
             try
             {

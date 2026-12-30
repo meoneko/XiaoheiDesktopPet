@@ -18,7 +18,7 @@ public sealed class CompanionNoteViewTests
     private readonly CompanionSessions _sessions = new();
     private readonly CompanionStack _stack = new();
     private readonly CompanionCues _cues = new();
-    private readonly PetWorld _world = new();
+    private readonly PetWorld _world = TestSkins.World();
     private double _now;
 
     public CompanionNoteViewTests()
