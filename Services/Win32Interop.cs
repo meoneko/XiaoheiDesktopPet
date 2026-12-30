@@ -250,102 +250,26 @@ public static class Win32Interop
         bool walkInsideTaskbar,
         bool spanAllScreens)
     {
-        var source = PresentationSource.FromVisual(window);
-        Matrix? transform = source?.CompositionTarget?.TransformFromDevice;
+        WinForms.Screen primaryScreen = WinForms.Screen.PrimaryScreen ?? WinForms.Screen.AllScreens[0];
+        WinForms.Screen[] screens = spanAllScreens ? WinForms.Screen.AllScreens : new[] { primaryScreen };
+        MonitorArea[] monitors = screens
+            .Select(screen => new MonitorArea(ToRect(screen.Bounds), ToRect(screen.WorkingArea), screen.Primary))
+            .ToArray();
 
-        Point ToWindowDip(double devX, double devY)
-        {
-            Point dip = transform.HasValue
-                ? transform.Value.Transform(new Point(devX, devY))
-                : new Point(devX, devY);
-            return new Point(dip.X - window.Left, dip.Y - window.Top);
-        }
-
-        var screens = spanAllScreens
-            ? WinForms.Screen.AllScreens
-            : new[] { WinForms.Screen.PrimaryScreen ?? WinForms.Screen.AllScreens[0] };
-
-        // Check actual Shell_TrayWnd bounds for the primary screen when available
         IntPtr trayHwnd = FindWindow("Shell_TrayWnd", null);
-        RECT primaryTrayPx = default;
-        bool hasPrimaryTrayRect = trayHwnd != IntPtr.Zero
-                                  && GetWindowRect(trayHwnd, out primaryTrayPx)
-                                  && primaryTrayPx.Right > primaryTrayPx.Left
-                                  && primaryTrayPx.Bottom > primaryTrayPx.Top;
-        RECT trayPx = primaryTrayPx;
-
-        var bands = new List<MonitorFloorBand>(screens.Length);
-        double primaryFloorY = Math.Max(120, window.Height - 2.0);
-
-        foreach (var screen in screens)
+        Rect? taskbarPixels = null;
+        if ((trayHwnd != IntPtr.Zero)
+            && GetWindowRect(trayHwnd, out RECT tray)
+            && (tray.Right > tray.Left)
+            && (tray.Bottom > tray.Top))
         {
-            var b = screen.Bounds;
-            var w = screen.WorkingArea;
-
-            Point bTL = ToWindowDip(b.Left, b.Top);
-            Point bBR = ToWindowDip(b.Right, b.Bottom);
-            Point wBR = ToWindowDip(w.Right, w.Bottom);
-
-            double taskbarTop = wBR.Y < bBR.Y - 4.0 ? wBR.Y : bBR.Y - 40.0;
-            double taskbarBottom = bBR.Y;
-
-            if (screen.Primary && hasPrimaryTrayRect)
-            {
-                Point tTL = ToWindowDip(trayPx.Left, trayPx.Top);
-                Point tBR = ToWindowDip(trayPx.Right, trayPx.Bottom);
-                taskbarTop = tTL.Y;
-                taskbarBottom = tBR.Y;
-            }
-
-            double floorY = walkInsideTaskbar
-                ? Math.Clamp(taskbarBottom - 2.0, bTL.Y + 120.0, window.Height - 2.0)
-                : Math.Clamp(taskbarTop + 3.0, bTL.Y + 120.0, window.Height - 36.0);
-
-            bands.Add(new MonitorFloorBand(bTL.X, bBR.X, bTL.Y, floorY, screen.Primary));
-
-            if (screen.Primary)
-                primaryFloorY = floorY;
+            taskbarPixels = new Rect(tray.Left, tray.Top, tray.Right - tray.Left, tray.Bottom - tray.Top);
         }
 
-        if (bands.Count == 0)
-        {
-            Rect taskbar = GetTaskbarBoundsInDips(window);
-            double floorY = walkInsideTaskbar
-                ? Math.Clamp(taskbar.Bottom - window.Top - 2.0, 120, window.Height - 2.0)
-                : Math.Clamp(taskbar.Top - window.Top + 3.0, 120, window.Height - 36.0);
-            bands.Add(new MonitorFloorBand(0, window.Width, 0, floorY, true));
-            primaryFloorY = floorY;
-        }
-
-        bands.Sort((a, b) => a.Left.CompareTo(b.Left));
-        return (bands, primaryFloorY);
-    }
-
-    /// <summary>
-    /// Returns the primary Windows Taskbar rectangle converted into WPF DIPs.
-    /// Falls back to <see cref="SystemParameters.WorkArea"/> if Shell_TrayWnd is unavailable.
-    /// </summary>
-    public static Rect GetTaskbarBoundsInDips(Window window)
-    {
-        IntPtr trayHwnd = FindWindow("Shell_TrayWnd", null);
-        if (trayHwnd != IntPtr.Zero && GetWindowRect(trayHwnd, out RECT r) && r.Right > r.Left && r.Bottom > r.Top)
-        {
-            var source = PresentationSource.FromVisual(window);
-            if (source?.CompositionTarget != null)
-            {
-                var transform = source.CompositionTarget.TransformFromDevice;
-                Point tl = transform.Transform(new Point(r.Left, r.Top));
-                Point br = transform.Transform(new Point(r.Right, r.Bottom));
-                return new Rect(tl, br);
-            }
-
-            return new Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
-        }
-
-        // Fallback using WorkArea
-        Rect work = SystemParameters.WorkArea;
-        double h = Math.Max(40, SystemParameters.PrimaryScreenHeight - work.Bottom);
-        return new Rect(0, SystemParameters.PrimaryScreenHeight - h, SystemParameters.PrimaryScreenWidth, h);
+        var stage = new Rect(window.Left, window.Top, window.Width, window.Height);
+        List<MonitorFloorBand> bands = MonitorFloors.Measure(
+            monitors, taskbarPixels, DeviceToDip(window), stage, walkInsideTaskbar);
+        return (bands, bands.FirstOrDefault(band => band.IsPrimary, bands[0]).FloorY);
     }
 
     /// <summary>
@@ -356,15 +280,23 @@ public static class Win32Interop
         if (!GetCursorPos(out POINT pt))
             return new Point(window.ActualWidth / 2, window.ActualHeight / 2);
 
-        var source = PresentationSource.FromVisual(window);
-        if (source?.CompositionTarget != null)
+        Point dip = DeviceToDip(window).Transform(new Point(pt.X, pt.Y));
+        return new Point(dip.X - window.Left, dip.Y - window.Top);
+    }
+
+    private static Matrix DeviceToDip(Window window)
+    {
+        CompositionTarget? target = PresentationSource.FromVisual(window)?.CompositionTarget;
+        if (target != null)
         {
-            Point dip = source.CompositionTarget.TransformFromDevice.Transform(new Point(pt.X, pt.Y));
-            return new Point(dip.X - window.Left, dip.Y - window.Top);
+            return target.TransformFromDevice;
         }
 
-        return new Point(pt.X - window.Left, pt.Y - window.Top);
+        WinForms.Screen primary = WinForms.Screen.PrimaryScreen ?? WinForms.Screen.AllScreens[0];
+        return MonitorFloors.DeviceToDip(primary.Bounds.Width, SystemParameters.PrimaryScreenWidth);
     }
+
+    private static Rect ToRect(System.Drawing.Rectangle pixels) => new(pixels.X, pixels.Y, pixels.Width, pixels.Height);
 
     public static bool IsShiftPressed() => (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
