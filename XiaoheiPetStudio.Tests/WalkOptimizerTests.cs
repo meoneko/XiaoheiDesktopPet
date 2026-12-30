@@ -139,6 +139,36 @@ public sealed class WalkOptimizerTests : IDisposable
     }
 
     [Fact]
+    public void The_winner_is_never_worse_than_the_gait_it_started_from()
+    {
+        using SKBitmap source = CreateSyntheticQuadruped(96, 96);
+        var optimizer = new WalkOptimizerService(new WalkCycleBakerService(new ImageCleanupService()));
+        GaitProfile gait = GaitProfile.CreateDefault();
+        for (int seed = 1; seed <= 6; seed++)
+        {
+            using WalkOptimizationResult result = optimizer.Optimize(new WalkOptimizationRequest
+            {
+                SourceImage = source,
+                BaselineProfile = gait,
+                FrameCount = 8,
+                FrameWidth = 64,
+                FrameHeight = 64,
+                Seed = seed,
+                LhsSamples = 8,
+                CmaEsGenerations = 2,
+                CmaEsPopulationSize = 6,
+                TopKFinalists = 1,
+                Tier1SamplesPerCycle = 48
+            });
+
+            Assert.True(result.Winner.TotalScore <= result.Baseline.TotalScore, $"Seed {seed} made the gait worse.");
+            Assert.Single(result.TopKCandidates);
+            Assert.False(result.WinningBake.SheetBitmap.Handle == IntPtr.Zero);
+            gait = result.Winner.GaitProfile;
+        }
+    }
+
+    [Fact]
     public void Fidelity_penalty_rejects_degenerate_zero_motion_stillness()
     {
         var evaluator = new WalkObjectiveEvaluator();

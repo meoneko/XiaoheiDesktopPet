@@ -22,6 +22,7 @@ public sealed class StudioWorkspaceService : IDisposable
     private StudioWorkSnapshot? _savedWork;
     private DateTime? _manifestWriteTimeUtc;
     private SKBitmap? _rawSourceBitmap;
+    private SKRectI _characterArea;
     private SKBitmap? _cleanedPreviewBitmap;
     private SKBitmap? _walkSourceBitmap;
     private WalkBakeResult? _bakedWalkSheet;
@@ -92,6 +93,7 @@ public sealed class StudioWorkspaceService : IDisposable
         LastWalkRigEstimate = loaded.LastWalkRigEstimate;
         _manifestWriteTimeUtc = loaded._manifestWriteTimeUtc;
         _savedWork = loaded._savedWork;
+        _characterArea = loaded._characterArea;
     }
 
     private StudioWorkSnapshot TakeSnapshot()
@@ -145,7 +147,11 @@ public sealed class StudioWorkspaceService : IDisposable
         {
             SplitBounds = estimate.SplitBounds;
             RigConfig = estimate.RigConfig;
-            WalkSettings = WalkSettings.WithBoneRig(estimate.WalkRig);
+            // A walk picture has pins of its own, which say nothing about this one.
+            if (_walkSourceBitmap is null)
+            {
+                WalkSettings = WalkSettings.WithBoneRig(estimate.WalkRig);
+            }
         }
 
         return estimate;
@@ -245,7 +251,7 @@ public sealed class StudioWorkspaceService : IDisposable
 
         if (_rawSourceBitmap is not null)
         {
-            _cleanedPreviewBitmap = _cleanupService.Process(_rawSourceBitmap, options);
+            _cleanedPreviewBitmap = _cleanupService.Process(_rawSourceBitmap, options, out _characterArea);
         }
     }
 
@@ -302,9 +308,8 @@ public sealed class StudioWorkspaceService : IDisposable
             return null;
         }
 
-        return _cleanupService.Process(
-            existing.Bitmap,
-            CleanupOptions.ForPart(kind, existing.Entry.RequiresBackgroundRemoval));
+        var part = new PartImageSource(existing.Bitmap, existing.Entry.RequiresBackgroundRemoval);
+        return _cleanupService.ProcessPart(kind, part, CleanupOptions, _rawSourceBitmap, _characterArea);
     }
 
     public SKBitmap? GetPartOverrideBitmap(CharacterPartKind kind)

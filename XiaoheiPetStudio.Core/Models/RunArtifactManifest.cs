@@ -5,7 +5,7 @@ namespace XiaoheiPetStudio.Models;
 /// <summary>
 /// Persisted metadata (<c>run.json</c>) for a single Run Artifact bundle inside a Studio Project's <c>runs</c> folder.
 /// </summary>
-public sealed class RunArtifactManifest
+public sealed record RunArtifactManifest
 {
     public const string FileName = "run.json";
     public const string DefaultKind = "preview";
