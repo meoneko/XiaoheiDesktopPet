@@ -43,7 +43,7 @@ public sealed class StudioCodeHandle
     public string Open(string projectPath, bool reload = false)
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        WarmProjectSession session = _dispatcher.Registry.OpenProject(projectPath, reload);
+        WarmProjectSession session = _dispatcher.Registry.OpenProject(projectPath, reload, out _);
         return session.HandleId;
     }
 

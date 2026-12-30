@@ -139,14 +139,19 @@ public sealed class ImageCleanupService
         out SKColor backgroundColor)
     {
         var bucketCounts = new Dictionary<int, (int Count, long SumR, long SumG, long SumB)>();
+        int sampledCount = 0;
+        int opaqueCount = 0;
 
         void SampleBorderPixel(int x, int y)
         {
             SKColor c = pixels[(y * width) + x];
+            sampledCount++;
             if (c.Alpha < OpaqueBorderThreshold)
             {
                 return;
             }
+
+            opaqueCount++;
 
             int key = ((c.Red >> ColorBucketShift) << 8)
                 | ((c.Green >> ColorBucketShift) << 4)
@@ -180,7 +185,8 @@ public sealed class ImageCleanupService
             }
         }
 
-        if (bucketCounts.Count == 0)
+        // On a mostly clear border the background is already gone, and what is opaque there is the character.
+        if ((opaqueCount * 2) <= sampledCount)
         {
             backgroundColor = SKColors.Transparent;
             return false;

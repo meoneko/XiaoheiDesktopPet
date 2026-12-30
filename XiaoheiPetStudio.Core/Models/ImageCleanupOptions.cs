@@ -59,4 +59,17 @@ public sealed class ImageCleanupOptions
     /// Optional maximum output height in pixels. Aspect ratio is preserved when downscaling.
     /// </summary>
     public int? TargetMaxHeight { get; init; }
+
+    public ImageCleanupOptions ForPart(CharacterPartKind kind, bool requiresBackgroundRemoval) => new()
+    {
+        BackgroundColorTolerance = BackgroundColorTolerance,
+        AntiHaloPasses = AntiHaloPasses,
+        AntiHaloColorTolerance = AntiHaloColorTolerance,
+        AlphaCutoff = AlphaCutoff,
+        SkipBackgroundRemoval = !requiresBackgroundRemoval,
+        CropToContentBounds = CropToContentBounds && !CharacterPartCatalog.IsBodyLayer(kind),
+        CropPaddingPixels = CropPaddingPixels,
+        TargetMaxWidth = TargetMaxWidth,
+        TargetMaxHeight = TargetMaxHeight
+    };
 }

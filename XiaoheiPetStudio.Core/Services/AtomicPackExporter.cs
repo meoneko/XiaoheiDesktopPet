@@ -167,8 +167,8 @@ public sealed class AtomicPackExporter
             foreach (KeyValuePair<CharacterPartKind, PartImageSource> entry in request.PartOverrides)
             {
                 string fileName = CharacterPartCatalog.GetFileName(entry.Key);
-                ImageCleanupOptions partOptions = CreatePartCleanupOptions(
-                    request.CleanupOptions,
+                ImageCleanupOptions partOptions = request.CleanupOptions.ForPart(
+                    entry.Key,
                     entry.Value.RequiresBackgroundRemoval);
 
                 using SKBitmap processed = _cleanupService.Process(entry.Value.Bitmap, partOptions);
@@ -205,24 +205,6 @@ public sealed class AtomicPackExporter
             WritePng(request.WalkSheetBitmap, Path.Combine(stagingDirectory, walkFileName));
             exportedFiles.Add(walkFileName);
         }
-    }
-
-    private static ImageCleanupOptions CreatePartCleanupOptions(
-        ImageCleanupOptions baseOptions,
-        bool requiresBackgroundRemoval)
-    {
-        return new ImageCleanupOptions
-        {
-            BackgroundColorTolerance = baseOptions.BackgroundColorTolerance,
-            AntiHaloPasses = baseOptions.AntiHaloPasses,
-            AntiHaloColorTolerance = baseOptions.AntiHaloColorTolerance,
-            AlphaCutoff = baseOptions.AlphaCutoff,
-            SkipBackgroundRemoval = !requiresBackgroundRemoval,
-            CropToContentBounds = baseOptions.CropToContentBounds,
-            CropPaddingPixels = baseOptions.CropPaddingPixels,
-            TargetMaxWidth = baseOptions.TargetMaxWidth,
-            TargetMaxHeight = baseOptions.TargetMaxHeight
-        };
     }
 
     private static void StageMetadataFiles(

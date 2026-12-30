@@ -197,7 +197,15 @@ public sealed class StudioProjectService
 
         string manifestPath = Path.Combine(fullProjectDir, StudioProjectManifest.ManifestFileName);
         AtomicFileWriter.WriteJson(manifestPath, manifest, JsonOptions);
+        workspace.MarkSaved(File.GetLastWriteTimeUtc(manifestPath));
         return manifest;
+    }
+
+    public static bool IsNewerOnDisk(string projectDirectory, StudioWorkspaceService workspace)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        string manifestPath = Path.Combine(projectDirectory, StudioProjectManifest.ManifestFileName);
+        return File.Exists(manifestPath) && !workspace.IsFrom(File.GetLastWriteTimeUtc(manifestPath));
     }
 
     public StudioProjectOpenResult OpenProject(string projectDirectory, StudioWorkspaceService workspace)
@@ -216,18 +224,17 @@ public sealed class StudioProjectService
             throw new FileNotFoundException("Studio project manifest could not be found.", manifestPath);
         }
 
+        // Before the text is read, so a save in between still counts as newer.
+        DateTime readTimeUtc = File.GetLastWriteTimeUtc(manifestPath);
         string json = File.ReadAllText(manifestPath);
         StudioProjectManifest manifest = JsonSerializer.Deserialize<StudioProjectManifest>(json, JsonOptions)
             ?? throw new InvalidDataException($"Unable to parse Studio project manifest: {manifestPath}");
 
-        workspace.ClearRawSource();
-        workspace.ClearPartOverrides();
-        workspace.ClearWalkSource();
-        workspace.ClearBakedWalkSheet();
+        using StudioWorkspaceService loaded = workspace.CreateEmpty();
 
         // Apply persisted cleanup options BEFORE loading raw image so initial cleanup & calibration use them.
         ImageCleanupOptions persistedCleanup = manifest.CleanupOptions ?? new ImageCleanupOptions();
-        workspace.RefreshPreview(persistedCleanup);
+        loaded.RefreshPreview(persistedCleanup);
 
         bool hasRawSource = false;
         if (!string.IsNullOrWhiteSpace(manifest.RawSourceRelativePath))
@@ -235,24 +242,24 @@ public sealed class StudioProjectService
             string rawPath = ResolveProjectRelativePath(fullProjectDir, manifest.RawSourceRelativePath);
             if (File.Exists(rawPath))
             {
-                workspace.LoadRawImage(rawPath);
+                loaded.LoadRawImage(rawPath);
                 hasRawSource = true;
             }
         }
 
         // Restore persisted authoring settings after LoadRawImage (which computes initial heuristics).
-        workspace.SplitBounds = manifest.SplitBounds ?? new PartSplitBounds();
-        workspace.EnableAutoSplit = manifest.EnableAutoSplit;
-        workspace.RigConfig = manifest.RigConfig ?? new CharacterRigConfig();
-        workspace.FillEyeSocketsSclera = manifest.FillEyeSocketsSclera;
-        workspace.ScleraColorHex = string.IsNullOrWhiteSpace(manifest.ScleraColorHex)
+        loaded.SplitBounds = manifest.SplitBounds ?? new PartSplitBounds();
+        loaded.EnableAutoSplit = manifest.EnableAutoSplit;
+        loaded.RigConfig = manifest.RigConfig ?? new CharacterRigConfig();
+        loaded.FillEyeSocketsSclera = manifest.FillEyeSocketsSclera;
+        loaded.ScleraColorHex = string.IsNullOrWhiteSpace(manifest.ScleraColorHex)
             ? CharacterPackExportRequest.DefaultScleraColorHex
             : manifest.ScleraColorHex;
 
         WalkProjectSettings persistedWalk = ReconcileWalkSettings(manifest.WalkSettings);
-        workspace.WalkSettings = persistedWalk;
+        loaded.WalkSettings = persistedWalk;
 
-        int loadedParts = LoadPartOverrides(fullProjectDir, manifest.PartOverrides, workspace);
+        int loadedParts = LoadPartOverrides(fullProjectDir, manifest.PartOverrides, loaded);
 
         bool hasWalkSource = false;
         if (!string.IsNullOrWhiteSpace(persistedWalk.SourceImageRelativePath))
@@ -260,13 +267,15 @@ public sealed class StudioProjectService
             string walkPath = ResolveProjectRelativePath(fullProjectDir, persistedWalk.SourceImageRelativePath);
             if (File.Exists(walkPath))
             {
-                workspace.LoadWalkSourceImage(walkPath);
+                loaded.LoadWalkSourceImage(walkPath);
                 hasWalkSource = true;
             }
         }
 
-        workspace.WalkSettings = persistedWalk;
-        TryLoadBakedWalkSheet(fullProjectDir, persistedWalk, workspace);
+        loaded.WalkSettings = persistedWalk;
+        TryLoadBakedWalkSheet(fullProjectDir, persistedWalk, loaded);
+        loaded.MarkSaved(readTimeUtc);
+        workspace.ReplaceWith(loaded);
 
         return new StudioProjectOpenResult
         {
