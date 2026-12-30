@@ -46,6 +46,11 @@ public static class CharacterPartCatalog
             [CharacterPartKind.MiniFly] = "Bé phụ - Bay (Mini Fly)"
         };
 
+    // The pet draws these over one another in one rectangle, so each must keep the canvas it was drawn on.
+    public static bool IsBodyLayer(CharacterPartKind kind) => kind is
+        CharacterPartKind.MainBody or CharacterPartKind.MainHead or CharacterPartKind.MainHeadCore
+        or CharacterPartKind.MainEarLeft or CharacterPartKind.MainEarRight or CharacterPartKind.MainTail;
+
     public static string GetFileName(CharacterPartKind kind)
     {
         if (FileNames.TryGetValue(kind, out string? fileName))

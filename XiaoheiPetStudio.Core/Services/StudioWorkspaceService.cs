@@ -17,8 +17,10 @@ public sealed class StudioWorkspaceService : IDisposable
     private readonly AtomicPackExporter _exporter;
     private readonly SilhouetteCalibrationEstimator _calibrationEstimator = new();
     private readonly CalibrationGridRenderer _calibrationGridRenderer = new();
-    private readonly Dictionary<CharacterPartKind, (SKBitmap Bitmap, PartOverrideEntry Entry)> _partOverrides = new();
 
+    private Dictionary<CharacterPartKind, (SKBitmap Bitmap, PartOverrideEntry Entry)> _partOverrides = new();
+    private StudioWorkSnapshot? _savedWork;
+    private DateTime? _manifestWriteTimeUtc;
     private SKBitmap? _rawSourceBitmap;
     private SKBitmap? _cleanedPreviewBitmap;
     private SKBitmap? _walkSourceBitmap;
@@ -51,6 +53,49 @@ public sealed class StudioWorkspaceService : IDisposable
     public WalkBakeResult? BakedWalkSheet => _bakedWalkSheet;
     public CalibrationEstimateResult? LastCalibrationEstimate { get; private set; }
     public WalkBoneRig? LastWalkRigEstimate { get; private set; }
+    public bool HasUnsavedWork => (_savedWork == null) || !_savedWork.IsSameWorkAs(TakeSnapshot());
+
+    internal bool IsFrom(DateTime manifestWriteTimeUtc) => _manifestWriteTimeUtc == manifestWriteTimeUtc;
+
+    internal void MarkSaved(DateTime manifestWriteTimeUtc)
+    {
+        _manifestWriteTimeUtc = manifestWriteTimeUtc;
+        _savedWork = TakeSnapshot();
+    }
+
+    internal StudioWorkspaceService CreateEmpty() => new(_cleanupService, _exporter);
+
+    /// <summary>
+    /// Takes over everything <paramref name="loaded"/> holds and leaves it the old content to dispose, so a load
+    /// that fails halfway never touches the open work.
+    /// </summary>
+    internal void ReplaceWith(StudioWorkspaceService loaded)
+    {
+        ThrowIfDisposed();
+
+        (_rawSourceBitmap, loaded._rawSourceBitmap) = (loaded._rawSourceBitmap, _rawSourceBitmap);
+        (_cleanedPreviewBitmap, loaded._cleanedPreviewBitmap) = (loaded._cleanedPreviewBitmap, _cleanedPreviewBitmap);
+        (_walkSourceBitmap, loaded._walkSourceBitmap) = (loaded._walkSourceBitmap, _walkSourceBitmap);
+        (_bakedWalkSheet, loaded._bakedWalkSheet) = (loaded._bakedWalkSheet, _bakedWalkSheet);
+        (_partOverrides, loaded._partOverrides) = (loaded._partOverrides, _partOverrides);
+
+        RawSourcePath = loaded.RawSourcePath;
+        WalkSourcePath = loaded.WalkSourcePath;
+        CleanupOptions = loaded.CleanupOptions;
+        RigConfig = loaded.RigConfig;
+        SplitBounds = loaded.SplitBounds;
+        EnableAutoSplit = loaded.EnableAutoSplit;
+        FillEyeSocketsSclera = loaded.FillEyeSocketsSclera;
+        ScleraColorHex = loaded.ScleraColorHex;
+        WalkSettings = loaded.WalkSettings;
+        LastCalibrationEstimate = loaded.LastCalibrationEstimate;
+        LastWalkRigEstimate = loaded.LastWalkRigEstimate;
+        _manifestWriteTimeUtc = loaded._manifestWriteTimeUtc;
+        _savedWork = loaded._savedWork;
+    }
+
+    private StudioWorkSnapshot TakeSnapshot()
+        => new(this, CleanupOptions, WalkSettings, characterId: string.Empty, displayName: string.Empty);
 
     public void SetBakedWalkSheet(WalkBakeResult result)
     {
@@ -257,19 +302,9 @@ public sealed class StudioWorkspaceService : IDisposable
             return null;
         }
 
-        var options = new ImageCleanupOptions
-        {
-            BackgroundColorTolerance = CleanupOptions.BackgroundColorTolerance,
-            AntiHaloPasses = CleanupOptions.AntiHaloPasses,
-            AntiHaloColorTolerance = CleanupOptions.AntiHaloColorTolerance,
-            AlphaCutoff = CleanupOptions.AlphaCutoff,
-            SkipBackgroundRemoval = !existing.Entry.RequiresBackgroundRemoval,
-            CropToContentBounds = CleanupOptions.CropToContentBounds,
-            TargetMaxWidth = CleanupOptions.TargetMaxWidth,
-            TargetMaxHeight = CleanupOptions.TargetMaxHeight
-        };
-
-        return _cleanupService.Process(existing.Bitmap, options);
+        return _cleanupService.Process(
+            existing.Bitmap,
+            CleanupOptions.ForPart(kind, existing.Entry.RequiresBackgroundRemoval));
     }
 
     public SKBitmap? GetPartOverrideBitmap(CharacterPartKind kind)

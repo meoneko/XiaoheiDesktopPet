@@ -58,14 +58,6 @@ internal sealed class WarmSessionRegistry : IDisposable
         }
     }
 
-    public bool ContainsProject(string normalizedPath)
-    {
-        lock (_sync)
-        {
-            return _sessions.ContainsKey(normalizedPath);
-        }
-    }
-
     public WarmProjectSession CreateProject(
         string projectPath,
         string? characterId,
@@ -76,6 +68,12 @@ internal sealed class WarmSessionRegistry : IDisposable
         lock (_sync)
         {
             string normalizedPath = Path.GetFullPath(projectPath);
+            if (StudioProjectService.IsStudioProjectDirectory(normalizedPath))
+            {
+                throw new InvalidOperationException(
+                    $"'{normalizedPath}' already holds a Studio Project. Open it, or create the new one in another folder.");
+            }
+
             string resolvedCharacterId = string.IsNullOrWhiteSpace(characterId)
                 ? Path.GetFileName(normalizedPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
                 : characterId;
@@ -113,19 +111,17 @@ internal sealed class WarmSessionRegistry : IDisposable
         }
     }
 
-    public WarmProjectSession OpenProject(string projectPath, bool reload)
+    public WarmProjectSession OpenProject(string projectPath, bool reload, out bool wasWarm)
     {
         lock (_sync)
         {
             string normalizedPath = Path.GetFullPath(projectPath);
-            if (!reload && _sessions.TryGetValue(normalizedPath, out WarmProjectSession? existing))
+            if (reload)
             {
-                existing.LastAccessedUtc = _utcNowProvider();
-                return existing;
+                DisposeSessionIfPresent(normalizedPath);
             }
 
-            DisposeSessionIfPresent(normalizedPath);
-            return OpenAndRegisterSession(normalizedPath);
+            return EnsureSession(normalizedPath, out wasWarm);
         }
     }
 
@@ -135,14 +131,36 @@ internal sealed class WarmSessionRegistry : IDisposable
         {
             if (_sessions.TryGetValue(normalizedPath, out WarmProjectSession? existing))
             {
-                existing.LastAccessedUtc = _utcNowProvider();
-                wasWarm = true;
+                wasWarm = !Refresh(existing);
                 return existing;
             }
 
             wasWarm = false;
             return OpenAndRegisterSession(normalizedPath);
         }
+    }
+
+    // The Studio may have saved the project since; writing the older copy back would undo that work.
+    private bool Refresh(WarmProjectSession session)
+    {
+        session.LastAccessedUtc = _utcNowProvider();
+        if (!StudioProjectService.IsNewerOnDisk(session.ProjectDirectory, session.Workspace))
+        {
+            return false;
+        }
+
+        if (session.Workspace.HasUnsavedWork)
+        {
+            throw new InvalidOperationException(
+                $"'{session.ProjectDirectory}' was saved elsewhere while this session holds unsaved changes. "
+                + "Open it with reload to take the saved version, then make the changes again.");
+        }
+
+        StudioProjectManifest manifest = _projectService.OpenProject(session.ProjectDirectory, session.Workspace).Manifest;
+        session.CharacterId = manifest.CharacterId;
+        session.DisplayName = manifest.DisplayName;
+        session.BadgeColorHex = manifest.BadgeColorHex;
+        return true;
     }
 
     private WarmProjectSession OpenAndRegisterSession(string normalizedPath)
@@ -178,7 +196,7 @@ internal sealed class WarmSessionRegistry : IDisposable
             {
                 if (string.Equals(session.HandleId, handleOrProjectPath, StringComparison.OrdinalIgnoreCase))
                 {
-                    session.LastAccessedUtc = _utcNowProvider();
+                    Refresh(session);
                     return session;
                 }
             }

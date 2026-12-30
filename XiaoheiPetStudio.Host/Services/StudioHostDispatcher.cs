@@ -200,8 +200,7 @@ public sealed class StudioHostDispatcher : IDisposable
 
     private HostCommandResponse OpenProject(string normalizedPath, bool reload)
     {
-        bool wasWarm = !reload && _registry.ContainsProject(normalizedPath);
-        WarmProjectSession session = _registry.OpenProject(normalizedPath, reload);
+        WarmProjectSession session = _registry.OpenProject(normalizedPath, reload, out bool wasWarm);
         return HostJsonArgs.Ok(BuildProjectSummary(session, null, wasWarm));
     }
 

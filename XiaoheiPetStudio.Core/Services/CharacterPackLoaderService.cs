@@ -36,16 +36,17 @@ public sealed class CharacterPackLoaderService
             };
         }
 
+        using StudioWorkspaceService loaded = workspace.CreateEmpty();
         string rigPath = Path.Combine(fullPackDir, "rig.json");
         if (File.Exists(rigPath))
         {
             try
             {
-                workspace.RigConfig = CharacterPackJsonSerializer.DeserializeRig(File.ReadAllText(rigPath));
+                loaded.RigConfig = CharacterPackJsonSerializer.DeserializeRig(File.ReadAllText(rigPath));
             }
             catch
             {
-                workspace.RigConfig = new CharacterRigConfig();
+                loaded.RigConfig = new CharacterRigConfig();
             }
         }
 
@@ -71,7 +72,7 @@ public sealed class CharacterPackLoaderService
             {
                 try
                 {
-                    workspace.SetPartOverride(kind, filePath, requiresBackgroundRemoval: false);
+                    loaded.SetPartOverride(kind, filePath, requiresBackgroundRemoval: false);
                     loadedPartCount++;
                 }
                 catch
@@ -81,7 +82,8 @@ public sealed class CharacterPackLoaderService
             }
         }
 
-        bool loadedWalkSheet = TryLoadWalkSheet(fullPackDir, animConfig?.WalkSheet, workspace);
+        bool loadedWalkSheet = TryLoadWalkSheet(fullPackDir, animConfig?.WalkSheet, loaded);
+        workspace.ReplaceWith(loaded);
 
         string characterId = !string.IsNullOrWhiteSpace(animConfig?.CharacterId) ? animConfig.CharacterId : folderName;
         string displayName = !string.IsNullOrWhiteSpace(animConfig?.DisplayName) ? animConfig.DisplayName : folderName;

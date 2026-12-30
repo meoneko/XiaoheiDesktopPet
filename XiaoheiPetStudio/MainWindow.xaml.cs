@@ -56,9 +56,9 @@ public partial class MainWindow : Window
     /// </summary>
     public void LoadStartupCharacterPack(string characterPackDirectory)
     {
-        _currentProjectDirectory = null;
         var loader = new CharacterPackLoaderService();
         LoadedCharacterPackInfo info = loader.LoadIntoWorkspace(characterPackDirectory, _workspace);
+        _currentProjectDirectory = null;
         _currentBadgeColorHex = info.BadgeColorHex;
 
         if (!string.IsNullOrWhiteSpace(info.CharacterId))
@@ -76,10 +76,13 @@ public partial class MainWindow : Window
             OutputFolderTextBox.Text = info.OutputRootDirectory;
         }
 
+        ApplyCleanupOptionsToInputs(_workspace.CleanupOptions);
+        DropHintText.Visibility = Visibility.Visible;
         RefreshPartOverridesList();
         RefreshExistingPacksList(info.CharacterId);
         RiggingView.AttachWorkspace(_workspace);
         MiniView.ReloadFromWorkspace();
+        WalkBakerTab.SyncFromWorkspace();
         LivePreviewTab.ReloadAssets();
         PreviewSurface.InvalidateVisual();
 

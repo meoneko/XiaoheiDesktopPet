@@ -25,7 +25,13 @@ public sealed class LivePreviewAssetBuilder
         var owned = new List<IDisposable>();
         try
         {
-            SKBitmap? idleFallback = workspace.CleanedPreviewBitmap;
+            // A copy: the workspace disposes its own on the next clean-up while the preview still draws this one.
+            SKBitmap? idleFallback = workspace.CleanedPreviewBitmap?.Copy();
+            if (idleFallback is not null)
+            {
+                owned.Add(idleFallback);
+            }
+
             SplitPartSet? splitParts = null;
 
             if ((idleFallback is not null) && workspace.EnableAutoSplit)

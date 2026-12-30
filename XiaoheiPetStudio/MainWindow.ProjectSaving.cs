@@ -12,6 +12,9 @@ public partial class MainWindow
 {
     private const string UnsavedWorkTitle = "XiaoheiPetStudio";
     private const string UnsavedWorkQuestion = "Dự án chưa được lưu. Bạn có muốn lưu trước khi đóng không?";
+    private const string OverwriteQuestion =
+        "Thư mục này có một bản dự án được lưu từ nơi khác, ví dụ do agent, sau lần cuối Studio đọc nó. "
+        + "Lưu bây giờ sẽ ghi đè bản đó. Bạn vẫn muốn lưu?";
 
     private StudioWorkSnapshot? _savedWork;
 
@@ -47,6 +50,14 @@ public partial class MainWindow
 
     private void OnSaveProjectClick(object sender, RoutedEventArgs e) => TrySaveProject();
 
+    private bool ConfirmOverwrite() => MessageBox.Show(
+        this,
+        OverwriteQuestion,
+        UnsavedWorkTitle,
+        MessageBoxButton.YesNo,
+        MessageBoxImage.Warning,
+        MessageBoxResult.No) == MessageBoxResult.Yes;
+
     private bool TrySaveProject()
     {
         string? targetDir = _currentProjectDirectory;
@@ -69,6 +80,11 @@ public partial class MainWindow
             }
 
             targetDir = dialog.FolderName;
+        }
+
+        if (StudioProjectService.IsNewerOnDisk(targetDir, _workspace) && !ConfirmOverwrite())
+        {
+            return false;
         }
 
         try
