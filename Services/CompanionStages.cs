@@ -19,7 +19,7 @@ internal sealed class CompanionStages
 
     public ICompanionOverlay? Overlay { get; private set; }
 
-    private Rectangle? DeskBounds => _stages.Desk?.Bounds;
+    private Rectangle? DeskBounds => _stages.DeskBounds;
 
     public CompanionStages(
         CompanionHub hub,

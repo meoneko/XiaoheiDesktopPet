@@ -11,14 +11,19 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
     public const int DefaultDecodePixelHeight = 256;
     public static readonly TimeSpan DefaultDebounceDelay = TimeSpan.FromMilliseconds(250);
 
+    private static readonly TimeSpan MissingPackRetry = TimeSpan.FromSeconds(5);
+
     private readonly object _gate = new();
     private readonly CharacterPackDiskReader _diskReader;
     private readonly IDebounceScheduler _debounceScheduler;
     private readonly bool _ownsDebounceScheduler;
     private readonly TimeSpan _debounceDelay;
+    private readonly TimeProvider _time;
 
     private CharacterSpritePack? _activePack;
     private string? _activePackId;
+    private string? _missingPackId;
+    private long _missingSince;
     private FileSystemWatcher? _watcher;
     private bool _disposed;
 
@@ -54,7 +59,8 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
         string charactersRootDirectory,
         int maxDecodePixelHeight = DefaultDecodePixelHeight,
         TimeSpan? debounceDelay = null,
-        IDebounceScheduler? debounceScheduler = null)
+        IDebounceScheduler? debounceScheduler = null,
+        TimeProvider? time = null)
     {
         if (string.IsNullOrWhiteSpace(charactersRootDirectory))
         {
@@ -66,6 +72,7 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
             throw new ArgumentOutOfRangeException(nameof(maxDecodePixelHeight), "DecodePixelHeight must be positive.");
         }
 
+        _time = time ?? TimeProvider.System;
         CharactersRootDirectory = charactersRootDirectory;
         MaxDecodePixelHeight = maxDecodePixelHeight;
         _diskReader = new CharacterPackDiskReader(maxDecodePixelHeight);
@@ -137,6 +144,14 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
                 return _activePack;
             }
 
+            // Asked for on every frame. A change of the folder ends the wait; the time limit is for a pack whose
+            // files were locked at the last change.
+            if ((_watcher != null) && string.Equals(_missingPackId, skinId, StringComparison.OrdinalIgnoreCase)
+                && (_time.GetElapsedTime(_missingSince) < MissingPackRetry))
+            {
+                return null;
+            }
+
             // Single-active-pack memory policy: always evict previous pack before decoding the next.
             _activePack = null;
             _activePackId = null;
@@ -148,6 +163,8 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
                 _activePackId = skinId;
             }
 
+            _missingPackId = loaded == null ? skinId : null;
+            _missingSince = _time.GetTimestamp();
             return loaded;
         }
     }
@@ -161,6 +178,7 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
         {
             _activePack = null;
             _activePackId = null;
+            _missingPackId = null;
         }
     }
 
@@ -275,19 +293,13 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
                 return;
             }
 
+            _missingPackId = null;
             activeId = _activePackId;
             if (!string.IsNullOrWhiteSpace(activeId))
             {
-                _activePack = null;
+                // The id stays when the files are half written, so that the next change loads the pack again.
                 reloadedPack = _diskReader.TryLoadPack(CharactersRootDirectory, activeId);
-                if (reloadedPack != null)
-                {
-                    _activePack = reloadedPack;
-                }
-                else
-                {
-                    _activePackId = null;
-                }
+                _activePack = reloadedPack;
             }
         }
 

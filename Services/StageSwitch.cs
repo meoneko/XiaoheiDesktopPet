@@ -1,3 +1,4 @@
+using System.Drawing;
 using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Models;
 using XiaoheiDesktopPet.UI;
@@ -26,6 +27,8 @@ internal sealed class StageSwitch
 
     public IDesktopStage? Desktop { get; private set; }
     public IDeskStage? Desk => _session?.Desk;
+    // Null until the page can show something.
+    public Rectangle? DeskBounds => _session is { IsReady: true } session ? session.Desk.Bounds : null;
     public DeskShortcut Shortcut { get; } = new();
     public bool HasDesktop => _settings.Current.HasDesktopStage;
 
@@ -159,7 +162,7 @@ internal sealed class StageSwitch
         }
 
         _session = new DeskSession(desk, _settings, _time, _skin, _petted, _createInput);
-        desk.Open(
+        _session.Open(
             () =>
             {
                 if (desk == Desk)

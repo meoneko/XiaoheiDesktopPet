@@ -236,6 +236,25 @@ public sealed class StageModeTests : IDisposable
     }
 
     [Fact]
+    public void A_page_that_loads_but_never_gets_ready_counts_as_a_crash()
+    {
+        RuntimeCoordinator coordinator = Start();
+        Choose(coordinator, StageMode.DualStage);
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            Desk.LoadPage();
+            _time.Advance(TimeSpan.FromSeconds(11));
+            TickFrames(1);
+            RunUiQueue();
+        }
+
+        Assert.Equal(2, _desks.Count);
+        Assert.Equal(StageMode.DesktopOnly, coordinator.StageMode);
+        Assert.Single(_tray.Notices);
+    }
+
+    [Fact]
     public void Crashes_more_than_a_minute_apart_are_each_recovered()
     {
         RuntimeCoordinator coordinator = Start();

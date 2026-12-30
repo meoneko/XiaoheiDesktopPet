@@ -5,19 +5,29 @@ namespace XiaoheiDesktopPet.Services;
 
 public sealed class DeskSession : IDisposable
 {
+    // From the end of the load; a page that has said nothing by then has failed to start.
+    private static readonly TimeSpan ReadyTimeout = TimeSpan.FromSeconds(10);
+
     private readonly SettingsStore _settings;
+    private readonly TimeProvider _time;
     private readonly HostBridge _bridge;
     private readonly DeskHitTest _hitTest;
     private readonly DeskInput? _input;
+    private Action? _onReady;
+    private Action<DeskStageFailure>? _onFailed;
+    private long? _loadedAt;
+    private bool _isPageReady;
     private bool _isTyping;
 
     public IDeskStage Desk { get; }
+    public bool IsReady { get; private set; }
 
     public DeskSession(IDeskStage desk, SettingsStore settings, TimeProvider time, Func<PetSkin> skin, Action petted,
         Func<HostBridge, DeskInput>? createInput = null)
     {
         Desk = desk;
         _settings = settings;
+        _time = time;
         _bridge = new HostBridge(settings, skin, desk.Post);
         _hitTest = new DeskHitTest(desk, time, _bridge.AskWhatIsAt);
         _input = createInput?.Invoke(_bridge);
@@ -32,8 +42,21 @@ public sealed class DeskSession : IDisposable
         Place(settings.Current);
     }
 
+    public void Open(Action onReady, Action<DeskStageFailure> onFailed)
+    {
+        _onReady = onReady;
+        _onFailed = onFailed;
+        Desk.Open(OnPageLoaded, onFailed);
+    }
+
     public void Tick()
     {
+        if (!IsReady && (_loadedAt is long loadedAt) && (_time.GetElapsedTime(loadedAt) >= ReadyTimeout))
+        {
+            _loadedAt = null;
+            _onFailed?.Invoke(DeskStageFailure.Crashed);
+        }
+
         _hitTest.Tick(_settings.Current.DeskLocked);
         _input?.Tick();
     }
@@ -58,9 +81,27 @@ public sealed class DeskSession : IDisposable
         Desk.Close();
     }
 
-    // A new page knows nothing yet.
+    private void OnPageLoaded()
+    {
+        _loadedAt = _time.GetTimestamp();
+        BecomeReady();
+    }
+
+    // The page can say it is ready before its load has ended.
+    private void BecomeReady()
+    {
+        if (!IsReady && _isPageReady && (_loadedAt != null))
+        {
+            IsReady = true;
+            _onReady?.Invoke();
+        }
+    }
+
     private void OnPageReady()
     {
+        _isPageReady = true;
+        BecomeReady();
+        // A new page knows nothing yet.
         if (_isTyping)
         {
             _bridge.SendPose(_isTyping, mood: null);

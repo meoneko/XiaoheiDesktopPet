@@ -38,6 +38,77 @@ public sealed class CharacterPackManagerTests : IDisposable
         }
     }
 
+    // The pet asks for its pack on every frame, and a copy of the repository has none for the default skin.
+    [Fact]
+    public void A_pack_that_is_missing_is_looked_for_again_only_after_its_folder_changes()
+    {
+        string pack = Path.Combine(_tempRoot, "xiaohei");
+        Directory.CreateDirectory(pack);
+        using var scheduler = new ManualDebounceScheduler();
+        using var manager = new CharacterPackManager(_tempRoot, debounceScheduler: scheduler);
+        manager.StartWatching();
+        Assert.Null(manager.GetPack("xiaohei"));
+
+        TestPngFactory.WriteSolidPng(Path.Combine(pack, "main_idle.png"), 64, 64);
+
+        Assert.Null(manager.GetPack("xiaohei"));
+        Assert.True(scheduler.WaitForSchedule(TimeSpan.FromSeconds(5)));
+        scheduler.Flush();
+        Assert.NotNull(manager.GetPack("xiaohei"));
+    }
+
+    [Fact]
+    public void A_missing_pack_is_looked_for_again_after_a_while_even_without_a_change()
+    {
+        string pack = Path.Combine(_tempRoot, "xiaohei");
+        Directory.CreateDirectory(pack);
+        var time = new FakeTimeProvider();
+        using var scheduler = new ManualDebounceScheduler();
+        using var manager = new CharacterPackManager(_tempRoot, debounceScheduler: scheduler, time: time);
+        manager.StartWatching();
+        Assert.Null(manager.GetPack("xiaohei"));
+        TestPngFactory.WriteSolidPng(Path.Combine(pack, "main_idle.png"), 64, 64);
+        Assert.Null(manager.GetPack("xiaohei"));
+
+        time.Advance(TimeSpan.FromSeconds(6));
+
+        Assert.NotNull(manager.GetPack("xiaohei"));
+    }
+
+    [Fact]
+    public void An_export_in_progress_is_no_character()
+    {
+        string staging = Path.Combine(_tempRoot, ".staging_xiaohei_1_backup");
+        Directory.CreateDirectory(staging);
+        TestPngFactory.WriteSolidPng(Path.Combine(staging, "main_idle.png"), 64, 64);
+        using var manager = new CharacterPackManager(_tempRoot);
+
+        Assert.Empty(manager.DiscoverPacks());
+    }
+
+    [Fact]
+    public void A_pack_read_while_half_written_is_loaded_at_the_next_change()
+    {
+        string pack = Path.Combine(_tempRoot, "xiaohei");
+        Directory.CreateDirectory(pack);
+        TestPngFactory.WriteSolidPng(Path.Combine(pack, "main_idle.png"), 64, 64);
+        using var scheduler = new ManualDebounceScheduler();
+        using var manager = new CharacterPackManager(_tempRoot, debounceScheduler: scheduler);
+        manager.StartWatching();
+        Assert.NotNull(manager.GetPack("xiaohei"));
+        CharacterSpritePack? reloaded = null;
+        manager.ActivePackReloaded += (_, args) => reloaded = args.Pack;
+
+        foreach (string rig in new[] { "{", "{}" })
+        {
+            File.WriteAllText(Path.Combine(pack, "rig.json"), rig);
+            Assert.True(scheduler.WaitForSchedule(TimeSpan.FromSeconds(5)));
+            scheduler.Flush();
+        }
+
+        Assert.NotNull(reloaded);
+    }
+
     [Fact]
     public void Dropping_new_valid_character_pack_makes_it_discoverable_and_selectable_in_skin_registry()
     {

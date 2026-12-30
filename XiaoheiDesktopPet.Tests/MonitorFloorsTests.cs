@@ -51,6 +51,22 @@ public sealed class MonitorFloorsTests
         Assert.All(bands, band => Assert.InRange(band.FloorY, 0, 1440));
     }
 
+    [Theory]
+    [InlineData(0, 0, 1920, 40)]
+    [InlineData(0, -38, 1920, 40)]
+    [InlineData(0, 0, 62, 1080)]
+    [InlineData(1858, 0, 62, 1080)]
+    public void A_taskbar_on_another_edge_leaves_the_floor_at_the_bottom(double left, double top, double width, double height)
+    {
+        var bounds = new Rect(0, 0, 1920, 1080);
+        var monitor = new MonitorArea(bounds, bounds, IsPrimary: true);
+
+        MonitorFloorBand band = Assert.Single(MonitorFloors.Measure(
+            new[] { monitor }, new Rect(left, top, width, height), Matrix.Identity, bounds, walkInsideTaskbar: false));
+
+        Assert.Equal(1043, band.FloorY);
+    }
+
     private static Matrix WithoutWindow() => MonitorFloors.DeviceToDip(3840, 3840 / Scale);
 
     private static MonitorArea Monitor(Rect bounds, bool isPrimary)

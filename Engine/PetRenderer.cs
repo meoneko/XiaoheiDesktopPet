@@ -47,7 +47,7 @@ public sealed class PetRenderer
                 continue;
             }
 
-            double floorY = world.GetFloorYAt(pet.X);
+            double floorY = world.GetFloorYAt(pet.X, pet.CenterY);
             double heightAboveFloor = Math.Max(0, floorY - pet.Y);
             double shadowScale = Math.Clamp(1.0 - heightAboveFloor / 280.0, 0.25, 1.0);
             double rx = pet.EffectiveRadius * (pet.Kind == PetKind.MainCat ? 0.72 : 0.85) * shadowScale;
@@ -86,7 +86,7 @@ public sealed class PetRenderer
         bool isPeeking = pet.PeekProgress > 0.02;
         if (isPeeking)
         {
-            dc.PushClip(new RectangleGeometry(new Rect(0, 0, world.StageWidth, world.GetFloorYAt(pet.X))));
+            dc.PushClip(new RectangleGeometry(new Rect(0, 0, world.StageWidth, world.GetFloorYAt(pet.X, pet.CenterY))));
         }
 
         double peekDrop = pet.PeekProgress * pet.EffectiveRadius * 0.85;
@@ -448,7 +448,7 @@ public sealed class PetRenderer
     private void DrawSlingshotBack(DrawingContext dc, PetWorld world)
     {
         var anchor = world.SlingshotAnchor;
-        double floorY = world.GetFloorYAt(anchor.X);
+        double floorY = world.GetFloorYAt(anchor.X, anchor.Y);
         Point leftFork = new(anchor.X - 17, anchor.Y);
         Point rightFork = new(anchor.X + 17, anchor.Y);
         Point pouch = GetSlingshotPouchPoint(world);

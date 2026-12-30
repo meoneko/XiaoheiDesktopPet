@@ -275,6 +275,21 @@ public sealed class CompanionStageTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Until_the_page_of_the_desk_stage_is_ready_the_2D_pet_shows_the_sessions()
+    {
+        Start(StageMode.DualStage, opensDesk: false);
+        _desk!.Area = DeskArea;
+
+        _desk.LoadPage();
+        _clock.Tick(0.03);
+
+        Assert.True(_desktop.ShowsCompanion);
+        _desk.FinishOpening();
+        _clock.Tick(0.03);
+        Assert.False(_desktop.ShowsCompanion);
+    }
+
     private void OpenDesk()
     {
         if (_desk is { IsOpen: true, Area: null })

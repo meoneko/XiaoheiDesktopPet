@@ -57,7 +57,13 @@ internal sealed class FakeDeskStage : IDeskStage
         _onFailed = onFailed;
     }
 
-    public void FinishOpening() => _onOpened!();
+    public void LoadPage() => _onOpened!();
+
+    public void FinishOpening()
+    {
+        LoadPage();
+        Receive("""{"version":1,"type":"desk_ready","payload":{}}""");
+    }
 
     public void Fail(DeskStageFailure failure) => _onFailed!(failure);
 
