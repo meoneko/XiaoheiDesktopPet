@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Text.Json.Nodes;
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.DeskStage;
@@ -118,6 +119,21 @@ public sealed class DeskActivityTests : IDisposable
         _arbiter.Close();
 
         Assert.Null(_desk.Sizes[^1]);
+    }
+
+    [Fact]
+    public void Opening_the_other_activity_closes_the_first_and_the_other_way_round()
+    {
+        OpenFishing();
+
+        _arbiter.Choose(ActivityArbiter.Cafe);
+        Assert.Equal(ActivityArbiter.Cafe, _arbiter.Chosen);
+        _arbiter.Choose(ActivityArbiter.Fishing);
+
+        Assert.Equal(ActivityArbiter.Fishing, _arbiter.Chosen);
+        Assert.Equal(
+            new[] { "fishing", "cafe", "fishing" },
+            Sent("open_activity").Select(json => (string)JsonNode.Parse(json)!["payload"]!["activity"]!));
     }
 
     [Fact]

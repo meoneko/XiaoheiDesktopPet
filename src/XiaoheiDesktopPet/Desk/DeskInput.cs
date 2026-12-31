@@ -22,6 +22,7 @@ public sealed class DeskInput : IDisposable
         _guard = guard;
         _bridge = bridge;
         input.KeySeen += OnKey;
+        input.KeyTyped += _bridge.SendTyped;
         input.MouseSeen += OnMouse;
         input.HeldForgotten += OnHeldForgotten;
         bridge.PageReady += OnPageReady;
@@ -30,6 +31,7 @@ public sealed class DeskInput : IDisposable
     public void Dispose()
     {
         _input.KeySeen -= OnKey;
+        _input.KeyTyped -= _bridge.SendTyped;
         _input.MouseSeen -= OnMouse;
         _input.HeldForgotten -= OnHeldForgotten;
         _bridge.PageReady -= OnPageReady;

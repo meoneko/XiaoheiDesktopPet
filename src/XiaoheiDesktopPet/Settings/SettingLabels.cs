@@ -116,6 +116,7 @@ public static class SettingLabels
 
     public const string ActivityMenu = "Hoạt động";
     public const string Fishing = "Câu cá";
+    public const string Cafe = "Quán cà phê";
     public const string CloseActivity = "Đóng hoạt động";
     public const string Knitting = "Đan len khi rảnh";
     public const string KnittingNote =
@@ -123,11 +124,12 @@ public static class SettingLabels
         "1 giờ 30 phút được khăn len.";
     public const string Activities = "Tiến trình hoạt động của mèo 3D";
     public const string ActivitiesNote =
-        "Gồm thời gian đan len, cá và thức ăn đã câu được, lượt câu và đồ đã mở khóa. Không gồm số lần gõ phím.";
+        "Gồm thời gian đan len, cá và thức ăn đã câu được, lượt câu, ly đã pha ở quán cà phê và đồ đã mở khóa. " +
+        "Không gồm số lần gõ phím.";
     public const string ClearActivities = "Xóa tiến trình hoạt động";
     public const string ClearActivitiesQuestion =
-        "Thời gian đan len về 0, cá và thức ăn mất hết, lượt câu về 5, đồ đã mở khóa bị khóa lại. Không lấy lại được. " +
-        "Xóa?";
+        "Thời gian đan len về 0, cá và thức ăn mất hết, lượt câu về 5, sổ ly của quán cà phê trống lại, đồ đã mở khóa " +
+        "bị khóa lại. Không lấy lại được. Xóa?";
 
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";

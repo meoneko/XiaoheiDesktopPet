@@ -21,6 +21,7 @@ public sealed class HostBridge : IDisposable
     private const string MenuRequestedType = "menu_requested";
     private const string InputEventType = "input_event";
     private const string InputResetType = "input_reset";
+    private const string TypedType = "typed";
     private const string PrivacyChangedType = "privacy_changed";
     private const string GameGuardChangedType = "game_guard_changed";
     private const string CompanionPoseType = "companion_pose";
@@ -119,6 +120,9 @@ public sealed class HostBridge : IDisposable
     public void SendPointer(PointF point)
         => Send(InputEventType, new JsonObject { ["kind"] = "pointer", ["x"] = point.X, ["y"] = point.Y });
 
+    // One key of the typing count, never which one.
+    public void SendTyped() => Send(TypedType, new JsonObject());
+
     public void ResetInput() => Send(InputResetType, new JsonObject());
 
     // Only the pose: nothing a Companion Session says reaches the page.
@@ -170,6 +174,10 @@ public sealed class HostBridge : IDisposable
                         // The level first: the scene is built once the casts are known, and starts with a sound.
                         SendSound();
                         SendCasts();
+                    }
+                    else if (loaded == ActivityProgress.Cafe)
+                    {
+                        SendSound();
                     }
                 }
                 else
