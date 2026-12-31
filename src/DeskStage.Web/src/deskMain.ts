@@ -3,6 +3,7 @@ import { KuroCatEngine3D } from '../kurocat/src/catEngine3d';
 import { DEFAULT_CAT_NAME_TAG } from '../kurocat/src/catNameTag';
 import { resolveKeyByVk, type KeyboardLayoutId } from '../kurocat/src/keyboardLayout';
 import { AccessoryStage3D } from '../kurocat/src/wardrobeAccessories';
+import type { CafeDesk } from './cafeState';
 import { hitZone } from './deskHitTest';
 import { connectHostBridge } from './hostBridge';
 import { createActivities } from './deskActivities';
@@ -29,6 +30,7 @@ engine.setKeyboardConfig(layout, 'cat');
 engine.setKnittingEnabled(false);
 const KNITTING = 'knitting';
 const FISHING = 'fishing';
+const CAFE = 'cafe';
 addEventListener('resize', () => engine.resize());
 
 const dresser = createDresser(engine, new AccessoryStage3D(engine));
@@ -73,18 +75,10 @@ const zoneAt = (x: number, y: number) => {
 
 const bridge = connectHostBridge(window.chrome.webview, {
   onProgress(section, revision, data) {
-    if (section === KNITTING) {
-      knittingSection.received(revision, data);
-    } else if (section === FISHING) {
-      fishingSection.received(revision, data);
-    }
+    sections[section]?.received(revision, data);
   },
   onSaved(section, revision, data, isSaved) {
-    if (section === KNITTING) {
-      knittingSection.saved(revision, data, isSaved);
-    } else if (section === FISHING) {
-      fishingSection.saved(revision, data, isSaved);
-    }
+    sections[section]?.saved(revision, data, isSaved);
   },
   onSettings({ cat, loadout, keyboard, knitting: isKnittingOn }) {
     if (keyboard !== layout) {
@@ -96,6 +90,7 @@ const bridge = connectHostBridge(window.chrome.webview, {
     dresser.wear(loadout);
     headItem = loadout.headTop;
     fishingDesk.listener?.outfit();
+    cafeDesk.listener?.outfit();
     isKnittingWanted = isKnittingOn;
     applyKnitting();
     engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
@@ -136,7 +131,9 @@ const bridge = connectHostBridge(window.chrome.webview, {
   onSound(effects) {
     effectsGain = effects;
     fishingDesk.listener?.sound();
+    cafeDesk.listener?.sound();
   },
+  onTyped: () => cafeDesk.listener?.typed(),
 });
 
 const fishingSection = createProgressSection(
@@ -163,11 +160,34 @@ const fishingDesk: FishingDesk = {
   },
 };
 
+const cafeSection = createProgressSection(
+  {
+    load: () => bridge.loadProgress(CAFE),
+    save: (revision, data) => bridge.saveProgress(CAFE, revision, data),
+  },
+  (data) => cafeDesk.listener?.progress(data),
+);
+const cafeDesk: CafeDesk = {
+  engine,
+  load: cafeSection.load,
+  save: cafeSection.save,
+  sound: () => effectsGain,
+  headItem: () => headItem,
+  exit() {
+    activities.close();
+    bridge.activityChanged(CAFE, false);
+  },
+};
+
 const activities = createActivities(
   {
     fishing: async () => {
       const { size, open } = await import('./activities/fishing');
       return { size, open: (container) => open(container, fishingDesk) };
+    },
+    cafe: async () => {
+      const { size, open } = await import('./activities/cafe');
+      return { size, open: (container) => open(container, cafeDesk) };
     },
   },
   activityRoot,
@@ -190,6 +210,11 @@ const knittingSection = createProgressSection(
   knitting.adopt,
 );
 knittingSection.load();
+const sections: Record<string, ReturnType<typeof createProgressSection>> = {
+  [KNITTING]: knittingSection,
+  [FISHING]: fishingSection,
+  [CAFE]: cafeSection,
+};
 
 canvas.addEventListener('pointerdown', (event) => {
   if ((event.button !== 0) || (zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat')) {

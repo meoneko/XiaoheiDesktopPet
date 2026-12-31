@@ -37,6 +37,7 @@ function connect() {
       onCompanionPose: (isTyping, mood) => told.push({ isTyping, mood }),
       onProgress: (section, revision, data) => told.push({ section, revision, data }),
       onSaved: (section, revision, data, isSaved) => told.push({ section, revision, data, isSaved }),
+      onTyped: () => told.push('typed'),
       onOpenActivity: (activity) => told.push({ activity }),
       onCloseActivity: () => told.push('close'),
       onCasts: (earned) => told.push({ earned }),
@@ -86,6 +87,15 @@ describe('host bridge', () => {
       { version: 1, type: 'activity_changed', payload: { activity: 'fishing', open: true } },
       { version: 1, type: 'request_resize', payload: { width: 640, height: 520 } },
     ]);
+  });
+
+  it('passes on that a key was counted, without saying which', () => {
+    const page = connect();
+
+    page.receive({ version: 1, type: 'typed', payload: {} });
+
+    expect(page.told).toEqual(['typed']);
+    expect(page.sent).toHaveLength(1);
   });
 
   it('says it is ready once it listens', () => {

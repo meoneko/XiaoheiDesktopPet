@@ -8,9 +8,7 @@ import { drawRoundRect } from './roundRectCompat';
 import {
   CAFE_DRINKS,
   getCafeDrinkSpec,
-  loadCafeState,
-  saveCafeState,
-  todayCafeDateIso,
+  rollCafeDay,
   type CafeAmbientMode,
   type CafeBrewPhase,
   type CafeDrinkId,
@@ -99,8 +97,10 @@ interface SteamPuff3D {
   slotIdx: number; // -1 = brewing mug, -2 = espresso wand, 0..2 = served tray slot
 }
 
+type CafeMark = 'spark' | 'heart' | 'bean';
+
 interface FloatingGlyph {
-  text: string;
+  mark: CafeMark;
   worldPos: THREE.Vector3;
   vy: number;
   vx: number;
@@ -308,7 +308,7 @@ function measureCounterSignLayout(baseW: number, baseH: number): MeasuredSoloSig
   probe.height = 16;
   const ctx = probe.getContext('2d')!;
 
-  const text = 'KUROCAT CAFÉ';
+  const text = 'QUÁN MÈO MUN';
   const maxTextWidth = baseW - 356; // clean breathing room inside left cup & right paw emblems
   const trackingRatio = 0.055;
 
@@ -334,7 +334,7 @@ function measureCounterSignLayout(baseW: number, baseH: number): MeasuredSoloSig
   }
 
   ctx.font = `700 ${fontSize}px ${SOLO_SIGN_FONT_FAMILY}`;
-  const capMetrics = ctx.measureText('KUROCAT');
+  const capMetrics = ctx.measureText('QUAN');
   const capAscent = capMetrics.actualBoundingBoxAscent || fontSize * 0.72;
   const capDescent = capMetrics.actualBoundingBoxDescent || 0;
   const baselineY = baseH * 0.5 + (capAscent - capDescent) * 0.5 + 3;
@@ -680,6 +680,27 @@ function buildBodyHuggingPatch(
   return { geo, restLocal };
 }
 
+function drawMark(ctx: CanvasRenderingContext2D, mark: CafeMark, x: number, y: number, r: number): void {
+  ctx.beginPath();
+  if (mark === 'heart') {
+    ctx.fillStyle = '#fb7185';
+    ctx.moveTo(x, y + r * 0.8);
+    ctx.bezierCurveTo(x - r * 1.5, y - r * 0.2, x - r * 0.7, y - r * 1.2, x, y - r * 0.35);
+    ctx.bezierCurveTo(x + r * 0.7, y - r * 1.2, x + r * 1.5, y - r * 0.2, x, y + r * 0.8);
+  } else if (mark === 'bean') {
+    ctx.fillStyle = '#8a5a35';
+    ctx.ellipse(x, y, r * 0.5, r * 0.75, 0.6, 0, Math.PI * 2);
+  } else {
+    ctx.fillStyle = '#fbbf24';
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y);
+    ctx.quadraticCurveTo(x, y, x, y - r);
+  }
+  ctx.fill();
+}
+
 export class CatCafeController3D {
   private readonly rig: KuroCat3DRigBridge;
   private readonly hudCtx: CanvasRenderingContext2D;
@@ -773,7 +794,12 @@ export class CatCafeController3D {
   private readonly disposables: Array<{ dispose(): void }> = [];
 
   // Simulation & Persistence State
-  public persisted: CafePersistedState = loadCafeState();
+  public persisted: CafePersistedState;
+  /** A fullscreen app is in front: no brewing time passes. */
+  public paused = false;
+  /** A head item of the wardrobe takes the place of the barista's beret. */
+  public hideBeret = false;
+  public onPersist?: () => void;
   private phase: CafeBrewPhase = 'grinding';
   private phaseTime = 0;
   private currentDrink: CafeDrinkSpec = CAFE_DRINKS[0];
@@ -836,7 +862,9 @@ export class CatCafeController3D {
   constructor(
     private readonly engine3d: KuroCatEngine3D,
     private readonly hudCanvas: HTMLCanvasElement,
+    persisted: CafePersistedState,
   ) {
+    this.persisted = persisted;
     this.rig = engine3d as unknown as KuroCat3DRigBridge;
     this.hudCtx = hudCanvas.getContext('2d')!;
     this.currentDrink = this.pickNextDrink();
@@ -1453,7 +1481,7 @@ export class CatCafeController3D {
 
   private persistTraySlots(): void {
     this.persisted.traySlots = this.servedSlots.map((s) => (s.drink ? s.drink.id : null));
-    saveCafeState(this.persisted);
+    this.onPersist?.();
   }
 
   private hydratePersistedTray(): void {
@@ -1509,56 +1537,6 @@ export class CatCafeController3D {
     } else {
       this.phase = 'grinding';
       this.phaseTime = 0;
-    }
-
-    // Optional dev/QA URL preview hooks (?cafe=1&cafePhase=grinding|pouring|latte|serving|tray|sipping)
-    const q = new URLSearchParams(window.location.search);
-    const previewPhase = q.get('cafePhase');
-    if (previewPhase === 'grinding') {
-      this.currentDrink = getCafeDrinkSpec('paw_latte');
-      this.phase = 'grinding';
-      this.phaseTime = 6.0;
-    } else if (previewPhase === 'pouring') {
-      this.currentDrink = getCafeDrinkSpec('osmanthus_oat');
-      this.phase = 'pouring';
-      this.phaseTime = 18.0;
-      this.applyDrinkToServedSlot(this.servedSlots[0], getCafeDrinkSpec('paw_latte'), null);
-      this.servedSlots[0].popAge = 1;
-    } else if (previewPhase === 'latte') {
-      this.currentDrink = getCafeDrinkSpec('kuro_matcha');
-      this.phase = 'frothing';
-      this.phaseTime = 16.0;
-      this.applyDrinkToServedSlot(this.servedSlots[0], getCafeDrinkSpec('paw_latte'), null);
-      this.applyDrinkToServedSlot(this.servedSlots[1], getCafeDrinkSpec('strawberry_cloud'), null);
-      this.servedSlots[0].popAge = 1;
-      this.servedSlots[1].popAge = 1;
-    } else if (previewPhase === 'serving') {
-      this.currentDrink = getCafeDrinkSpec('paw_latte');
-      this.phase = 'serving';
-      this.phaseTime = 1.6;
-      this.servedBellRung = true;
-      this.servedBannerText = `叮咚~ 🐾 猫爪厚乳拿铁 · 肉垫猫爪拉花完成！`;
-      this.servedBannerTimer = 4.2;
-      this.applyDrinkToServedSlot(this.servedSlots[0], getCafeDrinkSpec('kuro_matcha'), null);
-      this.applyDrinkToServedSlot(this.servedSlots[1], getCafeDrinkSpec('strawberry_cloud'), null);
-      this.servedSlots[0].popAge = 1;
-      this.servedSlots[1].popAge = 1;
-    } else if (previewPhase === 'tray') {
-      this.applyDrinkToServedSlot(this.servedSlots[0], getCafeDrinkSpec('paw_latte'), null);
-      this.applyDrinkToServedSlot(this.servedSlots[1], getCafeDrinkSpec('kuro_matcha'), null);
-      this.applyDrinkToServedSlot(this.servedSlots[2], getCafeDrinkSpec('midnight_special'), null);
-      for (const s of this.servedSlots) s.popAge = 1;
-      this.phase = 'waiting';
-      this.phaseTime = 0;
-      this.hoveredSlotIdx = 1;
-    } else if (previewPhase === 'sipping') {
-      this.applyDrinkToServedSlot(this.servedSlots[0], getCafeDrinkSpec('paw_latte'), null);
-      this.applyDrinkToServedSlot(this.servedSlots[1], getCafeDrinkSpec('kuro_matcha'), null);
-      this.applyDrinkToServedSlot(this.servedSlots[2], getCafeDrinkSpec('strawberry_cloud'), null);
-      for (const s of this.servedSlots) s.popAge = 1;
-      this.beginSippingFromSlot(1);
-      this.phaseTime = 2.45;
-      this.sipSoundCount = 1;
     }
 
     this.syncDrinkColors();
@@ -1703,10 +1681,10 @@ export class CatCafeController3D {
     this.servedBellRung = false;
     this.servingTargetSlot = this.findFirstEmptyTraySlot();
     this.audio.playPetPurr();
-    this.spawnGlyph('🎨', new THREE.Vector3(BREW_MUG_POS.x, 1.05, BREW_MUG_POS.z), 22);
-    this.spawnGlyph('✨', new THREE.Vector3(BREW_MUG_POS.x + 0.16, 1.15, BREW_MUG_POS.z), 18);
+    this.spawnGlyph('spark', new THREE.Vector3(BREW_MUG_POS.x, 1.05, BREW_MUG_POS.z), 22);
+    this.spawnGlyph('spark', new THREE.Vector3(BREW_MUG_POS.x + 0.16, 1.15, BREW_MUG_POS.z), 18);
     if (drewManually) {
-      this.servedBannerText = `🎨 联手拉花完成！${this.currentDrink.emoji} ${this.currentDrink.zhName}`;
+      this.servedBannerText = `Vẽ xong rồi: ${this.currentDrink.name}`;
       this.servedBannerTimer = 4.5;
     }
     this.emitSnapshot(true);
@@ -1727,7 +1705,7 @@ export class CatCafeController3D {
       this.clearActiveCustomArt();
       this.syncDrinkColors();
     }
-    saveCafeState(this.persisted);
+    this.onPersist?.();
     this.emitSnapshot(true);
   }
 
@@ -1737,28 +1715,20 @@ export class CatCafeController3D {
     const next = order[(idx + 1) % order.length];
     this.persisted.ambientMode = next;
     this.audio.setAmbientMode(next);
-    saveCafeState(this.persisted);
+    this.onPersist?.();
     this.emitSnapshot(true);
     return next;
   }
 
   public onTypingActivity(): void {
-    if (!this.active || this.isPrivacyActive() || this.interactiveLattePaused) return;
-    const today = todayCafeDateIso();
-    if (this.persisted.todayDate !== today) {
-      this.persisted.todayDate = today;
-      this.persisted.todayCups = 0;
-      this.persisted.typingBoostKeys = 0;
-      this.persisted.todayLog = [];
-    }
-    this.persisted.typingBoostKeys += 1;
+    if (!this.active || this.paused || this.isPrivacyActive() || this.interactiveLattePaused) return;
+    if (rollCafeDay(this.persisted)) this.onPersist?.();
     this.boostGlow = Math.min(1, this.boostGlow + 0.35);
 
     if (this.phase === 'grinding' || this.phase === 'pouring' || this.phase === 'frothing') {
       this.phaseTime += 0.08;
       if (Math.random() < 0.22) {
-        this.spawnGlyph(
-          Math.random() < 0.5 ? '✨' : '🫘',
+        this.spawnGlyph(Math.random() < 0.5 ? 'spark' : 'bean',
           new THREE.Vector3(BREW_MUG_POS.x + (Math.random() - 0.5) * 0.24, 0.85, BREW_MUG_POS.z),
           15,
         );
@@ -1795,7 +1765,7 @@ export class CatCafeController3D {
     if (rect.width <= 0 || rect.height <= 0) return false;
     const px = normX * rect.width;
     const py = normY * rect.height;
-    // 1) Check circular latte-art loupe badge AND its "🎨 点我放大拉花" caption pill if visible
+    // 1) Check circular latte-art loupe badge AND its caption pill if visible
     if (this.loupeHitRect) {
       const { cx, cy, r, pillX, pillY, pillW, pillH } = this.loupeHitRect;
       const dl = Math.hypot(px - cx, py - cy);
@@ -1900,9 +1870,9 @@ export class CatCafeController3D {
     this.phaseTime = 0;
     this.sipSoundCount = 0;
     this.audio.playPetPurr();
-    this.servedBannerText = `😋 咕嘟咕嘟~ 正在品尝 ${chosenDrink.emoji} ${chosenDrink.zhName}`;
+    this.servedBannerText = `Mèo đang nhâm nhi: ${chosenDrink.name}`;
     this.servedBannerTimer = 4.6;
-    this.spawnGlyph('😋', new THREE.Vector3(slot.pos.x, slot.pos.y + 0.34, slot.pos.z), 20);
+    this.spawnGlyph('heart', new THREE.Vector3(slot.pos.x, slot.pos.y + 0.34, slot.pos.z), 20);
     this.emitSnapshot(true);
     return true;
   }
@@ -1927,31 +1897,30 @@ export class CatCafeController3D {
     }
 
     // 3) Otherwise: pet the cat / Naiwa frog or gently nudge the brew! (Never trigger Naiwa's loud laugh in Café!)
-    const baristaLabel = this.getBaristaDisplayName();
-    if (normY < 0.55) {
+        if (normY < 0.55) {
       this.petHappyTimer = 1.6;
       if (!this.isNaiwaBarista()) {
         this.audio.playPetPurr();
       }
-      this.spawnGlyph('💗', new THREE.Vector3(0.0, 1.55, 0.35), 22);
-      this.spawnGlyph('✨', new THREE.Vector3(-0.20, 1.48, 0.38), 16);
+      this.spawnGlyph('heart', new THREE.Vector3(0.0, 1.55, 0.35), 22);
+      this.spawnGlyph('spark', new THREE.Vector3(-0.20, 1.48, 0.38), 16);
       if (this.phase === 'grinding' || this.phase === 'pouring' || this.phase === 'frothing') {
         this.phaseTime += 0.8;
       }
     } else if (this.phase === 'sipping') {
       this.petHappyTimer = 1.8;
       this.audio.playSipSound();
-      this.spawnGlyph('💗', new THREE.Vector3(0.02, 1.52, 0.42), 22);
-      this.spawnGlyph('😋', new THREE.Vector3(-0.18, 1.42, 0.44), 18);
+      this.spawnGlyph('heart', new THREE.Vector3(0.02, 1.52, 0.42), 22);
+      this.spawnGlyph('heart', new THREE.Vector3(-0.18, 1.42, 0.44), 18);
     } else if (this.phase === 'waiting') {
       this.audio.playPetPurr();
-      this.servedBannerText = `☕ 吧台已摆满 3 杯啦~ 点击右边任意一杯请${baristaLabel}喝！`;
+      this.servedBannerText = 'Khay đã đủ 3 ly, bấm một ly bên phải để mời mèo uống';
       this.servedBannerTimer = 3.5;
     } else {
       this.audio.playPourDrop();
       this.boostGlow = 1;
       const gx = (normX - 0.5) * 1.4;
-      this.spawnGlyph('☕', new THREE.Vector3(clamp(gx, -0.5, 0.5), 0.88, 0.76), 18);
+      this.spawnGlyph('bean', new THREE.Vector3(clamp(gx, -0.5, 0.5), 0.88, 0.76), 18);
       if (this.phase === 'grinding' || this.phase === 'pouring' || this.phase === 'frothing') {
         this.phaseTime += 1.0;
       }
@@ -1975,10 +1944,10 @@ export class CatCafeController3D {
     }
   }
 
-  private spawnGlyph(text: string, worldPos: THREE.Vector3, size = 18): void {
+  private spawnGlyph(mark: CafeMark, worldPos: THREE.Vector3, size = 18): void {
     if (this.glyphs.length >= 16) this.glyphs.shift();
     this.glyphs.push({
-      text,
+      mark,
       worldPos: worldPos.clone(),
       vy: 0.42 + Math.random() * 0.18,
       vx: (Math.random() - 0.5) * 0.14,
@@ -1989,14 +1958,10 @@ export class CatCafeController3D {
   }
 
   private recordServedCup(): void {
-    const today = todayCafeDateIso();
-    if (this.persisted.todayDate !== today) {
-      this.persisted.todayDate = today;
-      this.persisted.todayCups = 0;
-      this.persisted.typingBoostKeys = 0;
-      this.persisted.todayLog = [];
-    }
+    rollCafeDay(this.persisted);
     const id = this.currentDrink.id;
+    // On the tray at once, so that closing while the cup slides there does not lose it.
+    if (this.servingTargetSlot >= 0) this.persisted.traySlots[this.servingTargetSlot] = id;
     this.persisted.todayCups += 1;
     this.persisted.totalCups += 1;
     this.persisted.drinkCounts[id] = (this.persisted.drinkCounts[id] || 0) + 1;
@@ -2004,7 +1969,7 @@ export class CatCafeController3D {
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     this.persisted.todayLog.unshift({ drinkId: id, time: hhmm });
     if (this.persisted.todayLog.length > 24) this.persisted.todayLog.length = 24;
-    saveCafeState(this.persisted);
+    this.onPersist?.();
   }
 
   private computeBrewProgress(): number {
@@ -2050,10 +2015,6 @@ export class CatCafeController3D {
     return this.rig.currentSkin?.id === 'naiwa';
   }
 
-  private getBaristaDisplayName(): string {
-    return this.isNaiwaBarista() ? '奶蛙' : '小猫';
-  }
-
   /**
    * Reparents the plush 3D coffee beret cleanly between KuroCat's `headMount` and Naiwa's
    * calibrated `headTopMount` (hiding the beret only during privacy mode or if a custom Wardrobe hat is worn).
@@ -2088,13 +2049,13 @@ export class CatCafeController3D {
       this.beretGroup.position.set(0.015, 0.422, 0.012);
       this.beretGroup.rotation.set(-0.06, 0.03, -0.11);
       this.beretGroup.scale.setScalar(1.0);
-      this.beretGroup.visible = !privacy;
+      this.beretGroup.visible = !privacy && !this.hideBeret;
     }
   }
 
   // ---- Main Per-Frame 3D Render Hook ----
   private stepFrame(dt: number): void {
-    if (!this.active || this.disposed) return;
+    if (!this.active || this.disposed || this.paused) return;
     const safeDt = clamp(dt, 0.001, 0.05);
     const privacy = this.isPrivacyActive();
     const isNaiwa = this.isNaiwaBarista();
@@ -2193,15 +2154,14 @@ export class CatCafeController3D {
         this.bellPress = 1;
         this.audio.playServeBell();
         this.recordServedCup();
-        const artSuffix = this.currentDrink.latteArtZh ? ` · ${this.currentDrink.latteArtZh}拉花` : '';
         if (this.servedBannerTimer <= 0.1) {
-          this.servedBannerText = `叮咚~ ${this.currentDrink.emoji} ${this.currentDrink.zhName}${artSuffix}（已放右边）`;
+          this.servedBannerText = `Xong rồi: ${this.currentDrink.name}, đã đặt bên phải`;
           this.servedBannerTimer = 4.6;
         }
-        this.spawnGlyph('🔔', new THREE.Vector3(0.21, 0.72, 0.84), 20);
-        this.spawnGlyph('💗', new THREE.Vector3(-0.08, 1.56, 0.36), 22);
-        this.spawnGlyph('✨', new THREE.Vector3(0.14, 1.48, 0.42), 18);
-        this.spawnGlyph(this.currentDrink.emoji, new THREE.Vector3(BREW_MUG_POS.x, 0.96, BREW_MUG_POS.z), 24);
+        this.spawnGlyph('spark', new THREE.Vector3(0.21, 0.72, 0.84), 20);
+        this.spawnGlyph('heart', new THREE.Vector3(-0.08, 1.56, 0.36), 22);
+        this.spawnGlyph('spark', new THREE.Vector3(0.14, 1.48, 0.42), 18);
+        this.spawnGlyph('bean', new THREE.Vector3(BREW_MUG_POS.x, 0.96, BREW_MUG_POS.z), 24);
         this.emitSnapshot(true);
       }
       if (this.phaseTime >= PHASE_DURATIONS.serving) {
@@ -2212,14 +2172,14 @@ export class CatCafeController3D {
           this.activeCustomArtCanvas = null; // ownership transferred to served slot
           this.clearActiveCustomArt();
           this.persistTraySlots();
-          this.spawnGlyph('✨', new THREE.Vector3(SERVED_SLOT_POS[slotIdx].x, 0.82, SERVED_SLOT_POS[slotIdx].z), 18);
+          this.spawnGlyph('spark', new THREE.Vector3(SERVED_SLOT_POS[slotIdx].x, 0.82, SERVED_SLOT_POS[slotIdx].z), 18);
         }
 
         // If all 3 slots on the right are now full, wait happily for user to click a cup!
         if (this.findFirstEmptyTraySlot() === -1) {
           this.phase = 'waiting';
           this.phaseTime = 0;
-          this.servedBannerText = `☕ 右边已摆满 3 杯啦~ 点击任意一杯请${this.getBaristaDisplayName()}喝！`;
+          this.servedBannerText = 'Khay đã đủ 3 ly, bấm một ly bên phải để mời mèo uống';
           this.servedBannerTimer = 4.8;
         } else {
           this.currentDrink = this.pickNextDrink();
@@ -2237,11 +2197,11 @@ export class CatCafeController3D {
         this.sipSoundCount += 1;
         this.audio.playSipSound();
         this.spawnGlyph(
-          this.sipSoundCount === 2 ? '💗' : '😋',
+          this.sipSoundCount === 2 ? 'heart' : 'spark',
           new THREE.Vector3(this.sipSoundCount % 2 === 0 ? -0.18 : 0.22, 1.54, 0.42),
           20,
         );
-        this.spawnGlyph('✨', new THREE.Vector3(0.02, 1.62, 0.40), 15);
+        this.spawnGlyph('spark', new THREE.Vector3(0.02, 1.62, 0.40), 15);
       }
       if (this.phaseTime >= PHASE_DURATIONS.sipping) {
         // Finished drinking! Clear that right-side slot and resume/continue making the next coffee!
@@ -2849,10 +2809,7 @@ export class CatCafeController3D {
       const alpha = 1 - smoothstep(0.65, 1.0, g.age / g.maxAge);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = `${Math.round(g.size)}px -apple-system, BlinkMacSystemFont, "Segoe UI Emoji", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(g.text, sx, sy);
+      drawMark(ctx, g.mark, sx, sy, g.size * 0.5);
       ctx.restore();
     }
 
@@ -2912,9 +2869,9 @@ export class CatCafeController3D {
       // Interactive caption pill right beneath the loupe!
       const capText =
         this.phase === 'frothing'
-          ? '🎨 点我放大拉花'
-          : `✨ ${this.currentDrink.latteArtZh || '拉花'}完成!`;
-      ctx.font = '700 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
+          ? 'Bấm để vẽ bọt'
+          : 'Đã vẽ xong';
+      ctx.font = '700 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
       const cw = ctx.measureText(capText).width + 14;
       const ch = 20;
       const cx = clamp(lx - cw * 0.5, 8, rect.width - cw - 8);
@@ -2954,9 +2911,9 @@ export class CatCafeController3D {
         this.tmpProj.set(slot.pos.x, slot.pos.y + 0.34, slot.pos.z).project(this.rig.camera);
         const sx = (this.tmpProj.x * 0.5 + 0.5) * rect.width;
         const sy = (-this.tmpProj.y * 0.5 + 0.5) * rect.height;
-        const label = `😋 点我请${this.getBaristaDisplayName()}喝 · ${slot.drink.emoji} ${slot.drink.zhName}`;
+        const label = `Mời mèo uống: ${slot.drink.name}`;
         ctx.save();
-        ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
+        ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         const tw = ctx.measureText(label).width;
         const hasArt = Boolean(slot.drink.latteArt || slot.customArtCanvas);
         const bw = tw + (hasArt ? 42 : 18);
@@ -3011,7 +2968,7 @@ export class CatCafeController3D {
         smoothstep(0, 0.28, 4.8 - this.servedBannerTimer) * smoothstep(0, 0.55, this.servedBannerTimer);
       ctx.save();
       ctx.globalAlpha = fade;
-      ctx.font = '700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
+      ctx.font = '700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
       const tw = ctx.measureText(this.servedBannerText).width;
       const bw = Math.min(rect.width - 16, tw + 24);
       const bh = 27;

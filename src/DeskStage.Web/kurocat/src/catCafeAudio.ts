@@ -18,6 +18,8 @@ export class CatCafeAudio {
   public setVolume(volume: number, muted: boolean): void {
     this.volume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.65));
     this.muted = Boolean(muted);
+    // Chosen while muted, the ambience never started.
+    if (!this.ambientGain && this.ambientMode !== 'off') this.startAmbientNodes(this.ambientMode);
     this.syncAmbientGain();
   }
 
