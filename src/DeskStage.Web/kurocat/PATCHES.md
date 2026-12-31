@@ -3,7 +3,7 @@
 Upstream: <https://github.com/qianyiai/KuroCat> at commit
 `b83b31b5febfc896e3abeb7834d82e9778f7d6a6` (v5.2.7), MIT, see `LICENSE`.
 
-`src/` holds only the files the 3D cat, its keyboards and its wardrobe need, at their upstream
+`src/` holds only the files the 3D cat, its keyboards, its wardrobe and its activities need, at their upstream
 paths. Every other file of the cluster is upstream's, unchanged. Our own code, the cats'
 configurations included, lives in `../src/`.
 The import commit holds the untouched files and the next commit
@@ -16,14 +16,16 @@ patches, then run `npm test`, `npm run build` and `dotnet test`.
 
 | File | Replaces | Why |
 |---|---|---|
-| `audio.ts` | The whole audio engine and its MP3 and sample files | The page is silent (ADR-0008) and the sounds have no known origin |
+| `audio.ts` | The whole audio engine and its MP3 and sample files | Only the open activity makes sound, in code of its own, and these files have no known origin |
 | `i18n.ts` | Translation loader and ten locale catalogs | Interface text is Vietnamese only |
 | `nightLamp3d.ts` | Night lamp | Out of scope; only its type is left |
 | `catEngine.ts` | The 2D engine | Only three of its types are used |
 | `plazaCharacter3d.ts` | Skins Plaza characters and `glbCharacter3d.ts` | Out of scope; GLB import was the Tauri import |
 | `sprite2dCharacter3d.ts` | 2D sprite characters and the BigFish artwork | Out of scope, and licensing |
 | `siameseHandover.ts` | The film between upstream cats and its artwork | Not offered: our two cats never start it |
-| `fishing2dCrown.ts`, `fishingCatches3d.ts`, `coopFishModelsB.ts` | Fishing crowns | Fishing is a later milestone |
+| `fishing2dCrown.ts` | The crowns drawn on the 2D engine | The 2D engine is not bundled; only the type of the crown variant is left |
+| `coopFishModelsB.ts` | Models of the online co-op catches, their crown among them | Out of scope |
+| `aquariumTypes.ts` | The aquarium state, species and their 2D tank | The aquarium comes later; only the pictures and colours the catches are shown with are kept |
 
 A tail poked three times still makes the cat cross, without the upstream mouth movement, which
 followed the missing yowl.
@@ -41,5 +43,11 @@ followed the missing yowl.
 | 7 | `knittingState.ts` | Loading gives the defaults and saving does nothing | No `localStorage`; the host owns persistence, and the page hands the engine the stored time |
 | 8 | `catEngine3d.ts`, `furShader3d.ts` | Remove Chinese quotes from comments, most of them inside shader source strings | Those in shader strings ship in the bundle |
 | 9 | `catEngine3d.ts` | A `hitTargets` getter gives the scene, the camera and the desk group | The window takes clicks only where the cat or the desk is drawn; the engine's own hit tests know neither the desk, the mouse nor the paws |
+| 10 | `fishingDesktop.ts`, `fishingTypes.ts` | No `localStorage`: upstream's progress store, save and load are removed | The host owns persistence |
+| 11 | `fishingDesktop.ts`, `fishingTypes.ts`, `fishingCatches3d.ts` | Remove the ten online co-op catches; the odds of the other fifteen are untouched | Out of scope |
+| 12 | `fishingDesktop.ts` | Remove the toolbar, its styles, the crown prompt, the menu commands, the rod and crown switches, the test fish picker and the aquarium button; export the catch table | The activity draws its own controls, and the wardrobe decides what is worn |
+| 13 | `fishingDesktop.ts` | No keyboard controls, and no window drag | Typing is never a game control, and the window of an activity does not move |
+| 14 | `fishingDesktop.ts` | A `paused` flag freezes the game, `hasCastOnLine` and `stop` give back a cast at every stage before its end, `refreshSound` applies the volume to what is sounding | No cast is lost to a pause or a close; sound follows the effects channel |
+| 15 | `fishingDesktop.ts`, `fishingCatches3d.ts` | The sail has no KuroCat logo; emoji and Chinese are removed; the crab's board says it in Vietnamese | No emoji or foreign text, and the logo is not ours to use |
 
 The engine still compares skin ids with `naiwa` and `dafeiyu`. Our skin ids never equal either, and no model, picture, sound or code of those characters is bundled.

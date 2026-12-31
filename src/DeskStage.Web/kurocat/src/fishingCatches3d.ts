@@ -6,18 +6,7 @@ import {
   type AquariumSpeciesId,
 } from './aquariumTypes';
 import { getActiveLocale } from './i18n';
-import {
-  isCoopFishingCatchId,
-  type CoopFishingCatchId,
-  type FishingCatchId,
-} from './fishingTypes';
-import {
-  buildCoopCatch3D,
-  COOP_FISH_DESIGN_META,
-  drawCoopFish2D,
-  type CoopCatch3DInstance,
-} from './coopFishProcedural';
-import { buildWearableTwinShellCrown3D } from './coopFishModelsB';
+import type { FishingCatchId } from './fishingTypes';
 import type { CrownArtVariant } from './fishing2dCrown';
 
 const MINI_SPRITE_CACHE = new Map<AquariumSpeciesId, HTMLImageElement>();
@@ -220,7 +209,7 @@ function createSalmonSkinTexture(): THREE.CanvasTexture {
 }
 
 // =============================================================================
-// 1. Roasted Drumstick Builder (🍗 鲜嫩大鸡腿 — NOT alive!)
+// 1. Roasted Drumstick Builder
 // =============================================================================
 
 interface DrumstickRig {
@@ -351,7 +340,7 @@ function buildDrumstick3D(): DrumstickRig {
 }
 
 // =============================================================================
-// 2. Live Struggling Atlantic Salmon Builder (🍣 活蹦大三文鱼)
+// 2. Live Struggling Atlantic Salmon Builder
 // =============================================================================
 
 interface SalmonRig {
@@ -619,7 +608,7 @@ function buildSalmon3D(): SalmonRig {
 }
 
 // =============================================================================
-// 3. Live Wildly Struggling King Lobster Builder (🦞 霸王活龙虾)
+// 3. Live Wildly Struggling King Lobster Builder
 // =============================================================================
 
 interface LobsterRig {
@@ -960,7 +949,7 @@ function buildLobster3D(): LobsterRig {
 }
 
 // =============================================================================
-// 4. Royal Golden Crown Builder (👑 失落的黄金皇冠 & Permanent HeadMount Wearable)
+// 4. Royal Golden Crown Builder
 // =============================================================================
 
 interface CrownBuildResult {
@@ -1362,21 +1351,8 @@ export function createCatchModelsBundle(): CatchModelsBundle {
   let lobster: ReturnType<typeof buildLobster3D> | null = null;
   let crown: ReturnType<typeof buildShowcaseCrown3D> | null = null;
   let diamondCrown: ReturnType<typeof buildShowcaseCrown3D> | null = null;
-  const coopModels = new Map<CoopFishingCatchId, CoopCatch3DInstance>();
 
   const models: Partial<Record<FishingCatchId, THREE.Group>> = {};
-
-  const ensureCoopModel = (id: CoopFishingCatchId): CoopCatch3DInstance => {
-    let inst = coopModels.get(id);
-    if (!inst) {
-      inst = buildCoopCatch3D(id);
-      inst.group.visible = false;
-      root.add(inst.group);
-      models[id] = inst.group;
-      coopModels.set(id, inst);
-    }
-    return inst;
-  };
 
   const ensureDrumstick = (): ReturnType<typeof buildDrumstick3D> => {
     if (!drumstick) {
@@ -1524,15 +1500,6 @@ export function createCatchModelsBundle(): CatchModelsBundle {
       wearableDiamondCrownBuilt = true;
       wearableDiamondCrown.add(buildDiamondCrown3D(WEARABLE_CROWN_CALIBRATION.scale));
     }
-    if (visible && normalizedVariant === 'twin') {
-      if (!wearableTwinCrown.parent && wearableCrown.parent) {
-        wearableCrown.parent.add(wearableTwinCrown);
-      }
-      if (!wearableTwinCrownBuilt) {
-        wearableTwinCrownBuilt = true;
-        wearableTwinCrown.add(buildWearableTwinShellCrown3D(WEARABLE_CROWN_CALIBRATION.scale));
-      }
-    }
     wearableCrown.visible = visible && normalizedVariant === 'gold';
     wearableDiamondCrown.visible = visible && normalizedVariant === 'diamond';
     wearableTwinCrown.visible = visible && normalizedVariant === 'twin';
@@ -1580,9 +1547,7 @@ export function createCatchModelsBundle(): CatchModelsBundle {
   const setActive = (id: FishingCatchId): void => {
     if (disposed) return;
     clearPendingCrabLoad();
-    const isCoop = isCoopFishingCatchId(id);
-    if (isCoop) ensureCoopModel(id);
-    else if (id === 'drumstick') ensureDrumstick();
+    if (id === 'drumstick') ensureDrumstick();
     else if (id === 'salmon') ensureSalmon();
     else if (id === 'lobster') ensureLobster();
     else if (id === 'crown') ensureCrown();
@@ -1593,12 +1558,7 @@ export function createCatchModelsBundle(): CatchModelsBundle {
     if (lobster) lobster.group.visible = id === 'lobster';
     if (crown) crown.group.visible = id === 'crown';
     if (diamondCrown) diamondCrown.group.visible = id === 'diamond_crown';
-    for (const [cid, inst] of coopModels) {
-      inst.group.visible = isCoop && cid === id;
-    }
-
     const useIllustrated =
-      !isCoop &&
       id !== 'drumstick' &&
       id !== 'salmon' &&
       id !== 'lobster' &&
@@ -1664,10 +1624,6 @@ export function createCatchModelsBundle(): CatchModelsBundle {
     dt: number,
   ): { splashBurst: boolean; splashColor: string } => {
     const safeDt = Math.min(Math.max(dt, 0), 0.1);
-
-    if (isCoopFishingCatchId(id)) {
-      return ensureCoopModel(id).animate(safeDt);
-    }
 
     if (id === 'drumstick') {
       const model = ensureDrumstick();
@@ -1839,7 +1795,6 @@ export function createCatchModelsBundle(): CatchModelsBundle {
     crabCanvasTex?.dispose();
     crabCanvasTex = null;
     crabCanvasEl = null;
-    coopModels.clear();
     wearableCrown.parent?.remove(wearableCrown);
     wearableDiamondCrown.parent?.remove(wearableDiamondCrown);
     wearableTwinCrown.parent?.remove(wearableTwinCrown);
@@ -1877,16 +1832,6 @@ export function drawCatchMiniIcon(
   c.save();
   c.translate(cx, cy);
 
-  if (isCoopFishingCatchId(id)) {
-    if (glow) {
-      c.shadowColor = COOP_FISH_DESIGN_META[id].accent;
-      c.shadowBlur = 9;
-    }
-    drawCoopFish2D(c, id, 14.5);
-    c.restore();
-    return;
-  }
-
   if (glow) {
     c.shadowColor =
       id === 'diamond_crown'
@@ -1913,18 +1858,13 @@ export function drawCatchMiniIcon(
       const targetW = 30;
       const targetH = Math.min(24, targetW * (img.naturalHeight / img.naturalWidth));
       c.drawImage(img, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
-    } else {
-      c.font = '18px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(spec.emoji, 0, 1);
     }
     c.restore();
     return;
   }
 
   if (id === 'drumstick') {
-    // 🍗 Plump golden-brown roasted drumstick tilted ~35°
+    // Plump golden-brown roasted drumstick tilted ~35°
     c.rotate(-0.62);
 
     c.fillStyle = '#faf5e8';
@@ -1972,7 +1912,7 @@ export function drawCatchMiniIcon(
     c.arc(1.8, -7.8, 0.9, 0, TAU);
     c.fill();
   } else if (id === 'salmon') {
-    // 🍣 Lively leaping Atlantic salmon
+    // Lively leaping Atlantic salmon
     c.rotate(-0.18);
 
     c.fillStyle = '#4b7a9e';
@@ -2081,7 +2021,7 @@ export function drawCatchMiniIcon(
     c.arc(-9.4, -2.0, 0.55, 0, TAU);
     c.fill();
   } else if (id === 'lobster') {
-    // 🦞 Royal crimson king lobster
+    // Royal crimson king lobster
     c.strokeStyle = '#f97316';
     c.lineWidth = 1.5;
     c.lineCap = 'round';
@@ -2177,7 +2117,7 @@ export function drawCatchMiniIcon(
       c.fill();
     }
   } else {
-    // 👑 Golden Crown (1%) OR 💎 Diamond Crown (0.5%)
+    // Golden Crown (1%) OR Diamond Crown (0.5%)
     const isDiamond = id === 'diamond_crown';
     c.fillStyle = isDiamond ? '#1e3a8a' : '#991b1b';
     c.strokeStyle = isDiamond ? '#0c4a6e' : '#451a03';

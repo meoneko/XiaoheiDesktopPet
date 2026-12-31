@@ -15,19 +15,7 @@ export type SoloFishingCatchId =
   | 'angler'
   | 'oarfish';
 
-export type CoopFishingCatchId =
-  | 'yin_yang_koi'
-  | 'kissing_gourami'
-  | 'twin_jellyfish'
-  | 'sunfish'
-  | 'sushi_boat'
-  | 'twin_electric_eel'
-  | 'duplex_hermit_crab'
-  | 'starlight_whale'
-  | 'twin_seadragon'
-  | 'twin_bond_crown';
-
-export type FishingCatchId = SoloFishingCatchId | CoopFishingCatchId;
+export type FishingCatchId = SoloFishingCatchId;
 
 export const SOLO_FISHING_CATCH_IDS: readonly SoloFishingCatchId[] = [
   'drumstick',
@@ -47,29 +35,10 @@ export const SOLO_FISHING_CATCH_IDS: readonly SoloFishingCatchId[] = [
   'oarfish',
 ] as const;
 
-export const COOP_FISHING_CATCH_IDS: readonly CoopFishingCatchId[] = [
-  'yin_yang_koi',
-  'kissing_gourami',
-  'twin_jellyfish',
-  'sunfish',
-  'sushi_boat',
-  'twin_electric_eel',
-  'duplex_hermit_crab',
-  'starlight_whale',
-  'twin_seadragon',
-  'twin_bond_crown',
-] as const;
-
 export const ALL_FISHING_CATCH_IDS: readonly FishingCatchId[] = [
   ...SOLO_FISHING_CATCH_IDS,
-  ...COOP_FISHING_CATCH_IDS,
 ] as const;
 
-const COOP_ID_SET = new Set<string>(COOP_FISHING_CATCH_IDS);
-
-export function isCoopFishingCatchId(id: string): id is CoopFishingCatchId {
-  return COOP_ID_SET.has(id);
-}
 export type FishingTreatFlavor = 'chicken' | 'salmon' | 'lobster';
 export type FishingReelMode = 'bar' | 'wheel';
 export type FishingPlayMode = 'companion' | 'manual';
@@ -85,18 +54,7 @@ export const CASUAL_BITE_WAIT_MAX_S = 15.0;
 /** Focus (anti-slack) mode: 500 key+mouse inputs = 1 cast, unchanged 6–10s bite wait. */
 export const FOCUS_BITE_WAIT_MIN_S = 6.0;
 export const FOCUS_BITE_WAIT_MAX_S = 10.0;
-/** Optional debug flag: removes cast count limit & enables target fish picker for hands-on testing. */
 export const FISHING_UNLIMITED_CASTS_TEST = false;
-
-const ENV_TEST_CASTS_RAW = Number(import.meta.env?.VITE_FISHING_TEST_CASTS ?? 0);
-const ENV_TEST_CASTS_GRANT =
-  Number.isFinite(ENV_TEST_CASTS_RAW) && ENV_TEST_CASTS_RAW > 0 ? Math.floor(ENV_TEST_CASTS_RAW) : 0;
-
-/** Enables target-fish picker & instant-bite button on the fishing toolbar (off in production builds). */
-export const FISHING_TEST_PICKER_ENABLED =
-  FISHING_UNLIMITED_CASTS_TEST ||
-  import.meta.env?.VITE_FISHING_TEST_PICKER === '1' ||
-  import.meta.env?.VITE_FISHING_TEST_PICKER === 'true';
 
 export interface FishingSnapshot {
   active: boolean;
@@ -154,7 +112,7 @@ export type FishingMenuCommand =
   | { action: 'piano-toggle' };
 
 export interface LiveFishingCatchEvent {
-  speciesId: Exclude<FishingCatchId, 'drumstick' | 'crown' | 'diamond_crown' | 'twin_bond_crown'>;
+  speciesId: Exclude<FishingCatchId, 'drumstick' | 'crown' | 'diamond_crown'>;
   cm: number;
   quality: 0 | 1 | 2 | 3;
   isNew: boolean;
@@ -178,9 +136,7 @@ export interface DesktopFishingCallbacks {
   onDragWindowRequested?: () => void;
   /** Fired whenever a live aquatic species is reeled in (default-to-aquarium or trade for treats). */
   onLiveFishCaught?: (event: LiveFishingCatchEvent) => void;
-  /** Fired when user clicks the 🐠 鱼缸 toggle pill inside the fishing toolbar. */
   onToggleAquariumRequested?: () => void;
-  /** Live state for the 🐠 鱼缸 pill on the fishing toolbar. */
   getAquariumPillState?: () => AquariumPillState;
   /** Returns true when a Skin Plaza / wardrobe headTop accessory is worn so the temporary fishing straw hat yields cleanly. */
   hasCustomHeadAccessory?: () => boolean;
@@ -272,16 +228,6 @@ export const DEFAULT_FISHING_SNAPSHOT: FishingSnapshot = {
     narwhal: 0,
     angler: 0,
     oarfish: 0,
-    yin_yang_koi: 0,
-    kissing_gourami: 0,
-    twin_jellyfish: 0,
-    sunfish: 0,
-    sushi_boat: 0,
-    twin_electric_eel: 0,
-    duplex_hermit_crab: 0,
-    starlight_whale: 0,
-    twin_seadragon: 0,
-    twin_bond_crown: 0,
   },
   resetGen: 0,
 };
@@ -362,9 +308,6 @@ export function normalizeFishingSceneId(_raw: unknown): FishingSceneId {
   return 'boat';
 }
 
-export const FISHING_STORAGE_KEY = 'kurocat_fishing_v1';
-const DEV_TEST_CASTS_GRANT_KEY = 'kurocat_dev_fishing_casts_1000_v1';
-
 export function cloneFishingSnapshot(snap: FishingSnapshot): FishingSnapshot {
   const ruleMode = normalizeFishingRuleMode(snap.ruleMode, snap.typingCountEnabled);
   const resetGen = Math.max(0, Math.floor(Number(snap.resetGen) || 0));
@@ -373,7 +316,7 @@ export function cloneFishingSnapshot(snap: FishingSnapshot): FishingSnapshot {
   const goldRodUnlocked = Boolean(snap.goldRodUnlocked || crownUnlocked);
   const diamondCrownUnlocked = Boolean(snap.diamondCrownUnlocked || (dexCounts.diamond_crown ?? 0) > 0);
   const diamondRodUnlocked = Boolean(snap.diamondRodUnlocked || diamondCrownUnlocked);
-  const twinCrownUnlocked = Boolean(snap.twinCrownUnlocked || (dexCounts.twin_bond_crown ?? 0) > 0);
+  const twinCrownUnlocked = Boolean(snap.twinCrownUnlocked);
   const wearTwinCrown = Boolean(twinCrownUnlocked && snap.wearTwinCrown);
   const wearDiamondCrown = Boolean(diamondCrownUnlocked && snap.wearDiamondCrown && !wearTwinCrown);
   const wearCrown = Boolean(crownUnlocked && snap.wearCrown && !wearTwinCrown && !wearDiamondCrown);
@@ -428,8 +371,7 @@ function hasFishingProgress(snap: FishingSnapshot): boolean {
 }
 
 /**
- * Normalizes an arbitrary persisted fishing payload (from `localStorage` or Rust
- * `get_fishing_state`) into a clean `FishingSnapshot` with monotonic invariants enforced
+ * Normalizes an arbitrary persisted fishing payload into a clean `FishingSnapshot` with monotonic invariants enforced
  * (e.g. `dexCounts.crown > 0` guarantees `crownUnlocked = true` and `goldRodUnlocked = true`).
  */
 export function normalizeFishingSnapshot(raw: unknown): FishingSnapshot {
@@ -511,7 +453,7 @@ export function normalizeFishingSnapshot(raw: unknown): FishingSnapshot {
       : false;
     if (base.useDiamondRod) base.useGoldRod = false;
 
-    const inferredTwinCrown = base.dexCounts.twin_bond_crown > 0;
+    const inferredTwinCrown = false;
     const explicitTwinCrown = Boolean(p.twinCrownUnlocked);
     base.twinCrownUnlocked = explicitTwinCrown || inferredTwinCrown;
     if (typeof p.wearTwinCrown === 'boolean') {
@@ -571,7 +513,7 @@ export function mergeFishingSnapshots(
     existing.diamondRodUnlocked || incoming.diamondRodUnlocked || diamondCrownUnlocked,
   );
   const twinCrownUnlocked = Boolean(
-    existing.twinCrownUnlocked || incoming.twinCrownUnlocked || dexCounts.twin_bond_crown > 0,
+    existing.twinCrownUnlocked || incoming.twinCrownUnlocked,
   );
 
   const wearTwinCrown = twinCrownUnlocked
@@ -657,47 +599,6 @@ export function mergeFishingSnapshots(
     dexCounts,
     resetGen: exGen,
   };
-}
-
-export function loadFishingSnapshot(): FishingSnapshot {
-  let base = cloneFishingSnapshot(DEFAULT_FISHING_SNAPSHOT);
-  try {
-    const raw = window.localStorage.getItem(FISHING_STORAGE_KEY);
-    if (raw) {
-      base = normalizeFishingSnapshot(JSON.parse(raw));
-    }
-  } catch {
-    // ignore storage errors
-  }
-  base.active = false;
-  const grantCastsTarget =
-    ENV_TEST_CASTS_GRANT > 0 ? ENV_TEST_CASTS_GRANT : import.meta.env?.DEV ? 1000 : 0;
-  if (grantCastsTarget > 0) {
-    const grantKey =
-      ENV_TEST_CASTS_GRANT > 0
-        ? `kurocat_test_fishing_casts_${grantCastsTarget}_v1`
-        : DEV_TEST_CASTS_GRANT_KEY;
-    try {
-      if (window.localStorage.getItem(grantKey) !== '1') {
-        base.fishingCasts = Math.max(grantCastsTarget, base.fishingCasts);
-        window.localStorage.setItem(grantKey, '1');
-        saveFishingSnapshot(base);
-      }
-    } catch {
-      base.fishingCasts = Math.max(grantCastsTarget, base.fishingCasts);
-    }
-  }
-  return base;
-}
-
-export function saveFishingSnapshot(snap: FishingSnapshot): void {
-  try {
-    const persisted = cloneFishingSnapshot(snap);
-    persisted.active = false;
-    window.localStorage.setItem(FISHING_STORAGE_KEY, JSON.stringify(persisted));
-  } catch {
-    // ignore storage errors
-  }
 }
 
 const MODIFIER_OR_SYSTEM_VK_SET = new Set<number>([

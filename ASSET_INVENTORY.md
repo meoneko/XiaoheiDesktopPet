@@ -25,6 +25,7 @@ build is published. Get permission before any public release or commercial use.
 | `wardrobe:red-bowtie` | Bow tie, built in code | `wardrobeAccessories.ts` of KuroCat | MIT |
 | `wardrobe:headphones` | Gaming headphones, built in code | `catEngine3d.ts` of KuroCat | MIT |
 | `wardrobe:santa-hat`, `wardrobe:christmas-scarf` | Knitted hat and scarf, earned by knitting | `catEngine3d.ts` and `christmasScarf3d.ts` of KuroCat | MIT |
+| `src/DeskStage.Web/kurocat/src/assets/aquarium/*.webp` | Pictures of ten of the catches, shown by the fishing activity | KuroCat at `b83b31b`, `src/assets/aquarium`, unchanged; the repository states no other source for them | MIT |
 | `wardrobe:gold-crown`, `wardrobe:diamond-crown` | Crowns, built in code, earned by fishing | `fishingCatches3d.ts` of KuroCat | MIT |
 
 ## Built files of the Desk Stage
