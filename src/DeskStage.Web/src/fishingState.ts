@@ -18,6 +18,8 @@ export interface FishingDesk {
   sound(): number;
   headItem(): string | null;
   exit(): void;
+  // While held, the desk and the cat are neither drawn nor shown.
+  holdEngine(isHeld: boolean): void;
   listener?: {
     progress(data: SectionData): void;
     casts(earned: number): void;

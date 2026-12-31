@@ -2,32 +2,16 @@ import './fishing.css';
 import { DesktopFishingController } from '../../kurocat/src/fishingDesktop';
 import { consumeFishingTreatOnSnapshot, type FishingSnapshot, type FishingTreatFlavor } from '../../kurocat/src/fishingTypes';
 import type { Activity, ActivityModule } from '../deskActivities';
-import { toSection, toSnapshot, type FishingDesk } from '../fishingState';
+import { toSection, toSnapshot, tradeDuplicates, type FishingDesk } from '../fishingState';
 import type { SectionData } from '../progressSection';
+import type { Tank } from './aquarium';
+import { add, addButton, TREATS } from './dom';
 
 export const size: ActivityModule['size'] = { width: 640, height: 520 };
 
 const LUCKY_CASTS = 3;
 // How long the cat is left to enjoy a treat before fishing goes on.
 const AFTERGLOW_MS = 2500;
-const TREATS: [FishingTreatFlavor, string][] = [['chicken', 'Gà'], ['salmon', 'Cá hồi'], ['lobster', 'Tôm hùm']];
-
-function add<K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, className = '', text = '') {
-  const element = document.createElement(tag);
-  element.className = className;
-  element.textContent = text;
-  parent.append(element);
-  return element;
-}
-
-function addButton(parent: HTMLElement, text: string, onClick: () => void) {
-  const button = add(parent, 'button', '', text);
-  button.type = 'button';
-  // Never focused, so that no key typed afterwards can press it again.
-  button.addEventListener('mousedown', (event) => event.preventDefault());
-  button.addEventListener('click', onClick);
-  return button;
-}
 
 export function open(container: HTMLElement, desk: FishingDesk): Activity {
   const { engine } = desk;
@@ -44,15 +28,23 @@ export function open(container: HTMLElement, desk: FishingDesk): Activity {
   let isPaused = false;
   let treatPad: HTMLElement | undefined;
   let treatEnd: ReturnType<typeof setTimeout> | undefined;
+  let tank: Tank | undefined;
+  let isInTank = false;
+  // A tank that was left again before its chunk arrived is not opened.
+  let tankVisit = 0;
 
   const inner = add(bar, 'div', 'fishing-bar-inner');
-  const focus = addButton(inner, 'Tập trung', () => controller?.setRuleMode('focus'));
-  const casual = addButton(inner, 'Thư giãn', () => controller?.setRuleMode('casual'));
-  const companion = addButton(inner, 'Mèo tự câu', () => controller?.setPlayMode('companion'));
-  const manual = addButton(inner, 'Tự tay câu', () => controller?.setPlayMode('manual'));
-  const status = add(inner, 'span');
-  const treats = TREATS.map(([flavor, name]) => ({ flavor, name, button: addButton(inner, name, () => feed(flavor)) }));
-  addButton(inner, 'Đóng', () => desk.exit());
+  // Two rows: one would be wider than the window.
+  const modes = add(inner, 'div', 'fishing-row');
+  const actions = add(inner, 'div', 'fishing-row');
+  const focus = addButton(modes, 'Tập trung', () => controller?.setRuleMode('focus'));
+  const casual = addButton(modes, 'Thư giãn', () => controller?.setRuleMode('casual'));
+  const companion = addButton(modes, 'Mèo tự câu', () => controller?.setPlayMode('companion'));
+  const manual = addButton(modes, 'Tự tay câu', () => controller?.setPlayMode('manual'));
+  const status = add(modes, 'span');
+  const treats = TREATS.map(([flavor, name]) => ({ flavor, name, button: addButton(actions, name, () => feed(flavor)) }));
+  addButton(actions, 'Bể cá', () => showTank());
+  addButton(actions, 'Đóng', () => desk.exit());
 
   const render = (snapshot: FishingSnapshot) => {
     const isCasual = snapshot.ruleMode === 'casual';
@@ -81,6 +73,8 @@ export function open(container: HTMLElement, desk: FishingDesk): Activity {
     const snapshot = controller.getSnapshot();
     render(snapshot);
     const section = toSection(snapshot, earned, controller.hasCastOnLine(), data?.traded);
+    // Kept: it is what the tank shows and what fishing starts over from after it.
+    data = section;
     const text = JSON.stringify(section);
     if (text !== saved) {
       saved = text;
@@ -179,16 +173,84 @@ export function open(container: HTMLElement, desk: FishingDesk): Activity {
     engine.onExternalResourcesDisposed();
   };
 
+  // The tank takes the place of the scene: fishing is taken down, which gives back the cast on the line, and
+  // the desk is not drawn, so only one WebGL context renders.
+  function showTank() {
+    if (!controller || treatPad || engine.privacyMode) {
+      return;
+    }
+    controller.stop();
+    persist();
+    destroy();
+    desk.holdEngine(true);
+    isInTank = true;
+    const visit = ++tankVisit;
+    import('./aquarium')
+      .then(({ openAquarium }) => {
+        if (visit !== tankVisit) {
+          return;
+        }
+        tank = openAquarium(container, {
+          data: () => data ?? {},
+          trade,
+          back: showFishing,
+          exit: () => desk.exit(),
+        });
+        tank.setPaused(isPaused);
+      })
+      .catch((error: unknown) => {
+        console.warn('The aquarium did not open.', error);
+        if (visit === tankVisit) {
+          showFishing();
+        }
+      });
+  }
+
+  const leaveTank = () => {
+    if (!isInTank) {
+      return;
+    }
+    tankVisit += 1;
+    isInTank = false;
+    tank?.close();
+    tank = undefined;
+    desk.holdEngine(false);
+  };
+
+  function showFishing() {
+    leaveTank();
+    build();
+  }
+
+  // One section holds both the traded fish and the treats, so one save keeps or loses both.
+  function trade() {
+    if (!data || earned === undefined) {
+      return;
+    }
+    data = tradeDuplicates(data, earned);
+    saved = JSON.stringify(data);
+    desk.save(data);
+    tank?.update();
+  }
+
   desk.listener = {
     // The host's data wins, so the scene starts over from it: after a clear or a refused save.
     progress(next) {
       data = next;
+      if (isInTank) {
+        tank?.update();
+        return;
+      }
       destroy();
       build();
     },
     casts(next) {
       const gained = next - (earned ?? next);
       earned = next;
+      // Counted in when fishing starts over.
+      if (isInTank) {
+        return;
+      }
       if (!controller) {
         build();
       } else if (gained !== 0) {
@@ -207,6 +269,7 @@ export function open(container: HTMLElement, desk: FishingDesk): Activity {
 
   const setPaused = (paused: boolean) => {
     isPaused = paused;
+    tank?.setPaused(paused);
     if (controller) {
       controller.paused = paused;
       controller.refreshSound();
@@ -218,6 +281,7 @@ export function open(container: HTMLElement, desk: FishingDesk): Activity {
     resume: () => setPaused(false),
     close: () => {
       desk.listener = undefined;
+      leaveTank();
       destroy();
       root.remove();
     },

@@ -34,6 +34,15 @@ addEventListener('resize', () => engine.resize());
 const dresser = createDresser(engine, new AccessoryStage3D(engine));
 let isShown = false;
 let isCovered = false;
+let isEngineHeld = false;
+// Draws unless a fullscreen app covers the window or an activity draws in place of the desk.
+const runEngine = () => {
+  if (isCovered || isEngineHeld) {
+    engine.stop();
+  } else if (isShown) {
+    engine.start();
+  }
+};
 const input = createDeskInput(engine, (vk) => resolveKeyByVk(vk, layout) !== null);
 // About four strokes a second.
 setInterval(input.tick, 120);
@@ -91,10 +100,8 @@ const bridge = connectHostBridge(window.chrome.webview, {
     applyKnitting();
     engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
     engine.resize();
-    if (!isCovered) {
-      engine.start();
-    }
     isShown = true;
+    runEngine();
   },
   onInput: input.apply,
   onInputReset: input.reset,
@@ -114,11 +121,7 @@ const bridge = connectHostBridge(window.chrome.webview, {
     engine.setFpsCap(isOn ? 30 : 0);
     activities.setPaused(isOn);
     isCovered = covered;
-    if (covered) {
-      engine.stop();
-    } else if (isShown) {
-      engine.start();
-    }
+    runEngine();
   },
   onHitTest(x, y) {
     const zone = zoneAt(x, y);
@@ -149,6 +152,11 @@ const fishingDesk: FishingDesk = {
   save: fishingSection.save,
   sound: () => effectsGain,
   headItem: () => headItem,
+  holdEngine(isHeld) {
+    isEngineHeld = isHeld;
+    canvas.style.visibility = isHeld ? 'hidden' : '';
+    runEngine();
+  },
   exit() {
     activities.close();
     bridge.activityChanged(FISHING, false);
