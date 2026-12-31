@@ -122,7 +122,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 - **Startup**: The last Stage Mode is restored. The Desktop Stage appears first when it is part of that mode, and the Desk Stage loads after it. New users start in Desktop Only.
 - **WebView2 lifecycle**: A missing runtime keeps Desktop Only running and shows the guidance message. After a browser or render process crash the stage is recreated once; a second crash within a minute returns to Desktop Only with a message. Disposal waits for `BrowserProcessExited` with a timeout.
 - **Web security**: Local assets are served through a virtual host. The page may not navigate or open windows outside it, and the host accepts bridge messages only from that origin. Content Security Policy: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'`.
-- **Sound**: The page is silent except inside an open Desk Activity, whose sounds upstream generates in code, with no sound file. The page plays those at the volume and mute of the effects channel. The C# core plays every other Desk Stage sound, typing included, so nothing is heard twice.
+- **Sound**: The page is silent except inside an open Desk Activity, whose sounds upstream generates in code, with no sound file. The page plays those at the volume and mute of the effects channel, which the host sends with `sound_changed`, and starts them without a click. The C# core plays every other Desk Stage sound, typing included, so nothing is heard twice.
 - **Wardrobe**: Four slots (head, face, neck, headset), one item each, remembered per cat in the Settings Store. Items keep their upstream colors. Items earned by knitting or fishing are shown dimmed with how to earn them, or "Sắp có" while that activity is not built.
 - **Companion Sessions**: While the Desk Stage is open, the session stack, notes, and moods move to it, and return to the Desktop Stage when it closes. The existing native views draw the stack and notes in a small click-through window that follows the Desk Stage, so their look exists once. The page receives only the pose. The cat types along while an agent is coding, and the user's own keys take priority.
 - **Vendored engine (ADR-0008)**: KuroCat is vendored as one cluster at commit `b83b31b`, with a listed patch set: remove GLB skin import (the only Tauri import in the core cluster), BigFish, Naiwa, hard-coded emoji, and `localStorage` use; add Vietnamese strings.
@@ -136,9 +136,9 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
   | Direction | Messages |
   |---|---|
   | Page to host | `desk_ready`, `load_progress`, `save_progress`, `request_resize`, `activity_changed`, `hit_test_result`, `cat_petted`, `menu_requested`, `bridge_error` |
-  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `open_activity`, `close_activity`, `bridge_error` |
+  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `open_activity`, `close_activity`, `casts_changed`, `sound_changed`, `bridge_error` |
 
-`load_progress`, `save_progress`, `progress_section`, and `save_result` carry the sections the page owns; `progress_section` is also sent unasked when the user clears them. `open_activity` (`activity`) and `close_activity` carry the choice made in a menu. The page answers with `activity_changed` (`activity`, `open`) once the chunk is open, or with `open` false when it could not open it, and then asks for its size with `request_resize` (`width`, `height`, in pixels at 100% zoom and scale). The host accepts a size only for an activity the page reported open, and holds it between the size of the keyboard layout and 640x520. The page hears of Game Guard through `game_guard_changed`, and pauses the activity while it is on.
+`load_progress`, `save_progress`, `progress_section`, and `save_result` carry the sections the page owns; `progress_section` is also sent unasked when the user clears them. `open_activity` (`activity`) and `close_activity` carry the choice made in a menu. The page answers with `activity_changed` (`activity`, `open`) once the chunk is open, or with `open` false when it could not open it, and then asks for its size with `request_resize` (`width`, `height`, in pixels at 100% zoom and scale). The host accepts a size only for an activity the page reported open, and holds it between the size of the keyboard layout and 640x520. The page hears of Game Guard through `game_guard_changed`, and pauses the activity while it is on. `casts_changed` (`earned`) and `sound_changed` (`effects`, 0 to 1) answer the load of the `fishing` section and follow every change.
 
 - **`input_event`** covers key down/up, mouse button down/up, wheel, and pointer move. Pointer positions are absolute and normalized to the monitor, not deltas.
 
@@ -186,7 +186,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 
 - **Location**: `Data/` beside the executable, falling back to `%LocalAppData%\XiaoheiDesktopPet\`. The WebView2 user data folder is set explicitly under the same root.
 - **Files**: Versioned JSON, written to a temporary file and swapped in atomically, with one `.bak`. An unreadable file is set aside and the backup is loaded, with a notice to the user. A file from a newer app version is left untouched and the app runs without saving.
-- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and, with fishing, casts earned) belongs to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving, and refuses a bad save the same way. `typing` and `knitting` are in use; the others come with their activities.
+- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and, with fishing, casts earned) belongs to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving, and refuses a bad save the same way. `typing`, `fishing` and `knitting` are in use; the others come with their activities.
 
 ### Visual system
 
@@ -243,14 +243,12 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 | 1. Shared core | On `main` | Password fields in Firefox were never tried |
 | 2. AI companion | On `main` for Claude Code and Antigravity | Codex (hooks and MCP entry) is on hold |
 | 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens (73 to 81% of a core in a 5-minute run on Windows 11, above the 60% target; 42 to 49% in a shorter one); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
-| 4. First activities | Started: progress over the Host Bridge and knitting. Then fishing with aquarium, then the cat café, one pull request each | See below |
+| 4. First activities | Started: progress over the Host Bridge and knitting. Fishing is built; then its aquarium, then the cat café | See below |
 | 5. Later activities | Not started, no tickets | Its gate |
 
 Milestone 4 still has these gaps in the code:
 
-- Casts earned are not counted. Only key presses are; story 16 also counts mouse input.
-- The one activity, "Câu cá", is a stand-in that only shows that the window opens, grows, pauses and closes (until fishing is built).
-- The fishing modules are stubs in the vendored cluster, and the café and aquarium are not vendored. They must come from the same commit, `b83b31b`.
+- The café and aquarium are not vendored. They must come from the same commit, `b83b31b`. Upstream states no source for its fish pictures, so fishing draws its own.
 - The performance targets of an open activity are proposals until a trial has measured them.
 
 ## Out of Scope

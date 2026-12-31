@@ -16,8 +16,9 @@
   height: 100%;
 }
 
-/* The scene places it under the boat. */
+/* The scene places its middle under the boat, and shrinks it in a narrow window. */
 .fishing-bar {
+  transform: translateX(-50%);
   position: absolute;
   top: 0;
   left: 0;
