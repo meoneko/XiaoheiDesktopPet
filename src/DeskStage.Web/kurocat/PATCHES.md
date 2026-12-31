@@ -49,5 +49,6 @@ followed the missing yowl.
 | 13 | `fishingDesktop.ts` | No keyboard controls, and no window drag | Typing is never a game control, and the window of an activity does not move |
 | 14 | `fishingDesktop.ts` | A `paused` flag freezes the game, `hasCastOnLine` and `stop` give back a cast at every stage before its end, `refreshSound` applies the volume to what is sounding | No cast is lost to a pause or a close; sound follows the effects channel |
 | 15 | `fishingDesktop.ts`, `fishingCatches3d.ts` | The sail has no KuroCat logo; emoji and Chinese are removed; the crab's board says it in Vietnamese | No emoji or foreign text, and the logo is not ours to use |
+| 16 | `fishingDesktop.ts` | The camera looks higher and from a little further | The window is smaller than upstream's: ears and hats left its top when the cat jumps at a catch |
 
 The engine still compares skin ids with `naiwa` and `dafeiyu`. Our skin ids never equal either, and no model, picture, sound or code of those characters is bundled.

@@ -2821,10 +2821,10 @@ export class DesktopFishingController {
   private savedRenderScale = 1.0;
 
   // Keep cat size nearly 1:1 with normal typing (~99%) while framing the compact 0.85-scale sailboat & ocean cleanly
-  private readonly fishingCamAnchor = new THREE.Vector3(0.02, 0.73, 0.36);
+  private readonly fishingCamAnchor = new THREE.Vector3(0.02, 0.92, 0.36);
   private readonly fishingOrbitAz = 0;
   private readonly fishingOrbitEl = 24;
-  private readonly fishingRenderScaleMul = 0.98;
+  private readonly fishingRenderScaleMul = 0.9;
 
   // Persistent progression snapshot state
   private ruleMode: FishingRuleMode;
