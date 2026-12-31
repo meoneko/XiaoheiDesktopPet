@@ -24,15 +24,11 @@ internal sealed class DeskStageSectionView : StackPanel
     }
 
     private GroupBox BuildStageModes()
-    {
-        StackPanel body = SettingsControlFactory.BuildChoices(_model.StageModes);
-        if (_model.IsDeskUntried)
+        => new()
         {
-            body.Children.Add(SettingsControlFactory.BuildNote(SettingLabels.DeskUntriedOnWindows11));
-        }
-
-        return new GroupBox { Header = SettingLabels.StageModeTitle, Content = body };
-    }
+            Header = SettingLabels.StageModeTitle,
+            Content = SettingsControlFactory.BuildChoices(_model.StageModes)
+        };
 
     private GroupBox BuildDesk()
     {
