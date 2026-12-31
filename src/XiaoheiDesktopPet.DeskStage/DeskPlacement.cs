@@ -12,7 +12,7 @@ public static class DeskPlacement
     public const int FullZoom = 100;
     private const int DotsPerInchAtFullSize = 96;
     // The largest an activity may ask for, at 100% zoom and scale.
-    private static readonly Size LargestActivity = new(640, 520);
+    private static readonly Size LargestActivity = new(860, 560);
 
     public static Size SizeAt(int dpi, int zoom = FullZoom, DeskLayout layout = DeskLayout.Compact65)
     {

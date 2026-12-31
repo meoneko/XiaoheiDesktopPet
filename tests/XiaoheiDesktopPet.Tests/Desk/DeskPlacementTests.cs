@@ -30,7 +30,7 @@ public sealed class DeskPlacementTests
     }
 
     [Theory]
-    [InlineData(5000, 5000, 640, 520)]
+    [InlineData(5000, 5000, 860, 560)]
     [InlineData(1, 1, 420, 440)]
     public void The_size_an_activity_asks_for_is_held_between_the_usual_and_the_largest(
         int asked, int askedHeight, int width, int height)

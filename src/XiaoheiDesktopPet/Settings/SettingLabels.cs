@@ -117,6 +117,7 @@ public static class SettingLabels
     public const string ActivityMenu = "Hoạt động";
     public const string Fishing = "Câu cá";
     public const string Cafe = "Quán cà phê";
+    public const string Wand = "Cần câu mèo";
     public const string CloseActivity = "Đóng hoạt động";
     public const string Knitting = "Đan len khi rảnh";
     public const string KnittingNote =

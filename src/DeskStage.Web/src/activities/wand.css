@@ -1,0 +1,56 @@
+.wand-area {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* The wand stands for the pointer, inside the window only. */
+  cursor: none;
+  border: 2px dashed rgba(140, 140, 140, 0.45);
+  border-radius: 16px;
+}
+
+.wand-tool {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 9991;
+}
+
+.wand-tool svg {
+  position: absolute;
+  left: -20px;
+  top: -40px;
+  overflow: visible;
+}
+
+.wand-tool.hidden {
+  display: none;
+}
+
+.wand-bar {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background: rgba(32, 32, 36, 0.88);
+  color: #fff;
+  font: 13px 'Segoe UI', sans-serif;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.wand-bar button {
+  border: 0;
+  border-radius: 999px;
+  padding: 3px 12px;
+  background: #4a4a52;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
