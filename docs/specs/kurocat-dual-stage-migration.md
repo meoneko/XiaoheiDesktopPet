@@ -220,19 +220,19 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 1. **Shared core**: .NET 10, coordinator extraction, Settings and Progress Stores, Privacy Shield, Game Guard, Safe Mode, audio channels, typed-character removal, emoji cleanup.
 2. **AI companion**: Server, Hook Relay, config installer, status stack on the Desktop Stage. MCP follows as a separate step. Needs no 3D work. Cursor and Windsurf are not part of it.
 3. **Desk Stage**: Host window, Host Bridge, 3D cat, keyboards, wardrobe.
-   *Gate*: the prototype passes on Windows 10 beside the Desktop Stage and at 150% scale; the asset inventory is complete for everything bundled. Windows 11 and several monitors are checked when a machine is available. The Windows 10 part passed on 2026-12-29. Until Windows 11 is checked, the Desk Stage can be turned on there, and Settings says it has not been tried on Windows 11.
+   *Gate*: the prototype passes on Windows 10 beside the Desktop Stage and at 150% scale; the asset inventory is complete for everything bundled. The Windows 10 part passed on 2026-12-29, and Windows 11 with two monitors at 100% and 125% on 2026-12-31.
 4. **First activities**: Fishing with aquarium, cat café, and the knitting setting.
    *Gate*: each builds from the vendored cluster without Tauri or `localStorage`.
 5. **Later activities**: Piano and teaser wand.
    *Gate*: same as milestone 4, plus cleared piano assets and a prototype of keyboard focus.
 
-### State on 2026-12-30
+### State on 2026-12-31
 
 | Milestone | State | Open |
 |---|---|---|
 | 1. Shared core | On `main` | Password fields in Firefox were never tried |
 | 2. AI companion | On `main` for Claude Code and Antigravity | Codex (hooks and MCP entry) is on hold |
-| 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; FPS and typing CPU on a physical 60 Hz screen; Windows 11; hours-long use; the text of the missing-page and missing-Runtime notices |
+| 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens (73 to 81% of a core in a 5-minute run on Windows 11, above the 60% target; 42 to 49% in a shorter one); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
 | 4. First activities | Not started, no tickets | See below |
 | 5. Later activities | Not started, no tickets | Its gate |
 
@@ -272,4 +272,4 @@ Milestone 4 starts from these gaps in the code:
   This is a reading of the published licenses, not legal advice.
 - **Build tooling**: Node.js is required only at build time to bundle the Desk Stage assets, with its own command. The bundle is not committed. `dotnet build` works without Node.js; the Desktop Stage then runs as usual and the Desk Stage reports that its files are missing. End users need no Node.js. The WebView2 Runtime is not present on every Windows 10 machine, hence story 37.
 - **Packaging**: The README builds the portable folder; it replaced the single-file instructions in milestone 3.
-- **Not yet verified**: Windows 11, Firefox password fields, hours-long or in-game runs, and independent builds of the activities. Measured since: a password field raises the shield in 6 to 21 ms in the apps tried, and the Hook Relay adds a median of 174 ms per event (worst 206 ms), but 4.2 to 4.6 s on the first run of a new copy of the executable.
+- **Not yet verified**: Firefox password fields, hours-long or in-game runs, and independent builds of the activities. Measured since: a password field raises the shield in 6 to 21 ms in the apps tried, and the Hook Relay adds a median of 174 ms per event (worst 206 ms), but 4.2 to 4.6 s on the first run of a new copy of the executable.

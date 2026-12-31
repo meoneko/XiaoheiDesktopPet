@@ -14,8 +14,6 @@ namespace XiaoheiDesktopPet.SettingsUi;
 
 public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
 {
-    private const int FirstWindows11Build = 22000;
-
     private readonly SettingsStore _settings;
     private readonly Func<IReadOnlyList<PetSkin>> _availableSkins;
     private readonly Func<PetSkin> _skinOnScreen;
@@ -30,7 +28,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<SettingChoice> MenuStyles { get; }
     public IReadOnlyList<SettingChoice> StageModes { get; }
     public IReadOnlyList<SettingChoice> DeskLayouts { get; }
-    public bool IsDeskUntried { get; }
     public WardrobeViewModel Wardrobe { get; }
     public IReadOnlyList<SettingChoice> ScreenSpans { get; }
     public IReadOnlyList<SettingChoice> TaskbarPositions { get; }
@@ -114,13 +111,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         Func<PetSkin> skinOnScreen,
         IProcessStarter processStarter,
         Action playAlert,
-        Version? windowsVersion = null,
         DeskShortcut? deskShortcut = null,
         Func<string, BitmapSource?>? skinThumbnailProvider = null)
     {
         _deskShortcut = deskShortcut ?? new DeskShortcut();
         _deskShortcut.Changed += OnDeskShortcutChanged;
-        IsDeskUntried = (windowsVersion ?? Environment.OSVersion.Version).Build >= FirstWindows11Build;
         _playAlert = playAlert;
         _settings = settings;
         _availableSkins = availableSkins;
