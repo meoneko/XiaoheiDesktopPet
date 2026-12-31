@@ -257,8 +257,8 @@ public sealed class AtomicPackExporter
             foreach (string layer in FindOldLayers(targetDirectory, exportedFiles))
             {
                 string backup = Path.Combine(backupDirectory, Path.GetFileName(layer));
-                File.Move(layer, backup);
-                undo.Push(() => File.Move(backup, layer));
+                AtomicFileWriter.Move(layer, backup);
+                undo.Push(() => AtomicFileWriter.Move(backup, layer));
             }
 
             // Metadata last, so hot-reload watchers of rig.json and anim.json find every bitmap in place.
@@ -303,8 +303,8 @@ public sealed class AtomicPackExporter
 
     private static void Replace(string stagedFile, string target, string backup, Stack<Action> undo)
     {
-        File.Move(stagedFile, target, overwrite: true);
-        undo.Push(File.Exists(backup) ? () => File.Move(backup, target, overwrite: true) : () => File.Delete(target));
+        AtomicFileWriter.Move(stagedFile, target);
+        undo.Push(File.Exists(backup) ? () => AtomicFileWriter.Move(backup, target) : () => File.Delete(target));
     }
 
     // The pet prefers layers to the whole picture, so layers of an earlier export would hide the new character.

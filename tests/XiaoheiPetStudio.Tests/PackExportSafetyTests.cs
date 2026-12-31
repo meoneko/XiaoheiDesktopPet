@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using SkiaSharp;
 using XiaoheiDesktopPet.Contracts;
 using XiaoheiPetStudio.Models;
@@ -57,6 +58,22 @@ public sealed class PackExportSafetyTests : IDisposable
         Assert.Equal(files, Directory.GetFiles(_pack));
         Assert.Equal(before, files.Select(File.ReadAllBytes));
         Assert.Equal(new[] { _pack }, Directory.GetDirectories(_packs));
+    }
+
+    // As a virus scanner does with a picture that was just written.
+    [Fact]
+    public async Task An_export_waits_for_a_program_that_is_only_reading_a_file()
+    {
+        Export(isSplit: true);
+        string picture = Path.Combine(_pack, "main_idle.png");
+        byte[] before = File.ReadAllBytes(picture);
+        FileStream reader = File.Open(picture, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Task reading = Task.Delay(TimeSpan.FromMilliseconds(200)).ContinueWith(_ => reader.Dispose());
+
+        Export(isSplit: true, fur: SKColors.Orange);
+
+        await reading;
+        Assert.NotEqual(before, File.ReadAllBytes(picture));
     }
 
     [Fact]
