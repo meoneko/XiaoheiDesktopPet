@@ -7,18 +7,20 @@ public sealed class WardrobeViewModel
 {
     private readonly SettingsStore _settings;
     private readonly Func<PetSkin> _skinOnScreen;
+    private readonly ActivityProgress? _activities;
     private readonly List<SettingChoice> _choices = new();
     private (string Id, string Name) _cat;
 
-    // The items offered depend on the cat, so another cat needs other choices.
-    public event Action? CatChanged;
+    // Another cat, or an item earned or locked again.
+    public event Action? OfferChanged;
 
     public string CatName => _skinOnScreen().Name;
 
     private (string Id, string Name) CatOnScreen => (_skinOnScreen().Id, _skinOnScreen().Name);
 
-    public WardrobeViewModel(SettingsStore settings, Func<PetSkin> skinOnScreen)
+    public WardrobeViewModel(SettingsStore settings, Func<PetSkin> skinOnScreen, ActivityProgress? activities = null)
     {
+        _activities = activities;
         _settings = settings;
         _skinOnScreen = skinOnScreen;
         _cat = CatOnScreen;
@@ -28,7 +30,7 @@ public sealed class WardrobeViewModel
     public IReadOnlyList<SettingChoice> Choices(WardrobeSlot slot)
     {
         SettingChoice[] choices = WardrobeCatalog.For(_skinOnScreen().Id, slot)
-            .Where(item => !item.IsLocked)
+            .Where(item => !WardrobeCatalog.IsLocked(item, _activities))
             .Select(item => Choice(slot, item.Id, item.Name))
             .Prepend(Choice(slot, null, SettingLabels.WearNothing))
             .ToArray();
@@ -36,13 +38,21 @@ public sealed class WardrobeViewModel
         return choices;
     }
 
+    public IEnumerable<WardrobeItem> LockedItems(WardrobeSlot slot)
+        => WardrobeCatalog.Items.Where(item => (item.Slot == slot) && WardrobeCatalog.IsLocked(item, _activities));
+
+    public void RefreshOffer()
+    {
+        _choices.Clear();
+        OfferChanged?.Invoke();
+    }
+
     public void Refresh()
     {
         if (CatOnScreen != _cat)
         {
             _cat = CatOnScreen;
-            _choices.Clear();
-            CatChanged?.Invoke();
+            RefreshOffer();
             return;
         }
 
@@ -60,7 +70,7 @@ public sealed class WardrobeViewModel
     private Outfit Worn()
     {
         string skinId = _skinOnScreen().Id;
-        return WardrobeCatalog.Worn(skinId, _settings.Current.Outfits.For(skinId));
+        return WardrobeCatalog.Worn(skinId, _settings.Current.Outfits.For(skinId), _activities);
     }
 
     private void Wear(WardrobeSlot slot, string? item)

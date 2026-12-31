@@ -25,6 +25,7 @@ internal sealed class StageSwitch
     private long? _lastCrash;
     private readonly Action _petted;
     private readonly Func<HostBridge, DeskInput> _createInput;
+    private readonly ActivityProgress _activities;
     private DeskSession? _session;
 
     public IDesktopStage? Desktop { get; private set; }
@@ -46,8 +47,10 @@ internal sealed class StageSwitch
         Action raiseStages,
         Action<string, string?> notify,
         Action petted,
-        Func<HostBridge, DeskInput> createInput)
+        Func<HostBridge, DeskInput> createInput,
+        ActivityProgress activities)
     {
+        _activities = activities;
         _createInput = createInput;
         _petted = petted;
         _settings = settings;
@@ -163,7 +166,7 @@ internal sealed class StageSwitch
             return;
         }
 
-        _session = new DeskSession(desk, _settings, _time, _skin, _petted, _createInput);
+        _session = new DeskSession(desk, _settings, _time, _skin, _petted, _activities, _createInput);
         _session.Open(
             () =>
             {

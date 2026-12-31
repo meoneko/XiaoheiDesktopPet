@@ -17,6 +17,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     private readonly SettingsStore _settings;
     private readonly Func<IReadOnlyList<PetSkin>> _availableSkins;
     private readonly Func<PetSkin> _skinOnScreen;
+    private readonly ActivityProgress? _activities;
     private readonly IProcessStarter _processStarter;
     private readonly Action _playAlert;
     private readonly DeskShortcut _deskShortcut;
@@ -85,6 +86,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         set => _settings.Update(settings => settings with { DeskLocked = value });
     }
 
+    public bool Knitting
+    {
+        get => _settings.Current.Knitting;
+        set => _settings.Update(settings => settings with { Knitting = value });
+    }
+
     public int DeskZoom
     {
         get => _settings.Current.DeskZoom;
@@ -112,7 +119,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         IProcessStarter processStarter,
         Action playAlert,
         DeskShortcut? deskShortcut = null,
-        Func<string, BitmapSource?>? skinThumbnailProvider = null)
+        Func<string, BitmapSource?>? skinThumbnailProvider = null,
+        ActivityProgress? activities = null)
     {
         _deskShortcut = deskShortcut ?? new DeskShortcut();
         _deskShortcut.Changed += OnDeskShortcutChanged;
@@ -123,7 +131,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _processStarter = processStarter;
         _skinThumbnailProvider = skinThumbnailProvider ?? (static _ => null);
 
-        Wardrobe = new WardrobeViewModel(settings, skinOnScreen);
+        _activities = activities;
+        Wardrobe = new WardrobeViewModel(settings, skinOnScreen, activities);
+        if (activities != null)
+        {
+            activities.UnlocksChanged += OnUnlocksChanged;
+        }
+
         _listedSkins = ListSkins();
         Skins = BuildSkinChoices();
         SoundThemes = new[]
@@ -201,6 +215,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _settings.Changed += OnSettingsChanged;
     }
 
+    public void ClearActivities() => _activities?.Clear();
+
     public void TestAlert()
     {
         if (CanTestAlert)
@@ -252,7 +268,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     {
         _settings.Changed -= OnSettingsChanged;
         _deskShortcut.Changed -= OnDeskShortcutChanged;
+        if (_activities != null)
+        {
+            _activities.UnlocksChanged -= OnUnlocksChanged;
+        }
     }
+
+    private void OnUnlocksChanged(IReadOnlyList<WardrobeItem> earned) => Wardrobe.RefreshOffer();
 
     private void OnDeskShortcutChanged() => Announce(nameof(IsDeskShortcutTaken));
 
@@ -295,6 +317,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
             channel.Refresh();
         }
         Announce(nameof(DeskLocked));
+        Announce(nameof(Knitting));
         Announce(nameof(DeskZoom));
         Announce(nameof(DeskZoomText));
         Announce(nameof(KeyboardReaction));

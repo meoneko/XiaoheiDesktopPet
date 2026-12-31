@@ -15,7 +15,7 @@ public sealed class WardrobeSectionView : GroupBox
         SetResourceReference(StyleProperty, typeof(GroupBox));
         Header = SettingLabels.Wardrobe;
         Fill();
-        model.CatChanged += Fill;
+        model.OfferChanged += Fill;
     }
 
     public static SettingsSearchEntry SearchEntry(FrameworkElement root) => new(
@@ -43,10 +43,9 @@ public sealed class WardrobeSectionView : GroupBox
             var title = new TextBlock { Text = name, FontWeight = FontWeights.SemiBold };
             var choices = new WrapPanel { Margin = new Thickness(0, 2, 0, SettingsControlFactory.Gap) };
             SettingsControlFactory.FillChoices(choices, _model.Choices(slot));
-            foreach (WardrobeItem item in WardrobeCatalog.Items.Where(item => (item.Slot == slot) && item.IsLocked))
+            foreach (WardrobeItem item in _model.LockedItems(slot))
             {
-                choices.Children.Add(
-                    SettingsControlFactory.BuildUnavailableChoice(SettingLabels.ComingSoon(item.Name)));
+                choices.Children.Add(SettingsControlFactory.BuildUnavailableChoice(SettingLabels.HowToEarn(item)));
             }
 
             body.Children.Add(title);

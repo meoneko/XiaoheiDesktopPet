@@ -96,7 +96,25 @@ public static class SettingLabels
 
     public static string WardrobeNote(string catName) => $"Trang phục riêng của {catName}.";
 
-    public static string ComingSoon(string itemName) => $"{itemName} - Sắp có";
+    public static string HowToEarn(WardrobeItem item) => item.EarnedBy switch
+    {
+        EarnedBy.KnittingHat => $"{item.Name} - Đan len để mở",
+        EarnedBy.KnittingScarf => $"{item.Name} - Đan xong mũ rồi đan tiếp để mở",
+        _ => $"{item.Name} - Sắp có"
+    };
+
+    public static string Earned(IEnumerable<WardrobeItem> items)
+        => $"Mèo 3D đã đan xong: {string.Join(", ", items.Select(item => item.Name))}. Mở tủ đồ để mặc thử.";
+
+    public const string Knitting = "Đan len khi rảnh";
+    public const string KnittingNote =
+        "Khi bạn nghỉ tay, mèo 3D ngồi đan thay vì ngủ, nên máy tốn CPU hơn. Đan đủ 1 giờ 30 phút được mũ len, thêm " +
+        "1 giờ 30 phút được khăn len.";
+    public const string Activities = "Tiến trình hoạt động của mèo 3D";
+    public const string ActivitiesNote = "Gồm thời gian đan len và đồ đã mở khóa. Không gồm số lần gõ phím.";
+    public const string ClearActivities = "Xóa tiến trình hoạt động";
+    public const string ClearActivitiesQuestion =
+        "Thời gian đan len về 0, đồ đã mở khóa bị khóa lại và không lấy lại được. Xóa?";
 
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";

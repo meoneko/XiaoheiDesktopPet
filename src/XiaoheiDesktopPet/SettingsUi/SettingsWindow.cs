@@ -403,6 +403,7 @@ public sealed class SettingsWindow : Window
     {
         StackPanel page = CreatePage(SettingsCategory.DataAndSystem, SettingLabels.CategoryDataAndSystem);
         GroupBox typingSection = AddSection(page, SettingLabels.Typing, new TypingSectionView(_typing));
+        GroupBox activitySection = AddSection(page, SettingLabels.Activities, BuildActivities());
         GroupBox dataSection = AddSection(page, "Nơi lưu dữ liệu", BuildDataFolder());
 
         RegisterSearchEntry(new SettingsSearchEntry(
@@ -412,12 +413,31 @@ public sealed class SettingsWindow : Window
             "so lan go phim dem phim dat lai reset hom nay tong cong",
             () => typingSection));
         RegisterSearchEntry(new SettingsSearchEntry(
+            SettingLabels.Activities,
+            SettingLabels.CategoryDataAndSystem,
+            SettingsCategory.DataAndSystem,
+            "xoa tien trinh hoat dong dan len mu khan meo 3d",
+            () => activitySection));
+        RegisterSearchEntry(new SettingsSearchEntry(
             "Nơi lưu dữ liệu",
             SettingLabels.CategoryDataAndSystem,
             SettingsCategory.DataAndSystem,
             "thu muc du lieu folder appdata mo thu muc",
             () => dataSection));
         return page;
+    }
+
+    private StackPanel BuildActivities()
+    {
+        var body = new StackPanel();
+        body.Children.Add(SettingsControlFactory.BuildNote(SettingLabels.ActivitiesNote));
+        body.Children.Add(new ConfirmedReset(
+            SettingLabels.ClearActivities,
+            SettingLabels.ClearActivitiesQuestion,
+            "Xóa hết",
+            "Xác nhận xóa tiến trình",
+            _model.ClearActivities));
+        return body;
     }
 
     private void ShowCategory(SettingsCategory category)

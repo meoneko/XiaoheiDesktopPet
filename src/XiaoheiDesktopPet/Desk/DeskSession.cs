@@ -25,12 +25,12 @@ public sealed class DeskSession : IDisposable
     public bool IsReady { get; private set; }
 
     public DeskSession(IDeskStage desk, SettingsStore settings, TimeProvider time, Func<PetSkin> skin, Action petted,
-        Func<HostBridge, DeskInput>? createInput = null)
+        ActivityProgress activities, Func<HostBridge, DeskInput>? createInput = null)
     {
         Desk = desk;
         _settings = settings;
         _time = time;
-        _bridge = new HostBridge(settings, skin, desk.Post);
+        _bridge = new HostBridge(settings, skin, desk.Post, activities);
         _hitTest = new DeskHitTest(desk, time, _bridge.AskWhatIsAt);
         _input = createInput?.Invoke(_bridge);
         _bridge.HitTested += _hitTest.Answer;
