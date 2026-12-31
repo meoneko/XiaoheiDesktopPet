@@ -100,11 +100,19 @@ public static class SettingLabels
     {
         EarnedBy.KnittingHat => $"{item.Name} - Đan len để mở",
         EarnedBy.KnittingScarf => $"{item.Name} - Đan xong mũ rồi đan tiếp để mở",
+        EarnedBy.FishingGoldCrown or EarnedBy.FishingDiamondCrown => $"{item.Name} - Câu cá để mở",
         _ => $"{item.Name} - Sắp có"
     };
 
-    public static string Earned(IEnumerable<WardrobeItem> items)
-        => $"Mèo 3D đã đan xong: {string.Join(", ", items.Select(item => item.Name))}. Mở tủ đồ để mặc thử.";
+    // Items earned at the same moment come from the same activity.
+    public static string Earned(IReadOnlyList<WardrobeItem> items)
+    {
+        string names = string.Join(", ", items.Select(item => item.Name));
+        bool isCaught = items[0].EarnedBy is EarnedBy.FishingGoldCrown or EarnedBy.FishingDiamondCrown;
+        return isCaught
+            ? $"Mèo 3D đã câu được: {names}. Mở tủ đồ để đội thử."
+            : $"Mèo 3D đã đan xong: {names}. Mở tủ đồ để mặc thử.";
+    }
 
     public const string ActivityMenu = "Hoạt động";
     public const string Fishing = "Câu cá";
@@ -114,10 +122,12 @@ public static class SettingLabels
         "Khi bạn nghỉ tay, mèo 3D ngồi đan thay vì ngủ, nên máy tốn CPU hơn. Đan đủ 1 giờ 30 phút được mũ len, thêm " +
         "1 giờ 30 phút được khăn len.";
     public const string Activities = "Tiến trình hoạt động của mèo 3D";
-    public const string ActivitiesNote = "Gồm thời gian đan len và đồ đã mở khóa. Không gồm số lần gõ phím.";
+    public const string ActivitiesNote =
+        "Gồm thời gian đan len, cá và thức ăn đã câu được, lượt câu và đồ đã mở khóa. Không gồm số lần gõ phím.";
     public const string ClearActivities = "Xóa tiến trình hoạt động";
     public const string ClearActivitiesQuestion =
-        "Thời gian đan len về 0, đồ đã mở khóa bị khóa lại và không lấy lại được. Xóa?";
+        "Thời gian đan len về 0, cá và thức ăn mất hết, lượt câu về 5, đồ đã mở khóa bị khóa lại. Không lấy lại được. " +
+        "Xóa?";
 
     public const string MenuStyle = "Kiểu menu bong bóng";
     public const string NekoGlassCard = "Thẻ kính mờ (Neko Glass Card)";

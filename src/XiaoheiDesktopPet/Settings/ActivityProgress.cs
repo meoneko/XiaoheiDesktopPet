@@ -17,7 +17,8 @@ public sealed class ActivityProgress
 
     private static readonly Dictionary<string, Func<JsonObject, bool>> Shapes = new()
     {
-        [Knitting] = data => IsKnittingTime(data[HatSecondsProperty]) && IsKnittingTime(data[ScarfSecondsProperty])
+        [Knitting] = data => IsKnittingTime(data[HatSecondsProperty]) && IsKnittingTime(data[ScarfSecondsProperty]),
+        [Fishing] = FishingShape.Matches
     };
 
     private readonly ProgressStore _store;
@@ -86,6 +87,8 @@ public sealed class ActivityProgress
     {
         EarnedBy.KnittingHat => HasKnitted(HatSecondsProperty),
         EarnedBy.KnittingScarf => HasKnitted(ScarfSecondsProperty),
+        EarnedBy.FishingGoldCrown => HasCaught(FishingShape.GoldCrown),
+        EarnedBy.FishingDiamondCrown => HasCaught(FishingShape.DiamondCrown),
         _ => false
     };
 
@@ -94,6 +97,10 @@ public sealed class ActivityProgress
     // The file can be edited by hand, so anything but a number counts as none.
     private bool HasKnitted(string property)
         => IsKnittingTime(_store.Read(Knitting).Data[property], out double seconds) && (seconds >= KnittingSecondsPerItem);
+
+    private bool HasCaught(string catchId)
+        => (_store.Read(Fishing).Data[FishingShape.CatchesProperty] is JsonObject catches)
+            && (ProgressStore.ReadCount(catches[catchId]) > 0);
 
     private static bool IsKnittingTime(JsonNode? node) => IsKnittingTime(node, out _);
 
