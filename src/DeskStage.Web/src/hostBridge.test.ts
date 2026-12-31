@@ -39,6 +39,8 @@ function connect() {
       onSaved: (section, revision, data, isSaved) => told.push({ section, revision, data, isSaved }),
       onOpenActivity: (activity) => told.push({ activity }),
       onCloseActivity: () => told.push('close'),
+      onCasts: (earned) => told.push({ earned }),
+      onSound: (effects) => told.push({ effects }),
     },
   );
   return { bridge, sent, applied, worn, boards, knits, asked, told, receive: (data: unknown) => listener({ data }) };
@@ -53,6 +55,22 @@ const settings = (id: string, more: object = {}) => ({
 const error = (reason: string, type: string) => ({ version: 1, type: 'bridge_error', payload: { reason, type } });
 
 describe('host bridge', () => {
+  it('passes on the casts earned and the level of the effects, and refuses impossible ones', () => {
+    const page = connect();
+
+    for (const [type, payload] of [
+      ['casts_changed', { earned: 7 }],
+      ['casts_changed', { earned: -1 }],
+      ['sound_changed', { effects: 0.4 }],
+      ['sound_changed', { effects: 2 }],
+    ] as const) {
+      page.receive({ version: 1, type, payload });
+    }
+
+    expect(page.told).toEqual([{ earned: 7 }, { effects: 0.4 }]);
+    expect(page.sent.slice(1)).toEqual([error('malformed', 'casts_changed'), error('malformed', 'sound_changed')]);
+  });
+
   it('passes on the activity messages, and sends what the page reports about them', () => {
     const page = connect();
 

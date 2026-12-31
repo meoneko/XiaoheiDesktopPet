@@ -25,7 +25,7 @@ patches, then run `npm test`, `npm run build` and `dotnet test`.
 | `siameseHandover.ts` | The film between upstream cats and its artwork | Not offered: our two cats never start it |
 | `fishing2dCrown.ts` | The crowns drawn on the 2D engine | The 2D engine is not bundled; only the type of the crown variant is left |
 | `coopFishModelsB.ts` | Models of the online co-op catches, their crown among them | Out of scope |
-| `aquariumTypes.ts` | The aquarium state, species and their 2D tank | The aquarium comes later; only the pictures and colours the catches are shown with are kept |
+| `aquariumTypes.ts` | The aquarium state, species, their 2D tank and picture files | The aquarium comes later; only the colours of the species are kept, with pictures drawn in code, because upstream states no source for its picture files |
 
 A tail poked three times still makes the cat cross, without the upstream mouth movement, which
 followed the missing yowl.

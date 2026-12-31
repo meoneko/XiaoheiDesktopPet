@@ -9,6 +9,7 @@ import { createActivities } from './deskActivities';
 import { createDeskInput } from './deskInput';
 import { createKnitting } from './deskKnitting';
 import { createDresser } from './deskOutfit';
+import type { FishingDesk } from './fishingState';
 import { createProgressSection } from './progressSection';
 
 declare global {
@@ -27,6 +28,7 @@ engine.setKeyboardConfig(layout, 'cat');
 // Knitting keeps the cat awake, at many times the CPU of a sleeping one, so it waits for the setting.
 engine.setKnittingEnabled(false);
 const KNITTING = 'knitting';
+const FISHING = 'fishing';
 addEventListener('resize', () => engine.resize());
 
 const dresser = createDresser(engine, new AccessoryStage3D(engine));
@@ -48,6 +50,8 @@ const playMood = {
 const activityRoot = document.querySelector<HTMLElement>('#activity')!;
 let isKnittingWanted = false;
 let isBusy = false;
+let effectsGain = 0;
+let headItem: string | null = null;
 // Knitting and an activity never run together.
 const applyKnitting = () => engine.setKnittingEnabled(isKnittingWanted && !isBusy);
 const zoneAt = (x: number, y: number) => {
@@ -62,11 +66,15 @@ const bridge = connectHostBridge(window.chrome.webview, {
   onProgress(section, revision, data) {
     if (section === KNITTING) {
       knittingSection.received(revision, data);
+    } else if (section === FISHING) {
+      fishingSection.received(revision, data);
     }
   },
   onSaved(section, revision, data, isSaved) {
     if (section === KNITTING) {
       knittingSection.saved(revision, data, isSaved);
+    } else if (section === FISHING) {
+      fishingSection.saved(revision, data, isSaved);
     }
   },
   onSettings({ cat, loadout, keyboard, knitting: isKnittingOn }) {
@@ -77,6 +85,8 @@ const bridge = connectHostBridge(window.chrome.webview, {
     }
     engine.setCatSkin(cat);
     dresser.wear(loadout);
+    headItem = loadout.headTop;
+    fishingDesk.listener?.outfit();
     isKnittingWanted = isKnittingOn;
     applyKnitting();
     engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
@@ -119,10 +129,39 @@ const bridge = connectHostBridge(window.chrome.webview, {
   },
   onOpenActivity: (id) => activities.open(id),
   onCloseActivity: () => activities.close(),
+  onCasts: (earned) => fishingDesk.listener?.casts(earned),
+  onSound(effects) {
+    effectsGain = effects;
+    fishingDesk.listener?.sound();
+  },
 });
 
+const fishingSection = createProgressSection(
+  {
+    load: () => bridge.loadProgress(FISHING),
+    save: (revision, data) => bridge.saveProgress(FISHING, revision, data),
+  },
+  (data) => fishingDesk.listener?.progress(data),
+);
+const fishingDesk: FishingDesk = {
+  engine,
+  load: fishingSection.load,
+  save: fishingSection.save,
+  sound: () => effectsGain,
+  headItem: () => headItem,
+  exit() {
+    activities.close();
+    bridge.activityChanged(FISHING, false);
+  },
+};
+
 const activities = createActivities(
-  { fishing: () => import('./activities/fishing') },
+  {
+    fishing: async () => {
+      const { size, open } = await import('./activities/fishing');
+      return { size, open: (container) => open(container, fishingDesk) };
+    },
+  },
   activityRoot,
   bridge,
   (busy) => {

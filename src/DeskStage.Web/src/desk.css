@@ -22,16 +22,6 @@ body.draggable {
   pointer-events: auto;
 }
 
-.placeholder-activity {
-  margin: 8px auto;
-  width: max-content;
-  padding: 8px 14px;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 92%);
-  color: #222;
-  font: 14px system-ui, sans-serif;
-}
-
 #stage,
 #stage canvas {
   display: block;

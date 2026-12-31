@@ -776,7 +776,7 @@ function buildLobster3D(): LobsterRig {
   const antennaR = buildAntenna(1);
   whole.add(antennaL, antennaR);
 
-  // --- 3) TWO HUGE ICONIC LOBSTER PINCERS WITH ARTICULATED SNAPPING THUMBS ---
+  // --- 3) TWO HUGE ICONIC lobster pincers WITH ARTICULATED SNAPPING THUMBS ---
   const jointSphereGeo = new THREE.SphereGeometry(0.022, 10, 8);
   const upperArmGeo = new THREE.CylinderGeometry(0.017, 0.014, 0.072, 10);
   const toothGeo = new THREE.SphereGeometry(0.0065, 6, 6);

@@ -28,6 +28,8 @@ const CLOSE_ACTIVITY_TYPE = 'close_activity';
 const ACTIVITY_CHANGED_TYPE = 'activity_changed';
 const REQUEST_RESIZE_TYPE = 'request_resize';
 const MOODS = ['happy', 'love', 'celebrate', 'sad', 'angry', 'surprised', 'sleepy'] as const;
+const CASTS_CHANGED_TYPE = 'casts_changed';
+const SOUND_CHANGED_TYPE = 'sound_changed';
 const ERROR_TYPE = 'bridge_error';
 const MALFORMED_REASON = 'malformed';
 
@@ -78,6 +80,8 @@ export function connectHostBridge(
     onCompanionPose(isTyping: boolean, mood?: Mood): void;
     onOpenActivity(activity: string): void;
     onCloseActivity(): void;
+    onCasts(earned: number): void;
+    onSound(effects: number): void;
   },
 ): {
   catPetted(): void;
@@ -146,6 +150,20 @@ export function connectHostBridge(
       }
     } else if (type === CLOSE_ACTIVITY_TYPE) {
       handlers.onCloseActivity();
+    } else if (type === CASTS_CHANGED_TYPE) {
+      const { earned } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof earned === 'number' && Number.isInteger(earned) && earned >= 0) {
+        handlers.onCasts(earned);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === SOUND_CHANGED_TYPE) {
+      const { effects } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof effects === 'number' && effects >= 0 && effects <= 1) {
+        handlers.onSound(effects);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
     } else if (type === PROGRESS_SECTION_TYPE) {
       const progress = toSection(payload);
       if (progress) {

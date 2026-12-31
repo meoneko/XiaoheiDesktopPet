@@ -7,7 +7,7 @@ work are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 | Files | What | Origin | License |
 |---|---|---|---|
-| `src/DeskStage.Web/index.html`, `src/DeskStage.Web/src/*.ts`, `src/DeskStage.Web/src/activities/*.ts`, `src/DeskStage.Web/src/*.css` | The Desk Stage page, the Host Bridge and the 3D cats | This project | This project's |
+| `src/DeskStage.Web/index.html`, `src/DeskStage.Web/src/*.ts`, `src/DeskStage.Web/src/activities/*.ts`, `src/DeskStage.Web/src/*.css`, `src/DeskStage.Web/src/activities/*.css` | The Desk Stage page, the Host Bridge and the 3D cats | This project | This project's |
 | `src/DeskStage.Web/kurocat/src/*.ts`, `src/DeskStage.Web/kurocat/src/handoverLite/*.ts`, `src/DeskStage.Web/kurocat/src/handoverLite/yowl.json` | 3D cat, keyboards and wardrobe, with their procedural models and textures | KuroCat at `b83b31b`, patched and in part stubbed (`src/DeskStage.Web/kurocat/PATCHES.md`) | MIT |
 | `Assets/Characters/*/rig.json` | Where the parts of a 2D character join | This project | This project's |
 | `Assets/Characters/*/*.png`, `Assets/Characters/*/*.json` | Character Pack pictures | The user's own; not in the repository | Not distributed by this project |
@@ -25,7 +25,6 @@ build is published. Get permission before any public release or commercial use.
 | `wardrobe:red-bowtie` | Bow tie, built in code | `wardrobeAccessories.ts` of KuroCat | MIT |
 | `wardrobe:headphones` | Gaming headphones, built in code | `catEngine3d.ts` of KuroCat | MIT |
 | `wardrobe:santa-hat`, `wardrobe:christmas-scarf` | Knitted hat and scarf, earned by knitting | `catEngine3d.ts` and `christmasScarf3d.ts` of KuroCat | MIT |
-| `src/DeskStage.Web/kurocat/src/assets/aquarium/*.webp` | Pictures of ten of the catches, shown by the fishing activity | KuroCat at `b83b31b`, `src/assets/aquarium`, unchanged; the repository states no other source for them | MIT |
 | `wardrobe:gold-crown`, `wardrobe:diamond-crown` | Crowns, built in code, earned by fishing | `fishingCatches3d.ts` of KuroCat | MIT |
 
 ## Built files of the Desk Stage
@@ -33,7 +32,7 @@ build is published. Get permission before any public release or commercial use.
 | Files | What | Origin | License |
 |---|---|---|---|
 | `src/DeskStage.Web/dist/index.html` | The page | `src/DeskStage.Web/index.html` | This project's |
-| `src/DeskStage.Web/dist/assets/*.css` | Its style | `src/DeskStage.Web/src/desk.css` | This project's |
+| `src/DeskStage.Web/dist/assets/*.css` | Its style | `src/DeskStage.Web/src/desk.css`, `src/DeskStage.Web/src/activities/fishing.css` | This project's |
 | `src/DeskStage.Web/dist/assets/*.js` | Its code | `src/DeskStage.Web/src`, `src/DeskStage.Web/kurocat/src`, three.js and Vite's chunk loader | This project's and MIT |
 
 The page bundles no picture, model, font or sound file.

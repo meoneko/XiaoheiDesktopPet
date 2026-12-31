@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using XiaoheiDesktopPet.Audio;
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.Settings;
@@ -52,6 +53,19 @@ public sealed class HostBridgeFishingTests : IDisposable
 
         Assert.Equal("""{"earned":6}""", Last("casts_changed"));
         Assert.Single(_sent);
+    }
+
+    [Fact]
+    public void A_load_tells_the_level_of_the_effects_and_so_does_every_change()
+    {
+        _bridge.Receive(Load);
+        Assert.Equal("""{"effects":1}""", Last("sound_changed"));
+
+        _settings.Update(current => current with { EffectsSound = new SoundLevel(40) });
+        Assert.Equal("""{"effects":0.4}""", Last("sound_changed"));
+
+        _settings.Update(current => current with { EffectsSound = new SoundLevel(40, Muted: true) });
+        Assert.Equal("""{"effects":0}""", Last("sound_changed"));
     }
 
     [Fact]

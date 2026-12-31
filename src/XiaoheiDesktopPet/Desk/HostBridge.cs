@@ -33,6 +33,7 @@ public sealed class HostBridge : IDisposable
     private const string ActivityChangedType = "activity_changed";
     private const string RequestResizeType = "request_resize";
     private const string CastsChangedType = "casts_changed";
+    private const string SoundChangedType = "sound_changed";
     private const string CatZone = "cat";
     private const string DeskZone = "desk";
     private const string NoZone = "none";
@@ -167,6 +168,7 @@ public sealed class HostBridge : IDisposable
                     if (loaded == ActivityProgress.Fishing)
                     {
                         SendCasts();
+                        SendSound();
                     }
                 }
                 else
@@ -284,6 +286,10 @@ public sealed class HostBridge : IDisposable
     private void SendCasts()
         => Send(CastsChangedType, new JsonObject { ["earned"] = _activities.CastsEarned });
 
+    // The effects channel, for the sounds an activity makes in the page.
+    private void SendSound()
+        => Send(SoundChangedType, new JsonObject { ["effects"] = _settings.Current.EffectsSound.Gain });
+
     private static JsonObject Describe(string name, ProgressSection section)
         => new() { ["section"] = name, ["revision"] = section.Revision, ["data"] = section.Data };
 
@@ -321,6 +327,11 @@ public sealed class HostBridge : IDisposable
             || !current.Outfits.Equals(previous.Outfits) || (current.Knitting != previous.Knitting))
         {
             SendSettings();
+        }
+
+        if (current.EffectsSound != previous.EffectsSound)
+        {
+            SendSound();
         }
     }
 

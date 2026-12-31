@@ -82,7 +82,10 @@ public sealed class DeskStageWindow : IDeskStage
             _isCounted = true;
             Interlocked.Increment(ref _openWindows);
             _previousForeground = NativeMethods.GetForegroundWindow();
-            CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(null, _userDataFolder);
+            // An activity is opened from a menu of the host, so its sounds cannot wait for a click in the page.
+            var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+            CoreWebView2Environment environment =
+                await CoreWebView2Environment.CreateAsync(null, _userDataFolder, options);
             if (!_isClosed)
             {
                 await ShowPageAsync(environment);

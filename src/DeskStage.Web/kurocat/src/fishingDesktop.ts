@@ -73,7 +73,6 @@ interface FishSpec {
   id: FishingCatchId;
   nameKey: string;
   shortNameKey: string;
-  emoji: string;
   chance: number;
   luckyChance: number;
   chanceLabel: string;
