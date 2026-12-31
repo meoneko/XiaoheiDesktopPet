@@ -20,14 +20,19 @@ public sealed class DeskSession : IDisposable
     private long? _loadedAt;
     private bool _isPageReady;
     private bool _isTyping;
+    private readonly ActivityArbiter _arbiter;
+    // What the page was last asked to open, and whether it said it has.
+    private string? _asked;
+    private bool _isActivityOpen;
 
     public IDeskStage Desk { get; }
     public bool IsReady { get; private set; }
 
     public DeskSession(IDeskStage desk, SettingsStore settings, TimeProvider time, Func<PetSkin> skin, Action petted,
-        ActivityProgress activities, Func<HostBridge, DeskInput>? createInput = null)
+        ActivityProgress activities, ActivityArbiter arbiter, Func<HostBridge, DeskInput>? createInput = null)
     {
         Desk = desk;
+        _arbiter = arbiter;
         _settings = settings;
         _time = time;
         _bridge = new HostBridge(settings, skin, desk.Post, activities);
@@ -37,6 +42,9 @@ public sealed class DeskSession : IDisposable
         _bridge.PageReady += OnPageReady;
         _bridge.CatPetted += petted;
         _bridge.MenuRequested += desk.OpenMenu;
+        _bridge.ActivityReported += OnActivityReported;
+        _bridge.ResizeRequested += OnResizeRequested;
+        arbiter.Changed += SyncActivity;
         desk.MessageReceived += _bridge.Receive;
         desk.Moved += OnMoved;
         desk.LockShortcutPressed += ToggleLock;
@@ -78,6 +86,9 @@ public sealed class DeskSession : IDisposable
     public void Dispose()
     {
         _settings.Changed -= OnSettingsChanged;
+        // Unsubscribed first: the window is going, so nothing more is told to it.
+        _arbiter.Changed -= SyncActivity;
+        _arbiter.Close();
         _input?.Dispose();
         _bridge.Dispose();
         Desk.Close();
@@ -103,10 +114,74 @@ public sealed class DeskSession : IDisposable
     {
         _isPageReady = true;
         BecomeReady();
+        // A page that was asked before is a new one: what it had open is gone with it.
+        if (_asked != null)
+        {
+            EndActivity();
+        }
+
+        SyncActivity();
         // A new page knows nothing yet.
         if (_isTyping)
         {
             _bridge.SendPose(_isTyping, mood: null);
+        }
+    }
+
+    private void SyncActivity()
+    {
+        string? chosen = _arbiter.Chosen;
+        if (!_isPageReady || (chosen == _asked))
+        {
+            return;
+        }
+
+        _asked = chosen;
+        _isActivityOpen = false;
+        // The next activity asks for its own size.
+        Desk.Resize(null);
+        if (chosen == null)
+        {
+            _bridge.SendCloseActivity();
+        }
+        else
+        {
+            _bridge.SendOpenActivity(chosen);
+        }
+    }
+
+    // Forgotten first, so that the arbiter closing sends the page nothing.
+    private void EndActivity()
+    {
+        _asked = null;
+        _isActivityOpen = false;
+        Desk.Resize(null);
+        _arbiter.Close();
+    }
+
+    // The page reports what the host did not do: a chunk that loaded, failed, or closed itself.
+    private void OnActivityReported(string activity, bool isOpen)
+    {
+        if (activity != _asked)
+        {
+            return;
+        }
+
+        if (isOpen)
+        {
+            _isActivityOpen = true;
+        }
+        else
+        {
+            EndActivity();
+        }
+    }
+
+    private void OnResizeRequested(System.Drawing.Size size)
+    {
+        if (_isActivityOpen)
+        {
+            Desk.Resize(size);
         }
     }
 
@@ -121,6 +196,8 @@ public sealed class DeskSession : IDisposable
     {
         if ((current.DeskZoom != previous.DeskZoom) || (current.DeskLayout != previous.DeskLayout))
         {
+            // An activity does not live through a new size of the stage.
+            _arbiter.Close();
             Place(current);
         }
 

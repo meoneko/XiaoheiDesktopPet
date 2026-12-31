@@ -37,6 +37,8 @@ function connect() {
       onCompanionPose: (isTyping, mood) => told.push({ isTyping, mood }),
       onProgress: (section, revision, data) => told.push({ section, revision, data }),
       onSaved: (section, revision, data, isSaved) => told.push({ section, revision, data, isSaved }),
+      onOpenActivity: (activity) => told.push({ activity }),
+      onCloseActivity: () => told.push('close'),
     },
   );
   return { bridge, sent, applied, worn, boards, knits, asked, told, receive: (data: unknown) => listener({ data }) };
@@ -51,6 +53,23 @@ const settings = (id: string, more: object = {}) => ({
 const error = (reason: string, type: string) => ({ version: 1, type: 'bridge_error', payload: { reason, type } });
 
 describe('host bridge', () => {
+  it('passes on the activity messages, and sends what the page reports about them', () => {
+    const page = connect();
+
+    page.receive({ version: 1, type: 'open_activity', payload: { activity: 'fishing' } });
+    page.receive({ version: 1, type: 'close_activity', payload: {} });
+    page.receive({ version: 1, type: 'open_activity', payload: { activity: 3 } });
+    page.bridge.activityChanged('fishing', true);
+    page.bridge.requestResize(640, 520);
+
+    expect(page.told).toEqual([{ activity: 'fishing' }, 'close']);
+    expect(page.sent.slice(1)).toEqual([
+      error('malformed', 'open_activity'),
+      { version: 1, type: 'activity_changed', payload: { activity: 'fishing', open: true } },
+      { version: 1, type: 'request_resize', payload: { width: 640, height: 520 } },
+    ]);
+  });
+
   it('says it is ready once it listens', () => {
     expect(connect().sent).toEqual([{ version: 1, type: 'desk_ready', payload: {} }]);
   });

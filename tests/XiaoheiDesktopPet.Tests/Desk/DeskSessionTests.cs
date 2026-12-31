@@ -161,7 +161,7 @@ public sealed class DeskSessionTests : IDisposable
 
     private DeskSession Open(SettingsStore settings)
         => new(_desk, settings, _time, () => PetSkin.BuiltInSkins[0], () => _petted++,
-            new ActivityProgress(_progress));
+            new ActivityProgress(_progress), new ActivityArbiter(settings));
 
     private void Answer(int id, string zone)
         => _desk.Receive($$$"""{"version":1,"type":"hit_test_result","payload":{"id":{{{id}}},"zone":"{{{zone}}}"}}""");

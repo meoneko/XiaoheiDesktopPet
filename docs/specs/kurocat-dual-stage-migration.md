@@ -136,16 +136,16 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
   | Direction | Messages |
   |---|---|
   | Page to host | `desk_ready`, `load_progress`, `save_progress`, `request_resize`, `activity_changed`, `hit_test_result`, `cat_petted`, `menu_requested`, `bridge_error` |
-  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `close_activity`, `bridge_error` |
+  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `open_activity`, `close_activity`, `bridge_error` |
 
-`load_progress`, `save_progress`, `progress_section`, and `save_result` carry the sections the page owns; `progress_section` is also sent unasked when the user clears them. `request_resize`, `activity_changed`, and `close_activity` come with the first activity that opens, fishing, and until then both sides answer them with `bridge_error`.
+`load_progress`, `save_progress`, `progress_section`, and `save_result` carry the sections the page owns; `progress_section` is also sent unasked when the user clears them. `open_activity` (`activity`) and `close_activity` carry the choice made in a menu. The page answers with `activity_changed` (`activity`, `open`) once the chunk is open, or with `open` false when it could not open it, and then asks for its size with `request_resize` (`width`, `height`, in pixels at 100% zoom and scale). The host accepts a size only for an activity the page reported open, and holds it between the size of the keyboard layout and 640x520. The page hears of Game Guard through `game_guard_changed`, and pauses the activity while it is on.
 
 - **`input_event`** covers key down/up, mouse button down/up, wheel, and pointer move. Pointer positions are absolute and normalized to the monitor, not deltas.
 
 ### Desk Activities
 
 - **Lazy loading**: Each activity is its own chunk loaded when opened. One arbiter allows a single active activity and resizes the window to fit.
-- **Opening and closing**: "Hoạt động" in the right-click menu of the 3D cat and in the tray menu opens and closes them. Chosen from the tray while the Desk Stage is off, it turns the stage on. Knitting is a switch in Settings, not an entry there.
+- **Opening and closing**: "Hoạt động" in the right-click menu of the 3D cat and in the tray menu opens and closes them. Choosing another closes the first. A change of zoom or keyboard layout, a page reload or crash, and turning the stage off close the open one. While one is open the window cannot be dragged, and the cat does not knit. Chosen from the tray while the Desk Stage is off, it turns the stage on. Knitting is a switch in Settings, not an entry there.
 - **Window size**: Each activity has its own size, at most about 640x520 at 100% zoom, and follows the chosen zoom. The window grows around the middle of its bottom edge, stays inside the work areas, and returns to where it was when the activity closes. The exact sizes come from a trial the user has seen.
 - **While the user does something else**: An activity stays open while the user types elsewhere, and while the stage is locked it runs on without taking clicks. A fullscreen app in front pauses it, and no cast is lost.
 - **Companion Sessions**: The cat acts out no session while an activity is open. The overlay and the alerts are as before.
@@ -248,9 +248,8 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 
 Milestone 4 still has these gaps in the code:
 
-- The Host Bridge has none of the messages for window size and activities.
 - Casts earned are not counted. Only key presses are; story 16 also counts mouse input.
-- The window has one fixed size per keyboard layout, so it cannot grow for an activity.
+- The one activity, "Câu cá", is a stand-in that only shows that the window opens, grows, pauses and closes (until fishing is built).
 - The fishing modules are stubs in the vendored cluster, and the café and aquarium are not vendored. They must come from the same commit, `b83b31b`.
 - The performance targets of an open activity are proposals until a trial has measured them.
 

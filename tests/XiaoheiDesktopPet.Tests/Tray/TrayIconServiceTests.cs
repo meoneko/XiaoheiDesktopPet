@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.Settings;
 using XiaoheiDesktopPet.Theme;
 using XiaoheiDesktopPet.Tray;
@@ -13,7 +14,7 @@ namespace XiaoheiDesktopPet.Tests;
 public sealed class TrayIconServiceTests
 {
     [Fact]
-    public void Compact_menu_has_twelve_items_with_studio_and_eleven_without()
+    public void Compact_menu_has_thirteen_items_with_studio_and_twelve_without()
     {
         using var dir = new TemporaryDirectory();
         var settings = new SettingsStore(dir.Path, new ManualDebounceScheduler());
@@ -30,7 +31,7 @@ public sealed class TrayIconServiceTests
             isPetVisible: () => true);
 
         string[] withStudioTexts = TopLevelMenuTexts(withStudio.ContextMenu);
-        Assert.Equal(12, withStudioTexts.Length);
+        Assert.Equal(13, withStudioTexts.Length);
         Assert.Contains("Mở XiaoheiPetStudio", withStudioTexts);
 
         using var withoutStudio = new TrayIconService(
@@ -44,7 +45,7 @@ public sealed class TrayIconServiceTests
             isPetVisible: () => true);
 
         string[] withoutStudioTexts = TopLevelMenuTexts(withoutStudio.ContextMenu);
-        Assert.Equal(11, withoutStudioTexts.Length);
+        Assert.Equal(12, withoutStudioTexts.Length);
         Assert.DoesNotContain("Mở XiaoheiPetStudio", withoutStudioTexts);
     }
 
@@ -71,6 +72,29 @@ public sealed class TrayIconServiceTests
         Assert.DoesNotContain(SettingLabels.MiniCount, texts);
         Assert.DoesNotContain(SettingLabels.TraySound.Replace("&", "&&"), texts);
         Assert.DoesNotContain(SettingLabels.KeyboardReaction, texts);
+    }
+
+    [Fact]
+    public void Activities_open_from_the_tray_with_the_stage_off_and_close_while_it_is_locked()
+    {
+        using var dir = new TemporaryDirectory();
+        var settings = new SettingsStore(dir.Path, new ManualDebounceScheduler());
+        var arbiter = new ActivityArbiter(settings);
+        var world = TestSkins.World(settings.Current.MiniCount);
+        using var tray = new TrayIconService(
+            world, settings, () => { }, () => { }, () => { }, () => { }, arbiter: arbiter);
+        WinForms.ToolStripMenuItem menu = tray.ContextMenu.Items.OfType<WinForms.ToolStripMenuItem>()
+            .Single(item => item.Text == SettingLabels.ActivityMenu);
+        Assert.Equal(new[] { SettingLabels.Fishing }, menu.DropDownItems.Cast<WinForms.ToolStripItem>().Select(i => i.Text));
+
+        menu.DropDownItems[0].PerformClick();
+        settings.Update(s => s.WithDeskLockToggled());
+        tray.RefreshMenuState();
+
+        Assert.Equal(StageMode.DualStage, settings.Current.StageMode);
+        Assert.Equal(SettingLabels.CloseActivity, menu.DropDownItems[1].Text);
+        menu.DropDownItems[1].PerformClick();
+        Assert.Null(arbiter.Chosen);
     }
 
     [Fact]

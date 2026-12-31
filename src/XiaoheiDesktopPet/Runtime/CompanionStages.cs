@@ -1,4 +1,5 @@
 using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.Settings;
 using XiaoheiDesktopPet.World;
 using Rectangle = System.Drawing.Rectangle;
@@ -14,6 +15,7 @@ internal sealed class CompanionStages
     private readonly PetWorld _world;
     private readonly SettingsStore _settings;
     private readonly Func<ICompanionOverlay?> _createOverlay;
+    private readonly ActivityArbiter _arbiter;
     private readonly TypingPose _typingPose = new();
     private double _sentMoodSeconds = double.NegativeInfinity;
 
@@ -27,8 +29,10 @@ internal sealed class CompanionStages
         GameGuard guard,
         PetWorld world,
         SettingsStore settings,
+        ActivityArbiter arbiter,
         Func<ICompanionOverlay?> createOverlay)
     {
+        _arbiter = arbiter;
         _hub = hub;
         _stages = stages;
         _guard = guard;
@@ -105,13 +109,16 @@ internal sealed class CompanionStages
 
     private void Pose(bool isShown, double now)
     {
+        // The cat of an open activity acts out no session.
+        bool isPosing = isShown && (_arbiter.Chosen == null);
         CompanionMood? mood = null;
         if (isShown && (_hub.Cues.MoodShownSeconds != _sentMoodSeconds))
         {
-            mood = _hub.Cues.ActiveMood(now);
+            // Marked as sent even when not acted out, so that closing the activity does not replay it.
+            mood = isPosing ? _hub.Cues.ActiveMood(now) : null;
             _sentMoodSeconds = _hub.Cues.MoodShownSeconds;
         }
 
-        _stages.PoseDesk(isShown && _hub.Sessions.IsAnyCoding && !_world.IsEyeCovered, mood);
+        _stages.PoseDesk(isPosing && _hub.Sessions.IsAnyCoding && !_world.IsEyeCovered, mood);
     }
 }

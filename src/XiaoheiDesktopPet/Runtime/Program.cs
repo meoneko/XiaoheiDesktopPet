@@ -68,11 +68,13 @@ public static class Program
         CompanionOverlayWindow? overlay = null;
         var settings = new SettingsStore(dataRoot, new TimerDebounceScheduler());
         SettingsWindowHost? settingsHost = null;
+        var arbiter = new ActivityArbiter(settings);
         var deskMenu = new DeskMenu(
             settings,
             () => skins.Skins,
             action => app.Dispatcher.BeginInvoke(action),
-            () => settingsHost?.OpenWardrobe());
+            () => settingsHost?.OpenWardrobe(),
+            arbiter);
         var coordinator = new RuntimeCoordinator(
             keyboard,
             new Win32ForegroundApp(),
@@ -101,7 +103,8 @@ public static class Program
                 () => instance.IsTakenOver),
             new RawMouseInput(),
             runtime => overlay = new CompanionOverlayWindow(
-                runtime.Companion, window => Win32Interop.KeepDeskStageOnTop(window, desktopStage)));
+                runtime.Companion, window => Win32Interop.KeepDeskStageOnTop(window, desktopStage)),
+            arbiter: arbiter);
 
         coordinator.Start();
         instance.OnSecondLaunch(coordinator.BringForward);
@@ -123,6 +126,7 @@ public static class Program
             runtime.ToggleStageVisibility,
             runtime.Exit,
             runtime.LaunchPetStudio,
-            () => runtime.IsStageVisible);
+            () => runtime.IsStageVisible,
+            runtime.Arbiter);
     }
 }

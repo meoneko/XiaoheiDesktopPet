@@ -11,6 +11,27 @@ body.draggable {
   app-region: drag;
 }
 
+/* Only what an activity puts in it takes a click. */
+#activity {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#activity > * {
+  pointer-events: auto;
+}
+
+.placeholder-activity {
+  margin: 8px auto;
+  width: max-content;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 92%);
+  color: #222;
+  font: 14px system-ui, sans-serif;
+}
+
 #stage,
 #stage canvas {
   display: block;

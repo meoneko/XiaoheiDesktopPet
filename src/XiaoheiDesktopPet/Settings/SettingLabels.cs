@@ -106,6 +106,9 @@ public static class SettingLabels
     public static string Earned(IEnumerable<WardrobeItem> items)
         => $"Mèo 3D đã đan xong: {string.Join(", ", items.Select(item => item.Name))}. Mở tủ đồ để mặc thử.";
 
+    public const string ActivityMenu = "Hoạt động";
+    public const string Fishing = "Câu cá";
+    public const string CloseActivity = "Đóng hoạt động";
     public const string Knitting = "Đan len khi rảnh";
     public const string KnittingNote =
         "Khi bạn nghỉ tay, mèo 3D ngồi đan thay vì ngủ, nên máy tốn CPU hơn. Đan đủ 1 giờ 30 phút được mũ len, thêm " +

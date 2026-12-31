@@ -43,6 +43,7 @@ public sealed class RuntimeCoordinator
     public ProgressStore Progress { get; }
     public TypingProgress Typing { get; }
     public ActivityProgress Activities { get; }
+    public ActivityArbiter Arbiter { get; }
     public StageMode StageMode => Settings.Current.StageMode;
     public InputLevel InputLevel => _input.Level;
     public bool IsStageVisible => Desktop is { IsVisible: true };
@@ -73,8 +74,10 @@ public sealed class RuntimeCoordinator
         Func<IDeskStage>? createDeskStage = null,
         IMouseInput? mouse = null,
         Func<RuntimeCoordinator, ICompanionOverlay?>? createOverlay = null,
-        PetStudioLauncher? studioLauncher = null)
+        PetStudioLauncher? studioLauncher = null,
+        ActivityArbiter? arbiter = null)
     {
+        Arbiter = arbiter ?? new ActivityArbiter(settings);
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread, mouse);
         _guard = new GameGuard(
             foreground, () => settings.Current.GameGuard, () => _stages!.Desk, () => _companionStages!.Overlay);
@@ -83,7 +86,7 @@ public sealed class RuntimeCoordinator
         _stages = new StageSwitch(
             settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), () => World!.CurrentSkin,
             postToUiThread, RefreshGuard, (message, link) => _trayIcon?.ShowNotice(message, link),
-            () => World!.Sound.PlayPoke(), bridge => new DeskInput(_input, _guard, bridge), Activities);
+            () => World!.Sound.PlayPoke(), bridge => new DeskInput(_input, _guard, bridge), Activities, Arbiter);
         _clock = clock;
         Companion = new CompanionHub(
             settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, () => _companionStages!.IsHidden())
@@ -107,7 +110,7 @@ public sealed class RuntimeCoordinator
         };
         World.Sound.Apply(settings.Current);
         _companionStages = new CompanionStages(
-            Companion, _stages, _guard, World, settings, () => createOverlay?.Invoke(this));
+            Companion, _stages, _guard, World, settings, Arbiter, () => createOverlay?.Invoke(this));
         Companion.Sessions.Entered += new CompanionChimes(sound, () => settings.Current.CompanionFinishedChime).Hear;
         _input.ShieldChanged += OnShieldChanged;
         _input.ForegroundChanged += RefreshGuard;

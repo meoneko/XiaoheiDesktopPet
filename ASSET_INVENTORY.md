@@ -7,7 +7,7 @@ work are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 | Files | What | Origin | License |
 |---|---|---|---|
-| `src/DeskStage.Web/index.html`, `src/DeskStage.Web/src/*.ts`, `src/DeskStage.Web/src/*.css` | The Desk Stage page, the Host Bridge and the 3D cats | This project | This project's |
+| `src/DeskStage.Web/index.html`, `src/DeskStage.Web/src/*.ts`, `src/DeskStage.Web/src/activities/*.ts`, `src/DeskStage.Web/src/*.css` | The Desk Stage page, the Host Bridge and the 3D cats | This project | This project's |
 | `src/DeskStage.Web/kurocat/src/*.ts`, `src/DeskStage.Web/kurocat/src/handoverLite/*.ts`, `src/DeskStage.Web/kurocat/src/handoverLite/yowl.json` | 3D cat, keyboards and wardrobe, with their procedural models and textures | KuroCat at `b83b31b`, patched and in part stubbed (`src/DeskStage.Web/kurocat/PATCHES.md`) | MIT |
 | `Assets/Characters/*/rig.json` | Where the parts of a 2D character join | This project | This project's |
 | `Assets/Characters/*/*.png`, `Assets/Characters/*/*.json` | Character Pack pictures | The user's own; not in the repository | Not distributed by this project |

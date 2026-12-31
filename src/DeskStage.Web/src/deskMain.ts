@@ -5,6 +5,7 @@ import { resolveKeyByVk, type KeyboardLayoutId } from '../kurocat/src/keyboardLa
 import { AccessoryStage3D } from '../kurocat/src/wardrobeAccessories';
 import { hitZone } from './deskHitTest';
 import { connectHostBridge } from './hostBridge';
+import { createActivities } from './deskActivities';
 import { createDeskInput } from './deskInput';
 import { createKnitting } from './deskKnitting';
 import { createDresser } from './deskOutfit';
@@ -44,7 +45,18 @@ const playMood = {
   surprised: () => engine.triggerCuriousDemo(),
   sleepy: () => engine.triggerYawnDemo(),
 };
-const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
+const activityRoot = document.querySelector<HTMLElement>('#activity')!;
+let isKnittingWanted = false;
+let isBusy = false;
+// Knitting and an activity never run together.
+const applyKnitting = () => engine.setKnittingEnabled(isKnittingWanted && !isBusy);
+const zoneAt = (x: number, y: number) => {
+  // What an activity draws counts as solid, or its clicks would pass through the window.
+  if (activityRoot.contains(document.elementFromPoint(x * innerWidth, y * innerHeight))) {
+    return 'cat';
+  }
+  return isShown ? hitZone(engine.hitTargets, x, y) : 'none';
+};
 
 const bridge = connectHostBridge(window.chrome.webview, {
   onProgress(section, revision, data) {
@@ -65,7 +77,8 @@ const bridge = connectHostBridge(window.chrome.webview, {
     }
     engine.setCatSkin(cat);
     dresser.wear(loadout);
-    engine.setKnittingEnabled(isKnittingOn);
+    isKnittingWanted = isKnittingOn;
+    applyKnitting();
     engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
     engine.resize();
     if (!isCovered) {
@@ -89,6 +102,7 @@ const bridge = connectHostBridge(window.chrome.webview, {
   onGameGuard(isOn, covered) {
     // 0 leaves the frame rate to the engine.
     engine.setFpsCap(isOn ? 30 : 0);
+    activities.setPaused(isOn);
     isCovered = covered;
     if (covered) {
       engine.stop();
@@ -99,10 +113,26 @@ const bridge = connectHostBridge(window.chrome.webview, {
   onHitTest(x, y) {
     const zone = zoneAt(x, y);
     // A drag region moves the window and gets no click, so it is one only while the cursor is over the desk.
-    document.body.classList.toggle('draggable', zone === 'desk');
+    // The window of an activity does not move.
+    document.body.classList.toggle('draggable', (zone === 'desk') && !isBusy);
     return zone;
   },
+  onOpenActivity: (id) => activities.open(id),
+  onCloseActivity: () => activities.close(),
 });
+
+const activities = createActivities(
+  { fishing: () => import('./activities/fishing') },
+  activityRoot,
+  bridge,
+  (busy) => {
+    isBusy = busy;
+    if (busy) {
+      document.body.classList.remove('draggable');
+    }
+    applyKnitting();
+  },
+);
 
 const knitting = createKnitting(engine, (data) => knittingSection.save(data), dresser.celebrate);
 const knittingSection = createProgressSection(

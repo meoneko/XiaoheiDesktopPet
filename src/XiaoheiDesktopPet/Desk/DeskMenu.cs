@@ -12,14 +12,17 @@ public sealed class DeskMenu
     private readonly Func<IReadOnlyList<PetSkin>> _skins;
     private readonly Action<Action> _postToUiThread;
     private readonly Action _openWardrobe;
+    private readonly ActivityArbiter _arbiter;
     private WinForms.ContextMenuStrip? _menu;
 
     public DeskMenu(
         SettingsStore settings,
         Func<IReadOnlyList<PetSkin>> skins,
         Action<Action> postToUiThread,
-        Action openWardrobe)
+        Action openWardrobe,
+        ActivityArbiter arbiter)
     {
+        _arbiter = arbiter;
         _settings = settings;
         _skins = skins;
         _postToUiThread = postToUiThread;
@@ -53,6 +56,9 @@ public sealed class DeskMenu
         {
             Tag = VectorIcons.IconPalette
         });
+        var activityItem = new WinForms.ToolStripMenuItem(SettingLabels.ActivityMenu) { Tag = VectorIcons.IconSpark };
+        FillActivities(activityItem, _arbiter, _postToUiThread);
+        _menu.Items.Add(activityItem);
         _menu.Items.Add(new WinForms.ToolStripSeparator());
 
         WinForms.ToolStripMenuItem closeItem = Item(
@@ -62,6 +68,26 @@ public sealed class DeskMenu
 
         TrayMenuIcons.Apply(_menu);
         return _menu;
+    }
+
+    // Shared with the tray menu. The close entry is there only while an activity is chosen.
+    public static void FillActivities(
+        WinForms.ToolStripMenuItem parent, ActivityArbiter arbiter, Action<Action> run)
+    {
+        parent.DropDownItems.Clear();
+        foreach ((string id, string name) in ActivityArbiter.All)
+        {
+            parent.DropDownItems.Add(new WinForms.ToolStripMenuItem(name, null, (_, _) => run(() => arbiter.Choose(id)))
+            {
+                Checked = arbiter.Chosen == id
+            });
+        }
+
+        if (arbiter.Chosen != null)
+        {
+            parent.DropDownItems.Add(
+                new WinForms.ToolStripMenuItem(SettingLabels.CloseActivity, null, (_, _) => run(arbiter.Close)));
+        }
     }
 
     private void Release()
