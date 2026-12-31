@@ -113,6 +113,8 @@ export interface TeaserWandBTConfig {
   missHoldSec: number;
   /** Anger threshold that triggers automatic RageQuit */
   maxAnger: number;
+  /** A sulk ends at the latest after this much waving, however long the mood profile makes it */
+  maxSulkSec: number;
 }
 
 export const DEFAULT_TEASER_WAND_BT_CONFIG: TeaserWandBTConfig = {
@@ -129,6 +131,7 @@ export const DEFAULT_TEASER_WAND_BT_CONFIG: TeaserWandBTConfig = {
   catchHoldSec: 0.85,
   missHoldSec: 0.65,
   maxAnger: 100,
+  maxSulkSec: Infinity,
 };
 
 /** Lifecycle hooks for future 3D/2D animations, SFX, particles, and UI badges */
@@ -236,6 +239,8 @@ export class TeaserWandBT {
   private initializedCursor = false;
   /** Dedicated accumulated meter (0..threshold) while in aloof mode; decays slowly & scales with proximity */
   private aloofBreakMeter = 0;
+  /** Seconds of waving at the current sulk */
+  private sulkWaveSec = 0;
   /** Number of times cat has entered grumpy aloof since last catch (escalates sulk duration!) */
   private grumpyAloofCount = 0;
   /** Active break threshold for the current aloof episode */
@@ -343,6 +348,7 @@ export class TeaserWandBT {
     this.bb.stalkProgress = 0;
     this.bb.aloofBreakProgress = 0;
     this.aloofBreakMeter = 0;
+    this.sulkWaveSec = 0;
     this.bb.wiggleScore = 0;
     this.bb.comboStep = 1;
     this.bb.maxCombo = 1;
@@ -978,6 +984,7 @@ export class TeaserWandBT {
       if (moveSpeed >= 45 || bb.wiggleScore >= 0.08) {
         const activity = clamp(Math.max(bb.wiggleScore * 2.2, moveSpeed / 360), 0.35, 1.6);
         this.aloofBreakMeter += activity * proximityMul * safeDt * 1.15;
+        this.sulkWaveSec += safeDt;
       } else {
         // Very gentle decay when completely still so player doesn't lose progress between strokes
         this.aloofBreakMeter = Math.max(0, this.aloofBreakMeter - 0.08 * safeDt);
@@ -988,7 +995,7 @@ export class TeaserWandBT {
         0,
         1,
       );
-      if (this.aloofBreakMeter >= this.currentAloofThreshold) {
+      if (this.aloofBreakMeter >= this.currentAloofThreshold || this.sulkWaveSec >= this.cfg.maxSulkSec) {
         bb.watchMode = 'focused';
         this.aloofBreakMeter = 0;
         bb.wiggleScore = 0;
