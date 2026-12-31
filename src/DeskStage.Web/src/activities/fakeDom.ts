@@ -9,6 +9,15 @@ export class FakeElement {
   style: Record<string, string> = {};
   children: FakeElement[] = [];
   parent: FakeElement | undefined;
+  classList = {
+    contains: (name: string) => this.className.split(' ').includes(name),
+    add: (name: string) => this.classList.toggle(name, true),
+    remove: (name: string) => this.classList.toggle(name, false),
+    toggle: (name: string, isOn = !this.classList.contains(name)) => {
+      const others = this.className.split(' ').filter((other) => other && other !== name);
+      this.className = (isOn ? [...others, name] : others).join(' ');
+    },
+  };
   private listeners: Record<string, () => void> = {};
 
   append(child: FakeElement) {
