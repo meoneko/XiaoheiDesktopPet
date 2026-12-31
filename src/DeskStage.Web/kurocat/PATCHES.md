@@ -55,6 +55,13 @@ followed the missing yowl.
 | 19 | `aquariumStudio/school.ts`, `reef.ts`, `ribbon.ts`, `stars.ts` | Species ids are plain text and come from the stub; the default language is Vietnamese; no Chinese in comments | The stub holds only the bundled species |
 | 20 | `aquariumStudio/engine.ts` | The shadow under the tank is narrower than the view | It ended in a hard line at the window's edges |
 | 21 | `aquariumStudio/garden.ts` | The shadows of the plants stay inside the glass | Past it they showed as grey streaks to the window's edges |
+| 22 | `catCafeTypes.ts`, `catCafe3d.ts` | No `localStorage`: the café is given its state and says when to keep it; the day starts over through one `rollCafeDay` | The host owns persistence |
+| 23 | `catCafeTypes.ts`, `catCafe3d.ts`, `catCafeLatteArt.ts` | Drink names, notes, the counter sign and every message in Vietnamese; emoji removed, the floating marks are drawn | No emoji or foreign text |
+| 24 | `catCafeLatteArt.ts` | The online co-op painting is left out, and the undo shortcut with it | Out of scope; typing is never a control |
+| 25 | `catCafe3d.ts` | A `paused` flag stops the brewing; a cup is on the tray in the state from the moment it counts; a worn head item hides the barista's beret; the upstream preview switches of the page address are removed | A fullscreen app pauses; no cup is lost to a close; the wardrobe decides what is on the head |
+| 26 | `catCafeAudio.ts` | An ambience chosen while muted starts when the sound comes back | Sound follows the effects channel |
+
+`catCafeDesktop.ts`, upstream's toolbar and menu, is not bundled: the activity draws its own controls.
 
 `aquariumStudio/` is upstream's 3D tank: `engine.ts`, `school.ts`, `water.ts`, `garden.ts`, `atlantisCastle.ts`,
 `reef.ts`, `ribbon.ts`, `stars.ts` and `model.ts`. Its demo page `main.ts` and `studio.css` are not bundled.
