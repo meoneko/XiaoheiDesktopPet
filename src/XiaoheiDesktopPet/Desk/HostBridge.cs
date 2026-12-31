@@ -167,8 +167,9 @@ public sealed class HostBridge : IDisposable
                     SendProgress(loaded);
                     if (loaded == ActivityProgress.Fishing)
                     {
-                        SendCasts();
+                        // The level first: the scene is built once the casts are known, and starts with a sound.
                         SendSound();
+                        SendCasts();
                     }
                 }
                 else
