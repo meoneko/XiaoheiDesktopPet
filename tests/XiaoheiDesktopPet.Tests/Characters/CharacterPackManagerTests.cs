@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Contracts;
+using XiaoheiDesktopPet.Platform;
 using Xunit;
 
 namespace XiaoheiDesktopPet.Tests;
@@ -285,6 +286,54 @@ public sealed class CharacterPackManagerTests : IDisposable
         Assert.Equal(0.31, lastReload.Pack.Rig.MainLeftEyeX, precision: 4);
         Assert.Equal("Tiểu Hắc V2", lastReload.Pack.Animation?.DisplayName);
         Assert.Same(lastReload.Pack, manager.GetPack("xiaohei"));
+    }
+
+    // Windows drops every waiting change when more arrive than its buffer holds, as in an export to a busy computer.
+    [Fact]
+    public void Changes_lost_to_a_full_watcher_buffer_still_reload_the_pack()
+    {
+        using var scheduler = new HeldDebounceScheduler();
+        using var manager = new CharacterPackManager(_tempRoot, debounceScheduler: scheduler);
+        manager.StartWatching();
+
+        // The first change holds the watcher, so the ones after it pile up until the buffer overflows.
+        File.WriteAllText(Path.Combine(_tempRoot, "rig.json"), "{}");
+        Assert.True(scheduler.Held.Wait(TimeSpan.FromSeconds(5)));
+        for (int i = 0; i < 1000; i++)
+        {
+            // Not a pack file, so only the overflow itself can ask for the second reload.
+            File.WriteAllText(Path.Combine(_tempRoot, $"not-a-pack-file-with-a-long-name-{i:D6}.tmp"), string.Empty);
+        }
+
+        scheduler.Release.Set();
+
+        Assert.True(scheduler.ScheduledAgain.Wait(TimeSpan.FromSeconds(5)));
+    }
+
+    private sealed class HeldDebounceScheduler : IDebounceScheduler
+    {
+        private int _count;
+
+        public ManualResetEventSlim Held { get; } = new(false);
+        public ManualResetEventSlim Release { get; } = new(false);
+        public ManualResetEventSlim ScheduledAgain { get; } = new(false);
+
+        public void Schedule(TimeSpan delay, Action callback)
+        {
+            if (Interlocked.Increment(ref _count) == 1)
+            {
+                Held.Set();
+                Release.Wait(TimeSpan.FromSeconds(30));
+                return;
+            }
+
+            ScheduledAgain.Set();
+        }
+
+        public void Dispose()
+        {
+            Release.Set();
+        }
     }
 
     [Fact]
