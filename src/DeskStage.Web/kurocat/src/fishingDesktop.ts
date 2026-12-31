@@ -4841,14 +4841,12 @@ export class DesktopFishingController {
     const innerEl = this.topBarEl.firstElementChild as HTMLElement | null;
     const barNaturalW = Math.max(120, innerEl?.offsetWidth || this.topBarEl.scrollWidth || 200);
     const barScale = clamp((w - 10) / barNaturalW, 0.52, 1);
-    // Our bar has two rows, taller than upstream's one.
-    const barH = innerEl?.offsetHeight || 34;
     const barHalfW = (barNaturalW * barScale) * 0.5;
     const dockCenterX =
       barScale < 0.99
         ? Math.round(w * 0.5)
         : Math.round(clamp(pondFront.x, barHalfW + 5, Math.max(barHalfW + 5, w - barHalfW - 5)));
-    const dockBarTop = Math.round(clamp(pondFront.y + 8, Math.round(h * 0.62), h - Math.round(barH * barScale + 4)));
+    const dockBarTop = Math.round(clamp(pondFront.y + 8, Math.round(h * 0.62), h - Math.round(34 * barScale + 4)));
     const dockCrownTop =
       dockBarTop + 34 <= h - 34 ? dockBarTop + 34 : Math.max(8, dockBarTop - 36);
     this.lastBarTop = dockBarTop;
@@ -4888,7 +4886,7 @@ export class DesktopFishingController {
       const bw = Math.min(136, Math.max(92, w - 64));
       const bh = 13;
       const x = Math.round(clamp(dockCenterX - bw * 0.5, 10, Math.max(10, w - bw - 10)));
-      const y = dockBarTop + barH + 8 <= h - bh - 6 ? dockBarTop + barH + 8 : Math.max(Math.round(h * 0.64), dockBarTop - bh - 18);
+      const y = dockBarTop + 42 <= h - bh - 6 ? dockBarTop + 42 : Math.max(Math.round(h * 0.64), dockBarTop - bh - 18);
       c.save();
       c.fillStyle = '#5c3b20';
       drawRoundRect(c, x - 3.5, y - 3.5, bw + 7, bh + 7, 7);

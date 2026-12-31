@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { floorHeight, randomGenerator, TAU, SURFACE, BED } from './water';
+import { floorHeight, randomGenerator, TAU, SURFACE, BED, W } from './water';
 import { ATLANTIS_CASTLE_CENTER, buildAtlantisCastle } from './atlantisCastle';
 
 function radialMap() {
@@ -95,7 +95,9 @@ export function plantGarden(scene: T.Scene, shadow: ReturnType<typeof makeShadow
   // Every fixed plant and pebble shares one translucent shadow layer.
   const patches: T.BufferGeometry[] = [];
   function patch(x: number, y: number, z: number, w: number, d: number) {
-    patches.push(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, y, z));
+    // Kept inside the glass: past it, a shadow shows as a grey streak on the desktop.
+    const reach = (W - w) / 2 - 0.05;
+    patches.push(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(T.MathUtils.clamp(x, -reach, reach), y, z));
   }
   const foliage = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true, roughness: 0.48 });
   // Folded, tapering leaves. One draw per swaying clump rather than per blade.

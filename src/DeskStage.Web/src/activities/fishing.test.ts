@@ -23,7 +23,9 @@ vi.mock('../../kurocat/src/fishingDesktop', () => ({
       this.callbacks = args[5] as typeof this.callbacks;
       scenes.push(this.scene);
     }
-    start() {}
+    start() {
+      this.callbacks.onSnapshotChange(this.scene.snapshot);
+    }
     stop() {
       if (this.scene.isOnLine) {
         this.scene.isOnLine = false;
@@ -36,6 +38,10 @@ vi.mock('../../kurocat/src/fishingDesktop', () => ({
     }
     hasCastOnLine = () => this.scene.isOnLine;
     getSnapshot = () => this.scene.snapshot;
+    setRuleMode(mode: 'focus' | 'casual') {
+      this.scene.snapshot.ruleMode = mode;
+      this.callbacks.onSnapshotChange(this.scene.snapshot);
+    }
   },
 }));
 
@@ -77,6 +83,14 @@ describe('fishing and the aquarium', () => {
     vi.stubGlobal('document', fakeDocument);
     scenes.length = 0;
     tanks.length = 0;
+  });
+
+  it('switches the rule with one button that says what is on', async () => {
+    const { press } = openFishing();
+
+    await press('Tập trung');
+
+    expect(scenes[0].snapshot.ruleMode).toBe('casual');
   });
 
   it('gives back the cast on the line on the way to the tank, and takes the scene and the desk down', async () => {

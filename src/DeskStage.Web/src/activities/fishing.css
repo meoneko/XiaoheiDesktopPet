@@ -27,8 +27,7 @@
 }
 
 .fishing-bar-inner,
-.fishing-treat,
-.fishing-row {
+.fishing-treat {
   display: flex;
   gap: 4px;
   align-items: center;
@@ -40,14 +39,6 @@
   font: 12px system-ui, sans-serif;
 }
 
-.fishing-bar-inner {
-  flex-direction: column;
-}
-
-.fishing-row {
-  gap: 4px;
-}
-
 .fishing button,
 .aquarium button {
   padding: 3px 6px;
@@ -56,12 +47,6 @@
   background: #fff;
   color: inherit;
   font: inherit;
-}
-
-.fishing button[aria-pressed='true'] {
-  border-color: #222;
-  background: #222;
-  color: #fff;
 }
 
 .fishing button:disabled,

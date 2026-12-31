@@ -51,9 +51,10 @@ followed the missing yowl.
 | 15 | `fishingDesktop.ts`, `fishingCatches3d.ts` | The sail has no KuroCat logo; emoji and Chinese are removed; the crab's board says it in Vietnamese | No emoji or foreign text, and the logo is not ours to use |
 | 16 | `fishingDesktop.ts` | The camera looks higher and from a little further | The window is smaller than upstream's: ears and hats left its top when the cat jumps at a catch |
 | 17 | `fishingDesktop.ts` | A fish of the tank gives no treat when it is caught; its duplicates are traded in the tank | Upstream's rule with an aquarium |
-| 18 | `fishingDesktop.ts` | The bar and the cast gauge are placed by the bar's height | Our bar has two rows |
-| 19 | `aquariumStudio/school.ts` | Remove the nine co-op species, their routes and the two-body swimming of the paired ones; labels take the Vietnamese name | Out of scope |
-| 20 | `aquariumStudio/school.ts`, `reef.ts`, `ribbon.ts`, `stars.ts` | Species ids are plain text and come from the stub; the default language is Vietnamese; no Chinese in comments | The stub holds only the bundled species |
+| 18 | `aquariumStudio/school.ts` | Remove the nine co-op species, their routes and the two-body swimming of the paired ones; labels take the Vietnamese name | Out of scope |
+| 19 | `aquariumStudio/school.ts`, `reef.ts`, `ribbon.ts`, `stars.ts` | Species ids are plain text and come from the stub; the default language is Vietnamese; no Chinese in comments | The stub holds only the bundled species |
+| 20 | `aquariumStudio/engine.ts` | The shadow under the tank is narrower than the view | It ended in a hard line at the window's edges |
+| 21 | `aquariumStudio/garden.ts` | The shadows of the plants stay inside the glass | Past it they showed as grey streaks to the window's edges |
 
 `aquariumStudio/` is upstream's 3D tank: `engine.ts`, `school.ts`, `water.ts`, `garden.ts`, `atlantisCastle.ts`,
 `reef.ts`, `ribbon.ts`, `stars.ts` and `model.ts`. Its demo page `main.ts` and `studio.css` are not bundled.

@@ -10,6 +10,8 @@ import { add, addButton, TREATS } from './dom';
 export const size: ActivityModule['size'] = { width: 640, height: 520 };
 
 const LUCKY_CASTS = 3;
+const RULE_NAMES = { focus: 'Tập trung', casual: 'Thư giãn' };
+const PLAYER_NAMES = { companion: 'Mèo tự câu', manual: 'Tự tay câu' };
 // How long the cat is left to enjoy a treat before fishing goes on.
 const AFTERGLOW_MS = 2500;
 
@@ -34,26 +36,30 @@ export function open(container: HTMLElement, desk: FishingDesk): Activity {
   let tankVisit = 0;
 
   const inner = add(bar, 'div', 'fishing-bar-inner');
-  // Two rows: one would be wider than the window.
-  const modes = add(inner, 'div', 'fishing-row');
-  const actions = add(inner, 'div', 'fishing-row');
-  const focus = addButton(modes, 'Tập trung', () => controller?.setRuleMode('focus'));
-  const casual = addButton(modes, 'Thư giãn', () => controller?.setRuleMode('casual'));
-  const companion = addButton(modes, 'Mèo tự câu', () => controller?.setPlayMode('companion'));
-  const manual = addButton(modes, 'Tự tay câu', () => controller?.setPlayMode('manual'));
-  const status = add(modes, 'span');
-  const treats = TREATS.map(([flavor, name]) => ({ flavor, name, button: addButton(actions, name, () => feed(flavor)) }));
-  addButton(actions, 'Bể cá', () => showTank());
-  addButton(actions, 'Đóng', () => desk.exit());
+  // One button for each switch, so that one row fits the window. It says what is on; a click switches.
+  const rule = addButton(inner, '', () => {
+    controller?.setRuleMode(controller.getSnapshot().ruleMode === 'casual' ? 'focus' : 'casual');
+  });
+  const player = addButton(inner, '', () => {
+    controller?.setPlayMode(controller.getSnapshot().playMode === 'manual' ? 'companion' : 'manual');
+  });
+  const status = add(inner, 'span');
+  const treats = TREATS.map(([flavor, name]) => ({ flavor, name, button: addButton(inner, name, () => feed(flavor)) }));
+  addButton(inner, 'Bể cá', () => showTank());
+  addButton(inner, 'Đóng', () => desk.exit());
+
+  const showSwitch = (button: HTMLButtonElement, current: string, other: string) => {
+    button.textContent = current;
+    button.title = `Đang ${current}. Bấm để chuyển sang ${other}.`;
+    button.ariaLabel = button.title;
+  };
 
   const render = (snapshot: FishingSnapshot) => {
     const isCasual = snapshot.ruleMode === 'casual';
     const isManual = snapshot.playMode === 'manual';
-    focus.ariaPressed = String(!isCasual);
-    casual.ariaPressed = String(isCasual);
-    companion.ariaPressed = String(!isManual);
-    manual.ariaPressed = String(isManual);
-    const casts = isCasual ? 'Không giới hạn lượt' : `Còn ${snapshot.fishingCasts} lượt`;
+    showSwitch(rule, RULE_NAMES[snapshot.ruleMode], RULE_NAMES[isCasual ? 'focus' : 'casual']);
+    showSwitch(player, PLAYER_NAMES[snapshot.playMode], PLAYER_NAMES[isManual ? 'companion' : 'manual']);
+    const casts = isCasual ? 'Không giới hạn' : `Còn ${snapshot.fishingCasts} lượt`;
     const luck = snapshot.luckyCastsLeft > 0 ? ` · May mắn ${snapshot.luckyCastsLeft}` : '';
     status.textContent = casts + luck;
     for (const { flavor, name, button } of treats) {

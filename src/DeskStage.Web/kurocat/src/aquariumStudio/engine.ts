@@ -112,7 +112,8 @@ export function createAquarium3D(opts: SceneOptions) {
   rim.position.set(2, 4, -5);
   scene.add(sky, sun, rim);
   const shadow = makeShadows(scene);
-  shadow(0, -2.68, 0, 12, 5.7, 0.95);
+  // Narrower than the view, or it ends in a hard line at the window's edges.
+  shadow(0, -2.68, 0, 8.9, 5.7, 0.95);
   const garden = plantGarden(scene, shadow);
   const school = buildSchool(scene, shadow, labels, locale);
   const water = addWater(
