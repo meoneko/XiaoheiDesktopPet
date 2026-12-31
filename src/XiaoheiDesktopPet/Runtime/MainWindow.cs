@@ -63,6 +63,7 @@ public sealed class MainWindow : Window, IDesktopStage
         _stage.MouseRightButtonUp += OnStageMouseRightButtonUp;
         _stage.LostMouseCapture += (_, _) => _world.CancelPointerInteraction();
 
+        SourceInitialized += (_, _) => ApplyRenderMode();
         Loaded += OnWindowLoaded;
         Deactivated += (_, _) => _orderDisturbed?.Invoke();
         Closing += OnWindowClosing;
@@ -193,6 +194,8 @@ public sealed class MainWindow : Window, IDesktopStage
 
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
+        ApplyRenderMode();
+
         if (current.WalkInsideTaskbar != previous.WalkInsideTaskbar)
         {
             string label = current.WalkInsideTaskbar ? "Ngồi trên thanh Taskbar!" : "Đứng mép trên Taskbar!";
@@ -203,6 +206,18 @@ public sealed class MainWindow : Window, IDesktopStage
         {
             string label = current.SpanAllScreens ? "Chạy trên tất cả màn hình!" : "Chỉ chạy màn hình chính!";
             ApplyPlacement(label, Color.FromRgb(56, 132, 198));
+        }
+    }
+
+    // With the GPU, each frame of a transparent window is copied back to memory, which costs most across two
+    // screens. In software a 2D pet that types costs more, so only Dual Stage, where it does not, draws that way.
+    private void ApplyRenderMode()
+    {
+        if (HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.CompositionTarget is HwndTarget target)
+        {
+            target.RenderMode = _settings.Current.StageMode == StageMode.DualStage
+                ? RenderMode.SoftwareOnly
+                : RenderMode.Default;
         }
     }
 
