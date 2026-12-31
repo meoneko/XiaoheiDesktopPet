@@ -81,7 +81,8 @@ public sealed class RuntimeCoordinator
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread, mouse);
         _guard = new GameGuard(
             foreground, () => settings.Current.GameGuard, () => _stages!.Desk, () => _companionStages!.Overlay);
-        Activities = new ActivityProgress(progress);
+        Typing = new TypingProgress(progress, time);
+        Activities = new ActivityProgress(progress, Typing);
         Activities.UnlocksChanged += OnUnlocksChanged;
         _stages = new StageSwitch(
             settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), () => World!.CurrentSkin,
@@ -102,7 +103,6 @@ public sealed class RuntimeCoordinator
 
         Settings = settings;
         Progress = progress;
-        Typing = new TypingProgress(progress, time);
         World = new PetWorld(skins, settings.Current.MiniCount)
         {
             CurrentSkinIndex = SkinIndexOf(skins, settings.Current.SkinId),
@@ -115,6 +115,7 @@ public sealed class RuntimeCoordinator
         _input.ShieldChanged += OnShieldChanged;
         _input.ForegroundChanged += RefreshGuard;
         _input.KeyTyped += OnKeyTyped;
+        _input.MouseSeen += OnMouseSeen;
         _input.Refresh();
         // Subscribed before any stage or menu, so they redraw from an already updated world.
         settings.Changed += OnSettingsChanged;
@@ -347,6 +348,14 @@ public sealed class RuntimeCoordinator
     {
         Typing.CountKey();
         World.OnGlobalKeyPressed(isDeskTyping: StageMode == StageMode.DualStage);
+    }
+
+    private void OnMouseSeen(MouseStroke stroke)
+    {
+        if ((stroke.Button != null) && stroke.IsDown)
+        {
+            Typing.CountCastInput();
+        }
     }
 
     private void OnUnlocksChanged(IReadOnlyList<WardrobeItem> earned)

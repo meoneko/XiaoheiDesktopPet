@@ -8,6 +8,10 @@ public sealed class TypingProgress
     private const string SectionName = "typing";
     private const string TotalProperty = "total";
     private const string DaysProperty = "days";
+    private const string CastInputsProperty = "castInputs";
+    // Keys and mouse buttons that earn one cast of the fishing line.
+    public const int InputsPerCast = 500;
+    public const int StartingCasts = 5;
     private const string DayFormat = "yyyy-MM-dd";
     private static readonly TimeSpan LongestUnsaved = TimeSpan.FromSeconds(30);
 
@@ -19,12 +23,19 @@ public sealed class TypingProgress
     private long _revision;
     private long? _unsavedSince;
     private DateOnly _announcedDay;
+    // Apart from the counts, so that resetting them leaves casts alone. Keys typed before casts existed are not here.
+    private long _castInputs;
 
     public long Total { get; private set; }
 
     public long Today => _days.GetValueOrDefault(LocalDay);
 
+    // Every cast ever earned; the fishing section records the spent ones.
+    public long CastsEarned => StartingCasts + (_castInputs / InputsPerCast);
+
     public event Action? Changed;
+
+    public event Action? CastsChanged;
 
     public TypingProgress(ProgressStore store, TimeProvider time)
     {
@@ -39,8 +50,29 @@ public sealed class TypingProgress
         DateOnly day = LocalDay;
         _days[day] = ProgressStore.Increment(_days.GetValueOrDefault(day));
         Total = ProgressStore.Increment(Total);
-        _unsavedSince ??= _time.GetTimestamp();
+        CountCastInput();
         Changed?.Invoke();
+    }
+
+    // Alone for a mouse button, which is not part of the typing count.
+    public void CountCastInput()
+    {
+        long before = CastsEarned;
+        _castInputs = ProgressStore.Increment(_castInputs);
+        _unsavedSince ??= _time.GetTimestamp();
+        if (CastsEarned != before)
+        {
+            CastsChanged?.Invoke();
+        }
+    }
+
+    // Back to the starting casts, for when the record of the spent ones is cleared.
+    public void ResetCasts()
+    {
+        _castInputs = 0;
+        _unsavedSince ??= _time.GetTimestamp();
+        Save();
+        CastsChanged?.Invoke();
     }
 
     public void Reset()
@@ -83,6 +115,7 @@ public sealed class TypingProgress
 
         _data[TotalProperty] = Total;
         _data[DaysProperty] = days;
+        _data[CastInputsProperty] = _castInputs;
         _store.TrySave(SectionName, _revision, _data, out ProgressSection current);
         _revision = current.Revision;
         _unsavedSince = null;
@@ -96,6 +129,7 @@ public sealed class TypingProgress
         _revision = section.Revision;
         _data = section.Data;
         Total = ProgressStore.ReadCount(_data[TotalProperty]);
+        _castInputs = ProgressStore.ReadCount(_data[CastInputsProperty]);
         if (_data[DaysProperty] is not JsonObject days)
         {
             return;

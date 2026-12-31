@@ -212,7 +212,7 @@ public sealed class DeskInputTests : IDisposable
     }
 
     [Fact]
-    public void Desktop_only_reads_no_mouse_and_types_on_the_2d_pet()
+    public void Desktop_only_counts_the_mouse_for_casts_and_types_on_the_2d_pet()
     {
         RuntimeCoordinator coordinator = Start(StageMode.DesktopOnly);
 
@@ -221,7 +221,7 @@ public sealed class DeskInputTests : IDisposable
         Press(LetterB);
         TickFrames(3);
 
-        Assert.False(_mouse.IsRegistered);
+        Assert.True(_mouse.IsRegistered);
         Assert.Equal(0, _mouse.PointerReadCount);
         Assert.True(coordinator.World.MainCat.TypingBounceTimer > 0);
     }
@@ -260,6 +260,34 @@ public sealed class DeskInputTests : IDisposable
         _clock.Tick(LookSeconds);
 
         Assert.Equal((true, true), LastGameGuard());
+    }
+
+    // 499 keys and one button make the sixth cast, with no Desk Stage at all.
+    [Fact]
+    public void Keys_and_mouse_buttons_earn_casts_and_the_wheel_and_the_shield_do_not()
+    {
+        RuntimeCoordinator coordinator = Start(StageMode.DesktopOnly);
+        foreach (int _ in Enumerable.Range(0, 498))
+        {
+            Press(LetterB);
+        }
+
+        SwitchTo(_terminal);
+        Press(LetterB);
+        _mouse.Wheel(120);
+        _mouse.Click("left", isDown: false);
+        SwitchTo(_passwords);
+        Press(LetterB);
+        _mouse.Click("left", isDown: true);
+        RunUiQueue();
+        Assert.Equal(5, coordinator.Typing.CastsEarned);
+
+        SwitchTo(_terminal);
+        _mouse.Click("right", isDown: true);
+        RunUiQueue();
+
+        Assert.Equal(6, coordinator.Typing.CastsEarned);
+        Assert.Equal(499, coordinator.Typing.Total);
     }
 
     private (bool On, bool Covered) LastGameGuard()

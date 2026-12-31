@@ -203,7 +203,7 @@ public sealed class InputWatch : IDisposable
         }
     }
 
-    // Only a Desk Stage has a use for the mouse, so without one it is not read.
+    // Read wherever the keyboard is, because mouse buttons earn casts with the Desk Stage off too.
     private void ApplyMouse()
     {
         if (!IsRunning)
@@ -211,7 +211,7 @@ public sealed class InputWatch : IDisposable
             return;
         }
 
-        if (_settings.Current.HasDeskStage && _settings.Current.KeyboardReaction)
+        if (_settings.Current.KeyboardReaction)
         {
             _mouse?.Start();
         }

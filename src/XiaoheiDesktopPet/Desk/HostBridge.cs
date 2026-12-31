@@ -32,6 +32,7 @@ public sealed class HostBridge : IDisposable
     private const string CloseActivityType = "close_activity";
     private const string ActivityChangedType = "activity_changed";
     private const string RequestResizeType = "request_resize";
+    private const string CastsChangedType = "casts_changed";
     private const string CatZone = "cat";
     private const string DeskZone = "desk";
     private const string NoZone = "none";
@@ -68,6 +69,7 @@ public sealed class HostBridge : IDisposable
         settings.Changed += OnSettingsChanged;
         activities.UnlocksChanged += OnUnlocksChanged;
         activities.Cleared += SendProgress;
+        activities.CastsChanged += SendCasts;
     }
 
     public void Dispose()
@@ -75,6 +77,7 @@ public sealed class HostBridge : IDisposable
         _settings.Changed -= OnSettingsChanged;
         _activities.UnlocksChanged -= OnUnlocksChanged;
         _activities.Cleared -= SendProgress;
+        _activities.CastsChanged -= SendCasts;
     }
 
     public void Receive(string json)
@@ -161,6 +164,10 @@ public sealed class HostBridge : IDisposable
                 if (ReadSection(payload) is string loaded)
                 {
                     SendProgress(loaded);
+                    if (loaded == ActivityProgress.Fishing)
+                    {
+                        SendCasts();
+                    }
                 }
                 else
                 {
@@ -273,6 +280,9 @@ public sealed class HostBridge : IDisposable
 
     private void SendProgress(string section)
         => Send(ProgressSectionType, Describe(section, _activities.Read(section)));
+
+    private void SendCasts()
+        => Send(CastsChangedType, new JsonObject { ["earned"] = _activities.CastsEarned });
 
     private static JsonObject Describe(string name, ProgressSection section)
         => new() { ["section"] = name, ["revision"] = section.Revision, ["data"] = section.Data };
