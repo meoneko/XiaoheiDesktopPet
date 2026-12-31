@@ -206,11 +206,23 @@ Reference machine: Windows 10, Intel UHD 630, 100% scale. Measured values come f
 | WebView2 private memory, no activity open | at most 300 MB | 189–221 MB | 180–208 MB |
 | Open Desk Stage | at most 5 s | 3–4 s | 0.7–1.5 s |
 | Release after closing | at most 5 s | 0.5–2.6 s, simple test scene | Up to 0.9 s, from three normal closes |
-| Desk Activity open | at least 30 FPS, at most 60% of one core and 500 MB for WebView2 | Not measured | Not built |
-| After closing an activity | back under the 300 MB above within 10 s | Not measured | Not built |
+| Desk Activity open | at least 30 FPS, at most 60% of one core and 500 MB for WebView2 | Not measured | 2026-12-31: 17–18% and at most 377 MB; 30.7 FPS fishing and cat café; **aquarium 16–23 FPS**, see below |
+| After closing an activity | back under the 300 MB above within 10 s | Not measured | 2026-12-31: 229–284 MB at 10 s, 222–264 MB at 60 s; after ten openings 218–238 MB |
 | Desktop Only | No WebView2 process; startup and memory no worse than before this work | Baseline to be recorded in milestone 1 | No WebView2; opens in 0.8 s, 39–49 MB; before: 0.8–1.1 s, 49 MB |
 
 The finished stage was measured over Remote Desktop, whose display ran at 32 Hz even without the pet. Typing was Dual Stage with simulated keys for 5 minutes, both pets counted. The frame rate and typing CPU have to be measured again on the physical screen at 60 Hz.
+
+The activities were measured on 2026-12-31 on a Release build, on the Windows 11 machine of milestone 3 (stronger than the reference machine), again over Remote Desktop at 32 Hz: 100 to 120 seconds each, host input kept from the page, CPU of the pet and WebView2 together.
+
+| Activity | FPS | CPU, one core | WebView2, median / max | 10 s after closing | 60 s after |
+|---|---|---|---|---|---|
+| Fishing, the cat by itself | 30.7 | 17% | 296 / 303 MB | 229 MB | 222 MB |
+| Fishing by hand | 30.7 | 18% | 295 / 309 MB | 232 MB | 229 MB |
+| Aquarium, 12 species | **22–23**, 16 in another run | 18% | 362 / 377 MB | 284 MB | 264 MB |
+| Cat café, brewing | 30.7 | 18% | 284 / 343 MB | 235 MB | 228 MB |
+| Knitting (a setting, not an activity) | 28–29 | 12% | 217 / 267 MB | | |
+
+The tank limits itself to 30 FPS by skipping whole screen refreshes, so a 32 Hz display gets about half. At 60 Hz this should give 30, which was not measured; by the same rule a 75 Hz display would get 25. The other frame rates are the ones a 32 Hz display allows.
 
 ## Testing Decisions
 
@@ -243,14 +255,14 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 |---|---|---|
 | 1. Shared core | On `main` | Password fields in Firefox were never tried |
 | 2. AI companion | On `main` for Claude Code and Antigravity | Codex (hooks and MCP entry) is on hold |
-| 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens (73 to 81% of a core in a 5-minute run on Windows 11, above the 60% target; 42 to 49% in a shorter one); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
-| 4. First activities | Started: progress over the Host Bridge and knitting. Fishing, its aquarium and the cat café are built; measuring is left | See below |
+| 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens (73 to 81% of a core in a 5-minute run on Windows 11, above the 60% target; 42 to 49% in a shorter one; not looked at further on 2026-12-31, because that session had one screen and no hardware rendering); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
+| 4. First activities | On `main`, tried by hand, measured over Remote Desktop | Frame rates and CPU at a physical 60 Hz screen and on the reference machine; the aquarium below 30 FPS on the 32 Hz display |
 | 5. Later activities | Not started, no tickets | Its gate |
 
 Milestone 4 still has these gaps in the code:
 
 - Upstream states no source for its fish pictures, so fishing draws its own.
-- The performance targets of an open activity are proposals until a trial has measured them.
+- The performance targets of an open activity are proposals. The trial of 2026-12-31 met CPU and memory; the aquarium missed the frame rate on a 32 Hz display.
 
 ## Out of Scope
 
