@@ -17,6 +17,7 @@ public sealed class HostBridgeTests : IDisposable
 
     private readonly TemporaryDirectory _dataRoot = new();
     private readonly SettingsStore _settings;
+    private readonly ProgressStore _progress;
     private readonly List<string> _sent = new();
     private readonly HostBridge _bridge;
     private PetSkin _skin = Skin("xiaohei");
@@ -24,13 +25,15 @@ public sealed class HostBridgeTests : IDisposable
     public HostBridgeTests()
     {
         _settings = new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler());
-        _bridge = new HostBridge(_settings, () => _skin, _sent.Add);
+        _progress = new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler());
+        _bridge = new HostBridge(_settings, () => _skin, _sent.Add, new ActivityProgress(_progress));
     }
 
     public void Dispose()
     {
         _bridge.Dispose();
         _settings.Dispose();
+        _progress.Dispose();
         _dataRoot.Dispose();
     }
 

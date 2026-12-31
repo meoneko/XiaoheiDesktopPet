@@ -38,7 +38,7 @@ followed the missing yowl.
 | 4 | `catEngine3d.ts`, `catNameTag.ts`, `tailKeyTypes.ts`, `treatTypes.ts`, `wardrobeAccessories.ts` | Chinese and English interface text in Vietnamese; upstream authors, descriptions and tags emptied | Interface text is Vietnamese only |
 | 5 | `catEngine3d.ts`, `treatTypes.ts`, `wardrobeAccessories.ts` | Remove emoji, also from comments | No emoji anywhere |
 | 6 | `keyboardLayout.ts`, `macbookLayout.ts`, `macbookLegend.ts` | Key symbols the app counts as emoji become words (`ctrl`, `alt`, `opt`, `cmd`, `caps`, `delete`, `menu`) or a plain arrow, also in comments; the variation selector after the return arrow and the MacBook legend's symbol table are emptied out | No emoji anywhere (story 35) |
-| 7 | `knittingState.ts` | Loading gives the defaults and saving does nothing | No `localStorage`; the host owns persistence, and knitting arrives with a later milestone |
+| 7 | `knittingState.ts` | Loading gives the defaults and saving does nothing | No `localStorage`; the host owns persistence, and the page hands the engine the stored time |
 | 8 | `catEngine3d.ts`, `furShader3d.ts` | Remove Chinese quotes from comments, most of them inside shader source strings | Those in shader strings ship in the bundle |
 | 9 | `catEngine3d.ts` | A `hitTargets` getter gives the scene, the camera and the desk group | The window takes clicks only where the cat or the desk is drawn; the engine's own hit tests know neither the desk, the mouse nor the paws |
 

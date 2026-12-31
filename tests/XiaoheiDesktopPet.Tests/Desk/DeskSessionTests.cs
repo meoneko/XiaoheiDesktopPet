@@ -14,6 +14,7 @@ public sealed class DeskSessionTests : IDisposable
     private static readonly DeskPlace Left = new("main", 900, 40);
 
     private readonly TemporaryDirectory _dataRoot = new();
+    private readonly ProgressStore _progress;
     private readonly SettingsStore _settings;
     private readonly FakeDeskStage _desk = new();
     private readonly FakeTimeProvider _time = new();
@@ -23,6 +24,7 @@ public sealed class DeskSessionTests : IDisposable
     public DeskSessionTests()
     {
         _settings = new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler());
+        _progress = new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler());
         _session = Open(_settings);
     }
 
@@ -30,6 +32,7 @@ public sealed class DeskSessionTests : IDisposable
     {
         _session.Dispose();
         _settings.Dispose();
+        _progress.Dispose();
         _dataRoot.Dispose();
     }
 
@@ -157,7 +160,8 @@ public sealed class DeskSessionTests : IDisposable
     }
 
     private DeskSession Open(SettingsStore settings)
-        => new(_desk, settings, _time, () => PetSkin.BuiltInSkins[0], () => _petted++);
+        => new(_desk, settings, _time, () => PetSkin.BuiltInSkins[0], () => _petted++,
+            new ActivityProgress(_progress));
 
     private void Answer(int id, string zone)
         => _desk.Receive($$$"""{"version":1,"type":"hit_test_result","payload":{"id":{{{id}}},"zone":"{{{zone}}}"}}""");

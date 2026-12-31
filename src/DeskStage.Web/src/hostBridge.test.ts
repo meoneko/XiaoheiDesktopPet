@@ -10,6 +10,7 @@ function connect() {
   const told: unknown[] = [];
   const worn: AccessoryLoadout[] = [];
   const boards: string[] = [];
+  const knits: boolean[] = [];
   let listener: (event: { data: unknown }) => void = () => {};
   const bridge = connectHostBridge(
     {
@@ -19,7 +20,8 @@ function connect() {
       },
     },
     {
-      onSettings: ({ cat, loadout, keyboard }) => {
+      onSettings: ({ cat, loadout, keyboard, knitting }) => {
+        knits.push(knitting);
         applied.push(cat);
         worn.push(loadout);
         boards.push(keyboard);
@@ -33,9 +35,11 @@ function connect() {
       onPrivacy: (isShielded) => told.push({ isShielded }),
       onGameGuard: (isOn, isCovered) => told.push({ isOn, isCovered }),
       onCompanionPose: (isTyping, mood) => told.push({ isTyping, mood }),
+      onProgress: (section, revision, data) => told.push({ section, revision, data }),
+      onSaved: (section, revision, data, isSaved) => told.push({ section, revision, data, isSaved }),
     },
   );
-  return { bridge, sent, applied, worn, boards, asked, told, receive: (data: unknown) => listener({ data }) };
+  return { bridge, sent, applied, worn, boards, knits, asked, told, receive: (data: unknown) => listener({ data }) };
 }
 
 const colors = { fur: '#f7a44c', innerEar: '#ffe3c4', pupil: '#2d1a0e', blush: '#ff7b7b' };
@@ -49,6 +53,45 @@ const error = (reason: string, type: string) => ({ version: 1, type: 'bridge_err
 describe('host bridge', () => {
   it('says it is ready once it listens', () => {
     expect(connect().sent).toEqual([{ version: 1, type: 'desk_ready', payload: {} }]);
+  });
+
+  it('knits only when the settings say true', () => {
+    const page = connect();
+    const message = settings('calico');
+
+    for (const knitting of [true, 'yes', undefined]) {
+      page.receive({ ...message, payload: { ...message.payload, knitting } });
+    }
+
+    expect(page.knits).toEqual([true, false, false]);
+  });
+
+  it('asks for a section of the progress and saves it on its revision', () => {
+    const page = connect();
+
+    page.bridge.loadProgress('knitting');
+    page.bridge.saveProgress('knitting', 2, { hatSeconds: 3 });
+
+    expect(page.sent.slice(1)).toEqual([
+      { version: 1, type: 'load_progress', payload: { section: 'knitting' } },
+      { version: 1, type: 'save_progress', payload: { section: 'knitting', revision: 2, data: { hatSeconds: 3 } } },
+    ]);
+  });
+
+  it('passes on a section and the result of a save, and refuses what it cannot read', () => {
+    const page = connect();
+    const payload = { section: 'knitting', revision: 4, data: {} };
+
+    page.receive({ version: 1, type: 'progress_section', payload });
+    page.receive({ version: 1, type: 'save_result', payload: { ...payload, saved: false } });
+    page.receive({ version: 1, type: 'progress_section', payload: { ...payload, data: [] } });
+    page.receive({ version: 1, type: 'save_result', payload });
+
+    expect(page.told).toEqual([payload, { ...payload, isSaved: false }]);
+    expect(page.sent.slice(1)).toEqual([
+      error('malformed', 'progress_section'),
+      error('malformed', 'save_result'),
+    ]);
   });
 
   it('answers a hit test with the number of the question', () => {
