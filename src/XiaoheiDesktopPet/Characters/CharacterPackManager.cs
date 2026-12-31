@@ -214,6 +214,7 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
             watcher.Created += OnWatcherEvent;
             watcher.Deleted += OnWatcherEvent;
             watcher.Renamed += OnWatcherRenamed;
+            watcher.Error += OnWatcherError;
             watcher.EnableRaisingEvents = true;
 
             _watcher = watcher;
@@ -237,6 +238,7 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
             _watcher.Created -= OnWatcherEvent;
             _watcher.Deleted -= OnWatcherEvent;
             _watcher.Renamed -= OnWatcherRenamed;
+            _watcher.Error -= OnWatcherError;
             _watcher.Dispose();
             _watcher = null;
         }
@@ -256,6 +258,12 @@ public sealed class CharacterPackManager : ICharacterPackWatcher, IDisposable
         {
             ScheduleDebouncedReload();
         }
+    }
+
+    // A full event buffer drops every waiting change, so which files changed is unknown: read the pack again.
+    private void OnWatcherError(object sender, ErrorEventArgs e)
+    {
+        ScheduleDebouncedReload();
     }
 
     private static bool IsRelevantPath(string fullPath)

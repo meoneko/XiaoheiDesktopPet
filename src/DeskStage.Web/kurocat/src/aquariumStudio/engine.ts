@@ -11,6 +11,7 @@ import {
   type AquariumDockSide,
   type AquariumTimeTheme,
 } from '../aquariumTypes';
+import { frameGate } from './frameGate';
 
 export type LightMode = AquariumTimeTheme | 'auto';
 interface SceneOptions {
@@ -334,6 +335,7 @@ export function createAquarium3D(opts: SceneOptions) {
   cleanups.push(() => canvas.removeEventListener('webglcontextlost', handleContextLost));
   let phase = 0,
     previous = performance.now();
+  const isDue = frameGate(30);
   const dayLight = new T.Color(0xfff1d5),
     sunsetLight = new T.Color(0xff9757),
     moonLight = new T.Color(0x82cbff);
@@ -341,7 +343,7 @@ export function createAquarium3D(opts: SceneOptions) {
     darkSky = new T.Color(0x8aa9fc);
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
-    if (desktop && !dirty && now - previous < 1000 / 30 - 1) return;
+    if (desktop && !isDue(now, dirty)) return;
     if (themeMode === 'auto' && now >= nextClockCheck) {
       theme = resolveAquariumThemeByClock();
       nextClockCheck = now + 15000;

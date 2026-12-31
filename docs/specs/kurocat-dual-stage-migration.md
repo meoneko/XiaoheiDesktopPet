@@ -201,16 +201,42 @@ Reference machine: Windows 10, Intel UHD 630, 100% scale. Measured values come f
 |---|---|---|---|
 | Typing, any layout | at least 55 FPS | 60 FPS | Open: 32 FPS, every frame the remote display offered |
 | Key received by page to frame drawn, p95 | at most 33 ms (50 ms under Game Guard) | 17 ms (32 ms) | 32 ms at 32 FPS; Game Guard not measured |
-| CPU while typing | at most 60% of one core | 44–51% | Open: 24–33% at 32 FPS |
+| CPU while typing | at most 60% of one core | 44–51% | Open: 24–33% at 32 FPS; 2026-12-31, two physical screens, both cats: 57–58%, see below |
 | CPU asleep, knitting off | at most 5% of one core | 3% | 4% (2–5%) |
 | WebView2 private memory, no activity open | at most 300 MB | 189–221 MB | 180–208 MB |
 | Open Desk Stage | at most 5 s | 3–4 s | 0.7–1.5 s |
 | Release after closing | at most 5 s | 0.5–2.6 s, simple test scene | Up to 0.9 s, from three normal closes |
-| Desk Activity open | at least 30 FPS, at most 60% of one core and 500 MB for WebView2 | Not measured | Not built |
-| After closing an activity | back under the 300 MB above within 10 s | Not measured | Not built |
+| Desk Activity open | at least 30 FPS, at most 60% of one core and 500 MB for WebView2 | Not measured | 2026-12-31: 17–18% and at most 377 MB; 30.7 FPS fishing and cat café; aquarium 16–23 FPS at 32 Hz before its frame limiter was changed, 30 FPS at 59 Hz, see below |
+| After closing an activity | back under the 300 MB above within 10 s | Not measured | 2026-12-31: 229–284 MB at 10 s, 222–264 MB at 60 s; after ten openings 218–238 MB |
 | Desktop Only | No WebView2 process; startup and memory no worse than before this work | Baseline to be recorded in milestone 1 | No WebView2; opens in 0.8 s, 39–49 MB; before: 0.8–1.1 s, 49 MB |
 
-The finished stage was measured over Remote Desktop, whose display ran at 32 Hz even without the pet. Typing was Dual Stage with simulated keys for 5 minutes, both pets counted. The frame rate and typing CPU have to be measured again on the physical screen at 60 Hz.
+The finished stage was measured over Remote Desktop, whose display ran at 32 Hz even without the pet. Typing was Dual Stage with simulated keys for 5 minutes, both pets counted. Those keys went into the page only, so the host and the 2D pet never saw them.
+
+The 2D pet was measured again on 2026-12-31 on two physical screens (2560x1440 and 2048x1152 at 100%, 59 Hz), on the Windows 11 machine of milestone 3: a throwaway build that types inside the host, with a fixed random seed, two runs of 30 seconds each. Before and after are the pet window drawn by the GPU and, in Dual Stage, in software; CPU is the pet and WebView2 together.
+
+| Both screens | Before | After |
+|---|---|---|
+| Both cats, typing | 62–64% | 57–58% |
+| Both cats, at rest | 49–54% | 46–48% |
+| Pet process memory, both cats | 284–325 MB | 109–119 MB |
+
+- The GPU copies every changed area of a transparent window back to memory. With seven 2D cats pinned far apart across both screens, the pet alone took 44–46% of a core at 32–34 FPS, against 27–30% at 59 FPS side by side; in software 38% at 59 FPS. One visual per cat made it worse.
+- Desktop Only keeps the GPU: there the 2D pet reacts to keys, and in four runs across both screens typing took 38–50% in software (32–59 FPS) against 34–40% (59 FPS). Sharper or cheaper sprite scaling was not the cause. On one screen it took 26–32% against 25–26%.
+- Drawing Desktop Only in software as well is open as a choice: less CPU at rest (26–28% against 30–31% across both screens), no frame drop with the pets far apart and about 200 MB less memory, for that typing cost.
+- On one screen with both cats, the totals were not lower: 41–51% before, 46–54% after, the difference in WebView2.
+- Reading raw mouse input with the 3D cat off showed no cost while the mouse moved (15% with it, 16% without, one run of each, mouse movement not recorded).
+
+The activities were measured on 2026-12-31 on a Release build, on the Windows 11 machine of milestone 3 (stronger than the reference machine), again over Remote Desktop at 32 Hz: 100 to 120 seconds each, host input kept from the page, CPU of the pet and WebView2 together.
+
+| Activity | FPS | CPU, one core | WebView2, median / max | 10 s after closing | 60 s after |
+|---|---|---|---|---|---|
+| Fishing, the cat by itself | 30.7 | 17% | 296 / 303 MB | 229 MB | 222 MB |
+| Fishing by hand | 30.7 | 18% | 295 / 309 MB | 232 MB | 229 MB |
+| Aquarium, 12 species | **22–23**, 16 in another run | 18% | 362 / 377 MB | 284 MB | 264 MB |
+| Cat café, brewing | 30.7 | 18% | 284 / 343 MB | 235 MB | 228 MB |
+| Knitting (a setting, not an activity) | 28–29 | 12% | 217 / 267 MB | | |
+
+The tank waited 33 ms after each frame, which skips whole screen refreshes: 16–23 FPS at 32 Hz and, by calculation, 25 at 75 Hz. It now counts from when each frame was due, which a test holds at about 30 from 32 to 165 Hz. On the physical 59 Hz screen the tank drew 30 FPS before and after, at 24–34% of a core and at most 392 MB; ten seconds after closing it held 265–316 MB (one of four runs over 300), and 233–250 MB after sixty. The other frame rates in the table are the ones a 32 Hz display allows.
 
 ## Testing Decisions
 
@@ -243,14 +269,14 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 |---|---|---|
 | 1. Shared core | On `main` | Password fields in Firefox were never tried |
 | 2. AI companion | On `main` for Claude Code and Antigravity | Codex (hooks and MCP entry) is on hold |
-| 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens (73 to 81% of a core in a 5-minute run on Windows 11, above the 60% target; 42 to 49% in a shorter one); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
-| 4. First activities | Started: progress over the Host Bridge and knitting. Fishing, its aquarium and the cat café are built; measuring is left | See below |
+| 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens with a longer run (57 to 58% in 30-second runs on 2026-12-31; 73 to 81% in an earlier 5-minute run is not explained); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
+| 4. First activities | On `main`, tried by hand, measured over Remote Desktop | Frame rates and CPU of the other activities at a physical 60 Hz screen; all of them on the reference machine |
 | 5. Later activities | Not started, no tickets | Its gate |
 
 Milestone 4 still has these gaps in the code:
 
 - Upstream states no source for its fish pictures, so fishing draws its own.
-- The performance targets of an open activity are proposals until a trial has measured them.
+- The performance targets of an open activity are proposals. The trials of 2026-12-31 met CPU and, but for one run of the aquarium ten seconds after closing, memory.
 
 ## Out of Scope
 
