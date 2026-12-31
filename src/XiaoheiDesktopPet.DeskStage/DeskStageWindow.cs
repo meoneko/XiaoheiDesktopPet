@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
@@ -35,6 +36,7 @@ public sealed class DeskStageWindow : IDeskStage
     private DeskPlace? _place;
     private int _zoom = DeskPlacement.FullZoom;
     private DeskLayout _layout;
+    private Size? _activitySize;
     private nint _previousForeground;
     private int _browserProcessId;
     private bool _isCounted;
@@ -80,7 +82,10 @@ public sealed class DeskStageWindow : IDeskStage
             _isCounted = true;
             Interlocked.Increment(ref _openWindows);
             _previousForeground = NativeMethods.GetForegroundWindow();
-            CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(null, _userDataFolder);
+            // An activity is opened from a menu of the host, so its sounds cannot wait for a click in the page.
+            var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+            CoreWebView2Environment environment =
+                await CoreWebView2Environment.CreateAsync(null, _userDataFolder, options);
             if (!_isClosed)
             {
                 await ShowPageAsync(environment);
@@ -103,6 +108,15 @@ public sealed class DeskStageWindow : IDeskStage
         _zoom = zoom;
         _layout = layout;
         ApplyPlace();
+    }
+
+    public void Resize(Size? size)
+    {
+        if (size != _activitySize)
+        {
+            _activitySize = size;
+            ApplyPlace();
+        }
     }
 
     public PointF? ReadPointer()
@@ -256,6 +270,13 @@ public sealed class DeskStageWindow : IDeskStage
 
     private void OnMoved()
     {
+        // The window of an activity does not move, and its place is never the user's.
+        if (_activitySize != null)
+        {
+            ApplyPlace();
+            return;
+        }
+
         _place = DeskPlacement.PlaceOf(_form!.Bounds, DeskMonitors.All());
         // A window dropped over an edge goes back on screen, and that is the place to remember.
         ApplyPlace();
@@ -367,7 +388,14 @@ public sealed class DeskStageWindow : IDeskStage
     {
         e.Cancel = true;
         // While the window is being put in its place, the size for the new scale is already being set.
-        if (!_isPlacing)
+        if (_activitySize != null)
+        {
+            if (!_isPlacing)
+            {
+                ApplyPlace();
+            }
+        }
+        else if (!_isPlacing)
         {
             Size size = DeskPlacement.SizeAt(e.DeviceDpiNew, _zoom, _layout);
             ((Form)sender!).Bounds = new Rectangle(e.SuggestedRectangle.Location, size);
@@ -392,7 +420,14 @@ public sealed class DeskStageWindow : IDeskStage
     private void PutInPlace(Form form)
     {
         _isPlacing = true;
-        form.Bounds = DeskPlacement.Restore(_place, DeskMonitors.All(), _zoom, _layout);
+        IReadOnlyList<DeskMonitor> monitors = DeskMonitors.All();
+        Rectangle bounds = DeskPlacement.Restore(_place, monitors, _zoom, _layout);
+        if (_activitySize is Size activity)
+        {
+            bounds = DeskPlacement.Enlarge(bounds, activity, monitors, _zoom, _layout);
+        }
+
+        form.Bounds = bounds;
         _isPlacing = false;
     }
 

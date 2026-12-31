@@ -1,0 +1,81 @@
+.aquarium {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  user-select: none;
+  font: 12px system-ui, sans-serif;
+}
+
+.aquarium-view {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+}
+
+.aquarium-view canvas,
+.aquarium-labels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.aquarium-view canvas {
+  touch-action: none;
+}
+
+.aquarium-labels {
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.aquarium-labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(7 24 39 / 80%);
+  color: #fff;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.aquarium-note {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 92%);
+  color: #222;
+  text-align: center;
+  pointer-events: none;
+}
+
+.aquarium-card {
+  top: auto;
+  bottom: 8px;
+}
+
+.aquarium [hidden] {
+  display: none !important;
+}
+
+.aquarium-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 92%);
+  color: #222;
+  white-space: nowrap;
+}

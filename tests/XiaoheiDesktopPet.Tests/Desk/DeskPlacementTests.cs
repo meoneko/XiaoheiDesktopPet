@@ -13,6 +13,64 @@ public sealed class DeskPlacementTests
     private static readonly DeskMonitor[] Both = { Main, Scaled };
 
     [Theory]
+    [InlineData(96, 100, 640, 520)]
+    [InlineData(144, 100, 960, 780)]
+    [InlineData(96, 50, 320, 260)]
+    [InlineData(120, 150, 1200, 975)]
+    public void An_activity_window_grows_around_the_middle_of_the_bottom_edge(int dpi, int zoom, int width, int height)
+    {
+        DeskMonitor[] only = { Main with { Dpi = dpi, WorkArea = new Rectangle(0, 0, 3840, 2100) } };
+        var usual = new Rectangle(new Point(1500, 1000), DeskPlacement.SizeAt(dpi, zoom));
+
+        Rectangle grown = DeskPlacement.Enlarge(usual, new Size(640, 520), only, zoom, DeskLayout.Compact65);
+
+        Assert.Equal(new Size(width, height), grown.Size);
+        Assert.Equal(usual.Left + (usual.Width / 2), grown.Left + (grown.Width / 2));
+        Assert.Equal(usual.Bottom, grown.Bottom);
+    }
+
+    [Theory]
+    [InlineData(5000, 5000, 640, 520)]
+    [InlineData(1, 1, 420, 440)]
+    public void The_size_an_activity_asks_for_is_held_between_the_usual_and_the_largest(
+        int asked, int askedHeight, int width, int height)
+    {
+        Rectangle usual = DeskPlacement.Restore(null, Both, 100);
+
+        Rectangle grown = DeskPlacement.Enlarge(usual, new Size(asked, askedHeight), Both, 100, DeskLayout.Compact65);
+
+        Assert.Equal(new Size(width, height), grown.Size);
+    }
+
+    [Theory]
+    [InlineData(0, 40)]
+    [InlineData(1500, 40)]
+    [InlineData(1500, 600)]
+    public void An_activity_window_at_an_edge_stays_inside_the_work_area_and_the_usual_one_returns(int left, int top)
+    {
+        DeskMonitor[] only = { Main };
+        DeskPlace place = DeskPlacement.PlaceOf(new Rectangle(left, top, 420, 440), only);
+        Rectangle usual = DeskPlacement.Restore(place, only, 100);
+
+        Rectangle grown = DeskPlacement.Enlarge(usual, new Size(640, 520), only, 100, DeskLayout.Compact65);
+
+        Assert.True(Main.WorkArea.Contains(grown), grown.ToString());
+        Assert.Equal(usual, DeskPlacement.Restore(place, only, 100));
+    }
+
+    [Fact]
+    public void An_activity_window_too_big_for_its_screen_is_shrunk_to_fit()
+    {
+        DeskMonitor[] only = { Main with { Dpi = 192 } };
+        Rectangle usual = DeskPlacement.Restore(null, only, 150);
+
+        Rectangle grown = DeskPlacement.Enlarge(usual, new Size(640, 520), only, 150, DeskLayout.Compact65);
+
+        Assert.True(Main.WorkArea.Contains(grown), grown.ToString());
+        Assert.Equal(1040, grown.Height);
+    }
+
+    [Theory]
     [InlineData(96, 100, 420, 440)]
     [InlineData(144, 100, 630, 660)]
     [InlineData(120, 100, 525, 550)]

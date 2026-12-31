@@ -26,6 +26,9 @@ public interface IDeskStage
 
     void Place(DeskPlace? place, int zoom, DeskLayout layout);
 
+    // Grows the window for an activity, to a size at 100% zoom and scale; null takes it back.
+    void Resize(Size? size);
+
     // Where the cursor is as fractions of the window, or null while it is outside.
     PointF? ReadPointer();
 

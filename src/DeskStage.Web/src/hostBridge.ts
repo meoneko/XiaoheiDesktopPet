@@ -23,7 +23,13 @@ const LOAD_PROGRESS_TYPE = 'load_progress';
 const SAVE_PROGRESS_TYPE = 'save_progress';
 const PROGRESS_SECTION_TYPE = 'progress_section';
 const SAVE_RESULT_TYPE = 'save_result';
+const OPEN_ACTIVITY_TYPE = 'open_activity';
+const CLOSE_ACTIVITY_TYPE = 'close_activity';
+const ACTIVITY_CHANGED_TYPE = 'activity_changed';
+const REQUEST_RESIZE_TYPE = 'request_resize';
 const MOODS = ['happy', 'love', 'celebrate', 'sad', 'angry', 'surprised', 'sleepy'] as const;
+const CASTS_CHANGED_TYPE = 'casts_changed';
+const SOUND_CHANGED_TYPE = 'sound_changed';
 const ERROR_TYPE = 'bridge_error';
 const MALFORMED_REASON = 'malformed';
 
@@ -72,12 +78,18 @@ export function connectHostBridge(
     onPrivacy(isShielded: boolean): void;
     onGameGuard(isOn: boolean, isCovered: boolean): void;
     onCompanionPose(isTyping: boolean, mood?: Mood): void;
+    onOpenActivity(activity: string): void;
+    onCloseActivity(): void;
+    onCasts(earned: number): void;
+    onSound(effects: number): void;
   },
 ): {
   catPetted(): void;
   menuRequested(): void;
   loadProgress(section: string): void;
   saveProgress(section: string, revision: number, data: SectionData): void;
+  activityChanged(activity: string, open: boolean): void;
+  requestResize(width: number, height: number): void;
 } {
   const send = (type: string, payload: object) => host.postMessage({ version: PROTOCOL_VERSION, type, payload });
 
@@ -129,6 +141,29 @@ export function connectHostBridge(
       } else {
         refuse(MALFORMED_REASON);
       }
+    } else if (type === OPEN_ACTIVITY_TYPE) {
+      const { activity } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof activity === 'string') {
+        handlers.onOpenActivity(activity);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === CLOSE_ACTIVITY_TYPE) {
+      handlers.onCloseActivity();
+    } else if (type === CASTS_CHANGED_TYPE) {
+      const { earned } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof earned === 'number' && Number.isInteger(earned) && earned >= 0) {
+        handlers.onCasts(earned);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === SOUND_CHANGED_TYPE) {
+      const { effects } = (payload ?? {}) as Record<string, unknown>;
+      if (typeof effects === 'number' && effects >= 0 && effects <= 1) {
+        handlers.onSound(effects);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
     } else if (type === PROGRESS_SECTION_TYPE) {
       const progress = toSection(payload);
       if (progress) {
@@ -165,5 +200,7 @@ export function connectHostBridge(
     menuRequested: () => send(MENU_REQUESTED_TYPE, {}),
     loadProgress: (section) => send(LOAD_PROGRESS_TYPE, { section }),
     saveProgress: (section, revision, data) => send(SAVE_PROGRESS_TYPE, { section, revision, data }),
+    activityChanged: (activity, open) => send(ACTIVITY_CHANGED_TYPE, { activity, open }),
+    requestResize: (width, height) => send(REQUEST_RESIZE_TYPE, { width, height }),
   };
 }

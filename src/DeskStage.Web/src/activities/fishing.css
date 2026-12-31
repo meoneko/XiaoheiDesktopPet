@@ -1,0 +1,73 @@
+/* The scene takes no click by itself; its bar, the manual rod and the treat do. */
+#activity > .fishing {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fishing .hidden {
+  display: none !important;
+}
+
+.fishing-hud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The scene places its middle under the boat, and shrinks it in a narrow window. */
+.fishing-bar {
+  transform: translateX(-50%);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  pointer-events: auto;
+}
+
+.fishing-bar-inner,
+.fishing-treat {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  width: max-content;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 92%);
+  color: #222;
+  font: 12px system-ui, sans-serif;
+}
+
+.fishing button,
+.aquarium button {
+  padding: 3px 6px;
+  border: 1px solid #c9c9c9;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.fishing button:disabled,
+.aquarium button:disabled {
+  opacity: 0.45;
+}
+
+/* The whole window, so that the treat follows the pointer everywhere. */
+.fishing-treat {
+  position: absolute;
+  inset: 0;
+  align-items: flex-end;
+  justify-content: center;
+  width: auto;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.fishing-treat > * {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 92%);
+}

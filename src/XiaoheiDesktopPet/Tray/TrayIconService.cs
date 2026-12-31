@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using XiaoheiDesktopPet.Characters;
+using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.Settings;
 using XiaoheiDesktopPet.Theme;
@@ -35,6 +36,8 @@ public sealed class TrayIconService : ITrayIcon
     private readonly Action _exitApp;
     private readonly Action? _openPetStudio;
     private readonly Func<bool>? _isPetVisible;
+    private readonly ActivityArbiter _arbiter;
+    private WinForms.ToolStripMenuItem? _activityItem;
     private readonly List<(WinForms.ToolStripMenuItem Item, Func<PetSettings, bool> IsChosen)> _settingItems = new();
     private readonly List<WinForms.ToolStripItem> _petItems = new();
     private WinForms.ToolStripItem? _lockDeskItem;
@@ -59,8 +62,10 @@ public sealed class TrayIconService : ITrayIcon
         Action toggleVisibility,
         Action exitApp,
         Action? openPetStudio = null,
-        Func<bool>? isPetVisible = null)
+        Func<bool>? isPetVisible = null,
+        ActivityArbiter? arbiter = null)
     {
+        _arbiter = arbiter ?? new ActivityArbiter(settings);
         _world = world;
         _settings = settings;
         _openBubbleMenu = openBubbleMenu;
@@ -199,6 +204,9 @@ public sealed class TrayIconService : ITrayIcon
         ApplyItemPadding(stageModeItem.DropDownItems);
         menu.Items.Add(stageModeItem);
 
+        _activityItem = new WinForms.ToolStripMenuItem(SettingLabels.ActivityMenu) { Tag = IconSpark };
+        menu.Items.Add(_activityItem);
+
         menu.Items.Add(new WinForms.ToolStripSeparator());
 
         WinForms.ToolStripMenuItem shieldItem = SettingItem(
@@ -284,6 +292,12 @@ public sealed class TrayIconService : ITrayIcon
         }
 
         RebuildSkinsSubMenu();
+        if (_activityItem != null)
+        {
+            _activityItem.Enabled = !settings.AntiCheatSafeMode;
+            DeskMenu.FillActivities(_activityItem, _arbiter, RunUi);
+            ApplyItemPadding(_activityItem.DropDownItems);
+        }
     }
 
     private void RebuildSkinsSubMenu()

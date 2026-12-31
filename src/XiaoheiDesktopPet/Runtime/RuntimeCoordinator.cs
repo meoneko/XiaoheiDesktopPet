@@ -43,6 +43,7 @@ public sealed class RuntimeCoordinator
     public ProgressStore Progress { get; }
     public TypingProgress Typing { get; }
     public ActivityProgress Activities { get; }
+    public ActivityArbiter Arbiter { get; }
     public StageMode StageMode => Settings.Current.StageMode;
     public InputLevel InputLevel => _input.Level;
     public bool IsStageVisible => Desktop is { IsVisible: true };
@@ -73,17 +74,20 @@ public sealed class RuntimeCoordinator
         Func<IDeskStage>? createDeskStage = null,
         IMouseInput? mouse = null,
         Func<RuntimeCoordinator, ICompanionOverlay?>? createOverlay = null,
-        PetStudioLauncher? studioLauncher = null)
+        PetStudioLauncher? studioLauncher = null,
+        ActivityArbiter? arbiter = null)
     {
+        Arbiter = arbiter ?? new ActivityArbiter(settings);
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread, mouse);
         _guard = new GameGuard(
             foreground, () => settings.Current.GameGuard, () => _stages!.Desk, () => _companionStages!.Overlay);
-        Activities = new ActivityProgress(progress);
+        Typing = new TypingProgress(progress, time);
+        Activities = new ActivityProgress(progress, Typing);
         Activities.UnlocksChanged += OnUnlocksChanged;
         _stages = new StageSwitch(
             settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), () => World!.CurrentSkin,
             postToUiThread, RefreshGuard, (message, link) => _trayIcon?.ShowNotice(message, link),
-            () => World!.Sound.PlayPoke(), bridge => new DeskInput(_input, _guard, bridge), Activities);
+            () => World!.Sound.PlayPoke(), bridge => new DeskInput(_input, _guard, bridge), Activities, Arbiter);
         _clock = clock;
         Companion = new CompanionHub(
             settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, () => _companionStages!.IsHidden())
@@ -99,7 +103,6 @@ public sealed class RuntimeCoordinator
 
         Settings = settings;
         Progress = progress;
-        Typing = new TypingProgress(progress, time);
         World = new PetWorld(skins, settings.Current.MiniCount)
         {
             CurrentSkinIndex = SkinIndexOf(skins, settings.Current.SkinId),
@@ -107,11 +110,12 @@ public sealed class RuntimeCoordinator
         };
         World.Sound.Apply(settings.Current);
         _companionStages = new CompanionStages(
-            Companion, _stages, _guard, World, settings, () => createOverlay?.Invoke(this));
+            Companion, _stages, _guard, World, settings, Arbiter, () => createOverlay?.Invoke(this));
         Companion.Sessions.Entered += new CompanionChimes(sound, () => settings.Current.CompanionFinishedChime).Hear;
         _input.ShieldChanged += OnShieldChanged;
         _input.ForegroundChanged += RefreshGuard;
         _input.KeyTyped += OnKeyTyped;
+        _input.MouseSeen += OnMouseSeen;
         _input.Refresh();
         // Subscribed before any stage or menu, so they redraw from an already updated world.
         settings.Changed += OnSettingsChanged;
@@ -344,6 +348,14 @@ public sealed class RuntimeCoordinator
     {
         Typing.CountKey();
         World.OnGlobalKeyPressed(isDeskTyping: StageMode == StageMode.DualStage);
+    }
+
+    private void OnMouseSeen(MouseStroke stroke)
+    {
+        if ((stroke.Button != null) && stroke.IsDown)
+        {
+            Typing.CountCastInput();
+        }
     }
 
     private void OnUnlocksChanged(IReadOnlyList<WardrobeItem> earned)

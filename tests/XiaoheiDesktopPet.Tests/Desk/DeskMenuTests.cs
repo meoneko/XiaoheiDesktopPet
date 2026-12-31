@@ -24,7 +24,8 @@ public sealed class DeskMenuTests : IDisposable
     public DeskMenuTests()
     {
         _settings = new SettingsStore(_dataRoot.Path, new ManualDebounceScheduler());
-        _menu = new DeskMenu(_settings, () => Skins, action => action(), () => _wardrobeOpenings++);
+        _menu = new DeskMenu(_settings, () => Skins, action => action(), () => _wardrobeOpenings++,
+            new ActivityArbiter(_settings));
     }
 
     public void Dispose()
@@ -34,14 +35,18 @@ public sealed class DeskMenuTests : IDisposable
     }
 
     [Fact]
-    public void The_menu_offers_lock_skin_wardrobe_and_close_each_with_a_label_and_an_icon()
+    public void The_menu_offers_lock_skin_wardrobe_activities_and_close_each_with_a_label_and_an_icon()
     {
         StaThread.Run(() =>
         {
             WinForms.ToolStripMenuItem[] items = Items(_menu.Build());
 
             Assert.Equal(
-                new[] { SettingLabels.LockDesk, SettingLabels.Skin, SettingLabels.OpenWardrobe, SettingLabels.CloseDesk },
+                new[]
+                {
+                    SettingLabels.LockDesk, SettingLabels.Skin, SettingLabels.OpenWardrobe, SettingLabels.ActivityMenu,
+                    SettingLabels.CloseDesk
+                },
                 items.Select(item => item.Text));
             Assert.All(items, item => Assert.NotNull(item.Image));
             Assert.Equal(DeskShortcut.Keys, items[0].ShortcutKeyDisplayString);
@@ -60,7 +65,7 @@ public sealed class DeskMenuTests : IDisposable
             Assert.Equal(new[] { true, false }, skins.Select(item => item.Checked));
             skins[1].PerformClick();
             Items(_menu.Build())[2].PerformClick();
-            Items(_menu.Build())[3].PerformClick();
+            Items(_menu.Build())[4].PerformClick();
         });
 
         Assert.Equal(1, _wardrobeOpenings);

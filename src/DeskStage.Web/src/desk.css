@@ -11,6 +11,17 @@ body.draggable {
   app-region: drag;
 }
 
+/* Only what an activity puts in it takes a click. */
+#activity {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#activity > * {
+  pointer-events: auto;
+}
+
 #stage,
 #stage canvas {
   display: block;

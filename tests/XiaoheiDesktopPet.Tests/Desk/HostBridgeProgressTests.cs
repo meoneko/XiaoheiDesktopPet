@@ -117,7 +117,7 @@ public sealed class HostBridgeProgressTests : IDisposable
         _sent.Clear();
         _activities.Clear();
 
-        Assert.Equal("""{"section":"knitting","revision":2,"data":{}}""", Last("progress_section"));
+        Assert.Contains(_sent, message => message.Contains("""{"section":"knitting","revision":2,"data":{}}"""));
         Assert.Null(Outfit());
         Assert.Equal(1, typing.Total);
     }

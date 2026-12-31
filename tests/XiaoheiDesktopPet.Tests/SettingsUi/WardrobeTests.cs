@@ -57,7 +57,7 @@ public sealed class WardrobeTests : IDisposable
 
     [Theory]
     [InlineData("santa-hat")]
-    [InlineData("fishing-crown")]
+    [InlineData("gold-crown")]
     [InlineData("top-hat")]
     [InlineData("round-glasses")]
     [InlineData("straw-hat")]
@@ -98,7 +98,8 @@ public sealed class WardrobeTests : IDisposable
                 new[]
                 {
                     "Mũ len Giáng sinh - Đan len để mở",
-                    "Vương miện ngư ông - Sắp có",
+                    "Vương miện vàng - Câu cá để mở",
+                    "Vương miện kim cương - Câu cá để mở",
                     "Khăn len đỏ - Đan xong mũ rồi đan tiếp để mở"
                 },
                 buttons.Where(button => !button.IsEnabled).Select(Text));

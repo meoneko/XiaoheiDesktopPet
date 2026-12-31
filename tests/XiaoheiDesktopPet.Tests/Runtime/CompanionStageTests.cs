@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using XiaoheiDesktopPet.Companion;
+using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.Runtime;
 using XiaoheiDesktopPet.Settings;
@@ -158,6 +159,24 @@ public sealed class CompanionStageTests : IDisposable
         Assert.True(Coordinator.World.IsEyeCovered);
         Assert.Equal(CompanionCueOutcome.Hidden, await Show(new CompanionCue(CompanionMood.Love, null)));
         Assert.Equal(new[] { """{"typing":true}""", """{"typing":false}""" }, Poses());
+    }
+
+    [Fact]
+    public async Task While_an_activity_is_open_the_3D_cat_acts_out_no_session()
+    {
+        Start(StageMode.DeskOnly, hasServer: true);
+        Coordinator.Arbiter.Choose(ActivityArbiter.Fishing);
+        Report(CompanionState.Coding);
+        _clock.Tick(0.1);
+        await Show(new CompanionCue(CompanionMood.Love, null));
+        _clock.Tick(0.1);
+        Assert.Empty(Poses());
+        Assert.True(_overlay.IsShown);
+
+        Coordinator.Arbiter.Close();
+        _clock.Tick(0.1);
+
+        Assert.Equal(new[] { """{"typing":true}""" }, Poses());
     }
 
     [Theory]

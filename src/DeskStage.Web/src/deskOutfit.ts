@@ -10,13 +10,14 @@ export function toLoadout(outfit: unknown): AccessoryLoadout {
   return { headTop: toItem(head), face: toItem(face), neck: toItem(neck), headset: headset === 'headphones' };
 }
 
-// The engine draws these two itself, not the wardrobe.
+// The engine draws these and the crowns itself, not the wardrobe.
 const HAT = 'santa-hat';
 const SCARF = 'christmas-scarf';
+const CROWNS: Record<string, 'gold' | 'diamond'> = { 'gold-crown': 'gold', 'diamond-crown': 'diamond' };
 const CELEBRATION_MS = 10_000;
 
 export function createDresser(
-  engine: Pick<KuroCatEngine3D, 'setSantaHatVisible' | 'setChristmasScarfVisible' | 'setCollar'>,
+  engine: Pick<KuroCatEngine3D, 'setSantaHatVisible' | 'setChristmasScarfVisible' | 'setCollar' | 'setCrownVisible'>,
   wardrobe: Pick<AccessoryStage3D, 'apply'>,
 ) {
   let loadout = toLoadout(undefined);
@@ -30,9 +31,11 @@ export function createDresser(
     // Showing one also marks it unlocked in the engine, so only the host's outfit or an unlock may ask.
     engine.setSantaHatVisible(hasHat, false);
     engine.setChristmasScarfVisible(hasScarf, false);
+    const crown = hasHat ? undefined : CROWNS[loadout.headTop ?? ''];
+    engine.setCrownVisible(crown !== undefined, crown);
     wardrobe.apply({
       ...loadout,
-      headTop: hasHat ? null : loadout.headTop,
+      headTop: hasHat || crown ? null : loadout.headTop,
       neck: hasScarf ? null : loadout.neck,
     });
     // The wardrobe takes the collar off; the bell stays unless something else is worn at the neck.

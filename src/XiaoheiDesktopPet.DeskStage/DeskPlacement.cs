@@ -11,6 +11,8 @@ public static class DeskPlacement
     public const int MaxZoom = 200;
     public const int FullZoom = 100;
     private const int DotsPerInchAtFullSize = 96;
+    // The largest an activity may ask for, at 100% zoom and scale.
+    private static readonly Size LargestActivity = new(640, 520);
 
     public static Size SizeAt(int dpi, int zoom = FullZoom, DeskLayout layout = DeskLayout.Compact65)
     {
@@ -36,6 +38,25 @@ public static class DeskPlacement
         // The default corner is held to the pixel: rounding must not leave a sliver on a monitor next to it.
         bool isAsLeft = (place != null) && IsCovered(window, monitors);
         return isAsLeft ? window : PushInside(window, Nearest(window, monitors).WorkArea);
+    }
+
+    // The window of an activity, grown around the middle of the bottom edge of the usual one. The page asks
+    // for a size; it is held between the usual size and the largest, and shrunk to fit a small screen.
+    public static Rectangle Enlarge(
+        Rectangle window, Size wanted, IReadOnlyList<DeskMonitor> monitors, int zoom, DeskLayout layout)
+    {
+        Size usual = FullSizeOf(layout);
+        int percent = Math.Clamp(zoom, MinZoom, MaxZoom);
+        DeskMonitor monitor = Nearest(window, monitors);
+        double width = Math.Clamp(wanted.Width, usual.Width, LargestActivity.Width) * percent / 100.0;
+        double height = Math.Clamp(wanted.Height, usual.Height, LargestActivity.Height) * percent / 100.0;
+        var size = new Size(Scale(width, monitor.Dpi), Scale(height, monitor.Dpi));
+        double fit = Math.Min(1, Math.Min(
+            (double)monitor.WorkArea.Width / size.Width, (double)monitor.WorkArea.Height / size.Height));
+        size = new Size((int)(size.Width * fit), (int)(size.Height * fit));
+        var grown = new Rectangle(
+            new Point(window.Left + (window.Width / 2) - (size.Width / 2), window.Bottom - size.Height), size);
+        return IsCovered(grown, monitors) ? grown : PushInside(grown, Nearest(grown, monitors).WorkArea);
     }
 
     public static DeskPlace PlaceOf(Rectangle window, IReadOnlyList<DeskMonitor> monitors)

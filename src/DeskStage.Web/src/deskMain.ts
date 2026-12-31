@@ -5,9 +5,11 @@ import { resolveKeyByVk, type KeyboardLayoutId } from '../kurocat/src/keyboardLa
 import { AccessoryStage3D } from '../kurocat/src/wardrobeAccessories';
 import { hitZone } from './deskHitTest';
 import { connectHostBridge } from './hostBridge';
+import { createActivities } from './deskActivities';
 import { createDeskInput } from './deskInput';
 import { createKnitting } from './deskKnitting';
 import { createDresser } from './deskOutfit';
+import type { FishingDesk } from './fishingState';
 import { createProgressSection } from './progressSection';
 
 declare global {
@@ -26,11 +28,21 @@ engine.setKeyboardConfig(layout, 'cat');
 // Knitting keeps the cat awake, at many times the CPU of a sleeping one, so it waits for the setting.
 engine.setKnittingEnabled(false);
 const KNITTING = 'knitting';
+const FISHING = 'fishing';
 addEventListener('resize', () => engine.resize());
 
 const dresser = createDresser(engine, new AccessoryStage3D(engine));
 let isShown = false;
 let isCovered = false;
+let isEngineHeld = false;
+// Draws unless a fullscreen app covers the window or an activity draws in place of the desk.
+const runEngine = () => {
+  if (isCovered || isEngineHeld) {
+    engine.stop();
+  } else if (isShown) {
+    engine.start();
+  }
+};
 const input = createDeskInput(engine, (vk) => resolveKeyByVk(vk, layout) !== null);
 // About four strokes a second.
 setInterval(input.tick, 120);
@@ -44,17 +56,34 @@ const playMood = {
   surprised: () => engine.triggerCuriousDemo(),
   sleepy: () => engine.triggerYawnDemo(),
 };
-const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
+const activityRoot = document.querySelector<HTMLElement>('#activity')!;
+let isKnittingWanted = false;
+let isBusy = false;
+let effectsGain = 0;
+let headItem: string | null = null;
+// Knitting and an activity never run together.
+const applyKnitting = () => engine.setKnittingEnabled(isKnittingWanted && !isBusy);
+const zoneAt = (x: number, y: number) => {
+  // What an activity draws counts as solid, or its clicks would pass through the window.
+  if (activityRoot.contains(document.elementFromPoint(x * innerWidth, y * innerHeight))) {
+    return 'cat';
+  }
+  return isShown ? hitZone(engine.hitTargets, x, y) : 'none';
+};
 
 const bridge = connectHostBridge(window.chrome.webview, {
   onProgress(section, revision, data) {
     if (section === KNITTING) {
       knittingSection.received(revision, data);
+    } else if (section === FISHING) {
+      fishingSection.received(revision, data);
     }
   },
   onSaved(section, revision, data, isSaved) {
     if (section === KNITTING) {
       knittingSection.saved(revision, data, isSaved);
+    } else if (section === FISHING) {
+      fishingSection.saved(revision, data, isSaved);
     }
   },
   onSettings({ cat, loadout, keyboard, knitting: isKnittingOn }) {
@@ -65,13 +94,14 @@ const bridge = connectHostBridge(window.chrome.webview, {
     }
     engine.setCatSkin(cat);
     dresser.wear(loadout);
-    engine.setKnittingEnabled(isKnittingOn);
+    headItem = loadout.headTop;
+    fishingDesk.listener?.outfit();
+    isKnittingWanted = isKnittingOn;
+    applyKnitting();
     engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
     engine.resize();
-    if (!isCovered) {
-      engine.start();
-    }
     isShown = true;
+    runEngine();
   },
   onInput: input.apply,
   onInputReset: input.reset,
@@ -89,20 +119,67 @@ const bridge = connectHostBridge(window.chrome.webview, {
   onGameGuard(isOn, covered) {
     // 0 leaves the frame rate to the engine.
     engine.setFpsCap(isOn ? 30 : 0);
+    activities.setPaused(isOn);
     isCovered = covered;
-    if (covered) {
-      engine.stop();
-    } else if (isShown) {
-      engine.start();
-    }
+    runEngine();
   },
   onHitTest(x, y) {
     const zone = zoneAt(x, y);
     // A drag region moves the window and gets no click, so it is one only while the cursor is over the desk.
-    document.body.classList.toggle('draggable', zone === 'desk');
+    // The window of an activity does not move.
+    document.body.classList.toggle('draggable', (zone === 'desk') && !isBusy);
     return zone;
   },
+  onOpenActivity: (id) => activities.open(id),
+  onCloseActivity: () => activities.close(),
+  onCasts: (earned) => fishingDesk.listener?.casts(earned),
+  onSound(effects) {
+    effectsGain = effects;
+    fishingDesk.listener?.sound();
+  },
 });
+
+const fishingSection = createProgressSection(
+  {
+    load: () => bridge.loadProgress(FISHING),
+    save: (revision, data) => bridge.saveProgress(FISHING, revision, data),
+  },
+  (data) => fishingDesk.listener?.progress(data),
+);
+const fishingDesk: FishingDesk = {
+  engine,
+  load: fishingSection.load,
+  save: fishingSection.save,
+  sound: () => effectsGain,
+  headItem: () => headItem,
+  holdEngine(isHeld) {
+    isEngineHeld = isHeld;
+    canvas.style.visibility = isHeld ? 'hidden' : '';
+    runEngine();
+  },
+  exit() {
+    activities.close();
+    bridge.activityChanged(FISHING, false);
+  },
+};
+
+const activities = createActivities(
+  {
+    fishing: async () => {
+      const { size, open } = await import('./activities/fishing');
+      return { size, open: (container) => open(container, fishingDesk) };
+    },
+  },
+  activityRoot,
+  bridge,
+  (busy) => {
+    isBusy = busy;
+    if (busy) {
+      document.body.classList.remove('draggable');
+    }
+    applyKnitting();
+  },
+);
 
 const knitting = createKnitting(engine, (data) => knittingSection.save(data), dresser.celebrate);
 const knittingSection = createProgressSection(

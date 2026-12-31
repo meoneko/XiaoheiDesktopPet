@@ -112,7 +112,7 @@ public sealed class TypingProgressTests : IDisposable
         }
 
         Assert.Equal(
-            """{"schemaVersion":1,"typing":{"revision":1,"total":3,"days":{"2026-03-10":2,"2026-03-11":1}}}""",
+            """{"schemaVersion":1,"typing":{"revision":1,"total":3,"days":{"2026-03-10":2,"2026-03-11":1},"castInputs":3}}""",
             JsonNode.Parse(File.ReadAllText(ProgressPath))?.ToJsonString());
     }
 
@@ -225,6 +225,46 @@ public sealed class TypingProgressTests : IDisposable
         }
 
         Assert.Equal("7", OpenStore().Read("typing").Data["casts"]?.ToJsonString());
+    }
+
+    [Fact]
+    public void Every_500_keys_or_buttons_earn_one_cast_and_only_keys_are_shown_as_typing()
+    {
+        using (ProgressStore store = OpenStore())
+        {
+            TypingProgress typing = Open(store);
+            int changes = 0;
+            typing.CastsChanged += () => changes++;
+            Type(typing, 300);
+            foreach (int _ in Enumerable.Range(0, 199))
+            {
+                typing.CountCastInput();
+            }
+
+            Assert.Equal(5, typing.CastsEarned);
+
+            typing.CountCastInput();
+
+            Assert.Equal(6, typing.CastsEarned);
+            Assert.Equal(1, changes);
+            Assert.Equal(300, typing.Total);
+            typing.Save();
+        }
+
+        Assert.Equal(6, Open(OpenStore()).CastsEarned);
+    }
+
+    [Fact]
+    public void Resetting_the_counts_leaves_the_casts_and_keys_of_an_older_version_earn_none()
+    {
+        WriteTyping("\"total\": 100000");
+        TypingProgress typing = Open(OpenStore());
+        Assert.Equal(5, typing.CastsEarned);
+
+        Type(typing, 500);
+        typing.Reset();
+
+        Assert.Equal(6, typing.CastsEarned);
     }
 
     private void WriteTyping(string properties)

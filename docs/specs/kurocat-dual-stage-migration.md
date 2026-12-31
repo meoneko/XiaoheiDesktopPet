@@ -122,7 +122,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 - **Startup**: The last Stage Mode is restored. The Desktop Stage appears first when it is part of that mode, and the Desk Stage loads after it. New users start in Desktop Only.
 - **WebView2 lifecycle**: A missing runtime keeps Desktop Only running and shows the guidance message. After a browser or render process crash the stage is recreated once; a second crash within a minute returns to Desktop Only with a message. Disposal waits for `BrowserProcessExited` with a timeout.
 - **Web security**: Local assets are served through a virtual host. The page may not navigate or open windows outside it, and the host accepts bridge messages only from that origin. Content Security Policy: `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'`.
-- **Sound**: The page is silent except inside an open Desk Activity, whose sounds upstream generates in code, with no sound file. The page plays those at the volume and mute of the effects channel. The C# core plays every other Desk Stage sound, typing included, so nothing is heard twice.
+- **Sound**: The page is silent except inside an open Desk Activity, whose sounds upstream generates in code, with no sound file. The page plays those at the volume and mute of the effects channel, which the host sends with `sound_changed`, and starts them without a click. The C# core plays every other Desk Stage sound, typing included, so nothing is heard twice.
 - **Wardrobe**: Four slots (head, face, neck, headset), one item each, remembered per cat in the Settings Store. Items keep their upstream colors. Items earned by knitting or fishing are shown dimmed with how to earn them, or "Sắp có" while that activity is not built.
 - **Companion Sessions**: While the Desk Stage is open, the session stack, notes, and moods move to it, and return to the Desktop Stage when it closes. The existing native views draw the stack and notes in a small click-through window that follows the Desk Stage, so their look exists once. The page receives only the pose. The cat types along while an agent is coding, and the user's own keys take priority.
 - **Vendored engine (ADR-0008)**: KuroCat is vendored as one cluster at commit `b83b31b`, with a listed patch set: remove GLB skin import (the only Tauri import in the core cluster), BigFish, Naiwa, hard-coded emoji, and `localStorage` use; add Vietnamese strings.
@@ -136,21 +136,22 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
   | Direction | Messages |
   |---|---|
   | Page to host | `desk_ready`, `load_progress`, `save_progress`, `request_resize`, `activity_changed`, `hit_test_result`, `cat_petted`, `menu_requested`, `bridge_error` |
-  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `close_activity`, `bridge_error` |
+  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `open_activity`, `close_activity`, `casts_changed`, `sound_changed`, `bridge_error` |
 
-`load_progress`, `save_progress`, `progress_section`, and `save_result` carry the sections the page owns; `progress_section` is also sent unasked when the user clears them. `request_resize`, `activity_changed`, and `close_activity` come with the first activity that opens, fishing, and until then both sides answer them with `bridge_error`.
+`load_progress`, `save_progress`, `progress_section`, and `save_result` carry the sections the page owns; `progress_section` is also sent unasked when the user clears them. `open_activity` (`activity`) and `close_activity` carry the choice made in a menu. The page answers with `activity_changed` (`activity`, `open`) once the chunk is open, or with `open` false when it could not open it, and then asks for its size with `request_resize` (`width`, `height`, in pixels at 100% zoom and scale). The host accepts a size only for an activity the page reported open, and holds it between the size of the keyboard layout and 640x520. The page hears of Game Guard through `game_guard_changed`, and pauses the activity while it is on. `casts_changed` (`earned`) and `sound_changed` (`effects`, 0 to 1) answer the load of the `fishing` section and follow every change.
 
 - **`input_event`** covers key down/up, mouse button down/up, wheel, and pointer move. Pointer positions are absolute and normalized to the monitor, not deltas.
 
 ### Desk Activities
 
 - **Lazy loading**: Each activity is its own chunk loaded when opened. One arbiter allows a single active activity and resizes the window to fit.
-- **Opening and closing**: "Hoạt động" in the right-click menu of the 3D cat and in the tray menu opens and closes them. Chosen from the tray while the Desk Stage is off, it turns the stage on. Knitting is a switch in Settings, not an entry there.
+- **Opening and closing**: "Hoạt động" in the right-click menu of the 3D cat and in the tray menu opens and closes them. Choosing another closes the first. A change of zoom or keyboard layout, a page reload or crash, and turning the stage off close the open one. While one is open the window cannot be dragged, and the cat does not knit. Chosen from the tray while the Desk Stage is off, it turns the stage on. Knitting is a switch in Settings, not an entry there.
 - **Window size**: Each activity has its own size, at most about 640x520 at 100% zoom, and follows the chosen zoom. The window grows around the middle of its bottom edge, stays inside the work areas, and returns to where it was when the activity closes. The exact sizes come from a trial the user has seen.
 - **While the user does something else**: An activity stays open while the user types elsewhere, and while the stage is locked it runs on without taking clicks. A fullscreen app in front pauses it, and no cast is lost.
 - **Companion Sessions**: The cat acts out no session while an activity is open. The overlay and the alerts are as before.
 - **Clearing**: "Xóa tiến trình hoạt động" in Settings, after a confirmation, empties every activity section and so locks earned items again. "Đặt lại số đếm" resets only the typing counts and leaves casts, fish and earned items alone.
-- **Fishing + aquarium**: The host owns casts earned from typing; the fishing section owns casts spent. The aquarium, a separate window upstream, opens inside the Desk Stage in place of the fishing scene. Only the 3D tank is bundled. The cat fishes by itself unless the user takes the rod.
+- **Fishing + aquarium**: The host owns casts earned from typing; the fishing section owns casts spent. The aquarium, a separate window upstream, opens inside the Desk Stage in place of the fishing scene. Only the 3D tank is bundled. The cat fishes by itself unless the user takes the rod. "Bể cá" in the fishing bar opens the tank and "Về câu cá" goes back; on the way in the cast on the line is given back, and the desk is not drawn while the tank is shown.
+- **Aquarium**: The tank holds one fish for each of the 12 tank species ever caught, derived from the catch counts, so it has no section of its own. Upstream's rule applies: a fish of the tank gives no treat when caught (the drumstick still does), and every duplicate can be traded for the treats of its species. The `fishing` section holds `traded`, the duplicates already traded per species, saved in one step with the treats; the catches never go down, so crowns and their casts stay. The quality star of a fish is not stored, so upstream's extra treat for a three-star fish is not given.
 - **Casts**: A key counts as it does for the typing count, so Anonymous Typing earns and the Privacy Shield does not. A mouse button counts under the same rule; the wheel does not. Inputs count while the Desk Stage is off. A new player starts with 5 casts, and keys typed before milestone 4 earn none.
 - **Catches**: The 15 solo catches at upstream's odds, including the gold crown (1%) and the diamond crown (0.2%), each a wardrobe item. The 10 catches of online co-op fishing are left out.
 - **Cat café**: Each key typed while it is open speeds up the brew, also at Anonymous Typing and never behind the Privacy Shield. Names and notes of the drinks are in Vietnamese without emoji.
@@ -186,7 +187,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 
 - **Location**: `Data/` beside the executable, falling back to `%LocalAppData%\XiaoheiDesktopPet\`. The WebView2 user data folder is set explicitly under the same root.
 - **Files**: Versioned JSON, written to a temporary file and swapped in atomically, with one `.bak`. An unreadable file is set aside and the backup is loaded, with a notice to the user. A file from a newer app version is left untouched and the app runs without saving.
-- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and, with fishing, casts earned) belongs to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving, and refuses a bad save the same way. `typing` and `knitting` are in use; the others come with their activities.
+- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and, with fishing, casts earned) belongs to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving, and refuses a bad save the same way. `typing`, `fishing` and `knitting` are in use; `piano` and `cafe` come with their activities, and `aquarium` is not used.
 
 ### Visual system
 
@@ -243,15 +244,12 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 | 1. Shared core | On `main` | Password fields in Firefox were never tried |
 | 2. AI companion | On `main` for Claude Code and Antigravity | Codex (hooks and MCP entry) is on hold |
 | 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens (73 to 81% of a core in a 5-minute run on Windows 11, above the 60% target; 42 to 49% in a shorter one); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
-| 4. First activities | Started: progress over the Host Bridge and knitting. Then fishing with aquarium, then the cat café, one pull request each | See below |
+| 4. First activities | Started: progress over the Host Bridge and knitting. Fishing and its aquarium are built; then the cat café | See below |
 | 5. Later activities | Not started, no tickets | Its gate |
 
 Milestone 4 still has these gaps in the code:
 
-- The Host Bridge has none of the messages for window size and activities.
-- Casts earned are not counted. Only key presses are; story 16 also counts mouse input.
-- The window has one fixed size per keyboard layout, so it cannot grow for an activity.
-- The fishing modules are stubs in the vendored cluster, and the café and aquarium are not vendored. They must come from the same commit, `b83b31b`.
+- The café is not vendored. It must come from the same commit, `b83b31b`. Upstream states no source for its fish pictures, so fishing draws its own.
 - The performance targets of an open activity are proposals until a trial has measured them.
 
 ## Out of Scope

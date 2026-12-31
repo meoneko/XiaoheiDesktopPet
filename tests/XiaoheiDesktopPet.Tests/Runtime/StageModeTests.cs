@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using XiaoheiDesktopPet.Desk;
 using XiaoheiDesktopPet.DeskStage;
+using XiaoheiDesktopPet.Platform;
 using XiaoheiDesktopPet.Runtime;
 using XiaoheiDesktopPet.Settings;
 using Xunit;
@@ -433,6 +435,59 @@ public sealed class StageModeTests : IDisposable
     {
         _time.Advance(TimeSpan.FromMilliseconds(30));
         TickFrames(1);
+    }
+
+    [Fact]
+    public void An_activity_chosen_with_the_stage_off_opens_once_the_page_is_ready()
+    {
+        RuntimeCoordinator coordinator = Start();
+
+        coordinator.Arbiter.Choose(ActivityArbiter.Fishing);
+        RunUiQueue();
+        Assert.Equal(StageMode.DualStage, coordinator.StageMode);
+        Desk.FinishOpening();
+
+        Assert.Contains(Desk.Posted, json => json.Contains("open_activity"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_crash_or_the_stage_going_off_ends_the_activity(bool isCrash)
+    {
+        RuntimeCoordinator coordinator = Start();
+        Choose(coordinator, StageMode.DualStage);
+        Desk.FinishOpening();
+        coordinator.Arbiter.Choose(ActivityArbiter.Fishing);
+
+        if (isCrash)
+        {
+            Crash();
+        }
+        else
+        {
+            Choose(coordinator, StageMode.DesktopOnly);
+        }
+
+        Assert.Null(coordinator.Arbiter.Chosen);
+    }
+
+    [Fact]
+    public void A_fullscreen_app_pauses_the_page_without_closing_the_activity()
+    {
+        RuntimeCoordinator coordinator = Start();
+        Choose(coordinator, StageMode.DeskOnly);
+        Desk.FinishOpening();
+        coordinator.Arbiter.Choose(ActivityArbiter.Fishing);
+        var monitor = new System.Windows.Rect(0, 0, 1920, 1080);
+        nint game = _foreground.Open("game");
+        _foreground.Resize(game, new WindowShape(monitor, monitor, "Game", false, false, false, false));
+
+        _foreground.BringToFront(game);
+        TickFrames(10);
+
+        Assert.Contains(Desk.Posted, json => json.Contains("game_guard_changed") && json.Contains("\"on\":true"));
+        Assert.Equal(ActivityArbiter.Fishing, coordinator.Arbiter.Chosen);
     }
 
     private RuntimeCoordinator Start()

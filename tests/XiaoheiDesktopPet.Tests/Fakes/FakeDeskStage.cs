@@ -44,6 +44,11 @@ internal sealed class FakeDeskStage : IDeskStage
         Layout = layout;
     }
 
+    // Every size asked for, null for the usual one.
+    public List<Size?> Sizes { get; } = new();
+
+    public void Resize(Size? size) => Sizes.Add(size);
+
     public PointF? ReadPointer() => Pointer;
 
     public void SetClickThrough(bool isClickThrough) => IsClickThrough = isClickThrough;

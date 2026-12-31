@@ -69,7 +69,7 @@ describe('knitting', () => {
 
 describe('dresser', () => {
   function dresser() {
-    const worn = { hat: false, scarf: false, loadout: toLoadout(undefined), collar: '' };
+    const worn = { hat: false, scarf: false, loadout: toLoadout(undefined), collar: '', crown: '' };
     const created = createDresser(
       {
         setSantaHatVisible: (visible) => {
@@ -77,6 +77,9 @@ describe('dresser', () => {
         },
         setChristmasScarfVisible: (visible) => {
           worn.scarf = visible;
+        },
+        setCrownVisible: (visible, variant) => {
+          worn.crown = visible ? variant! : '';
         },
         setCollar: (id) => {
           worn.collar = id;
@@ -96,7 +99,21 @@ describe('dresser', () => {
 
     wear(toLoadout({ head: 'santa-hat', neck: 'christmas-scarf' }));
 
-    expect(worn).toEqual({ hat: true, scarf: true, loadout: toLoadout(undefined), collar: 'none' });
+    expect(worn).toEqual({ hat: true, scarf: true, loadout: toLoadout(undefined), collar: 'none', crown: '' });
+  });
+
+  it('lets the engine draw a crown, under a knitted hat just earned only when that is gone', () => {
+    const { wear, celebrate, worn } = dresser();
+
+    wear(toLoadout({ head: 'diamond-crown' }));
+    expect(worn).toMatchObject({ crown: 'diamond', loadout: { headTop: null } });
+    celebrate('hat');
+    wear(toLoadout({ head: 'diamond-crown' }));
+    expect(worn).toMatchObject({ hat: true, crown: '' });
+    vi.advanceTimersByTime(10_000);
+    expect(worn).toMatchObject({ hat: false, crown: 'diamond' });
+    wear(toLoadout({ head: 'gold-crown' }));
+    expect(worn.crown).toBe('gold');
   });
 
   it('goes back to the outfit after showing an item just earned', () => {

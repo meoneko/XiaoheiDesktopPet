@@ -5,6 +5,7 @@ using XiaoheiDesktopPet.Companion;
 using XiaoheiDesktopPet.DeskStage;
 using XiaoheiDesktopPet.Settings;
 using PointF = System.Drawing.PointF;
+using Size = System.Drawing.Size;
 
 namespace XiaoheiDesktopPet.Desk;
 
@@ -27,6 +28,12 @@ public sealed class HostBridge : IDisposable
     private const string SaveProgressType = "save_progress";
     private const string ProgressSectionType = "progress_section";
     private const string SaveResultType = "save_result";
+    private const string OpenActivityType = "open_activity";
+    private const string CloseActivityType = "close_activity";
+    private const string ActivityChangedType = "activity_changed";
+    private const string RequestResizeType = "request_resize";
+    private const string CastsChangedType = "casts_changed";
+    private const string SoundChangedType = "sound_changed";
     private const string CatZone = "cat";
     private const string DeskZone = "desk";
     private const string NoZone = "none";
@@ -48,6 +55,12 @@ public sealed class HostBridge : IDisposable
 
     public event Action? PageReady;
 
+    // The activity, and whether the page now has it open.
+    public event Action<string, bool>? ActivityReported;
+
+    // At 100% zoom and scale. Not bounded here: the window bounds it.
+    public event Action<Size>? ResizeRequested;
+
     public HostBridge(SettingsStore settings, Func<PetSkin> skin, Action<string> send, ActivityProgress activities)
     {
         _settings = settings;
@@ -57,6 +70,7 @@ public sealed class HostBridge : IDisposable
         settings.Changed += OnSettingsChanged;
         activities.UnlocksChanged += OnUnlocksChanged;
         activities.Cleared += SendProgress;
+        activities.CastsChanged += SendCasts;
     }
 
     public void Dispose()
@@ -64,6 +78,7 @@ public sealed class HostBridge : IDisposable
         _settings.Changed -= OnSettingsChanged;
         _activities.UnlocksChanged -= OnUnlocksChanged;
         _activities.Cleared -= SendProgress;
+        _activities.CastsChanged -= SendCasts;
     }
 
     public void Receive(string json)
@@ -118,6 +133,11 @@ public sealed class HostBridge : IDisposable
         Send(CompanionPoseType, payload);
     }
 
+    public void SendOpenActivity(string activity)
+        => Send(OpenActivityType, new JsonObject { ["activity"] = activity });
+
+    public void SendCloseActivity() => Send(CloseActivityType, new JsonObject());
+
     public void SendShield(bool isShielded)
         => Send(PrivacyChangedType, new JsonObject { ["shielded"] = isShielded });
 
@@ -145,6 +165,12 @@ public sealed class HostBridge : IDisposable
                 if (ReadSection(payload) is string loaded)
                 {
                     SendProgress(loaded);
+                    if (loaded == ActivityProgress.Fishing)
+                    {
+                        // The level first: the scene is built once the casts are known, and starts with a sound.
+                        SendSound();
+                        SendCasts();
+                    }
                 }
                 else
                 {
@@ -154,6 +180,12 @@ public sealed class HostBridge : IDisposable
                 break;
             case SaveProgressType:
                 SaveProgress(payload);
+                break;
+            case ActivityChangedType:
+                ReadActivity(payload);
+                break;
+            case RequestResizeType:
+                ReadResize(payload);
                 break;
             default:
                 Refuse(UnknownTypeReason, type);
@@ -177,6 +209,46 @@ public sealed class HostBridge : IDisposable
         {
             Refuse(MalformedReason, HitTestResultType);
         }
+    }
+
+    private void ReadActivity(JsonElement payload)
+    {
+        if ((payload.ValueKind == JsonValueKind.Object)
+            && payload.TryGetProperty("activity", out JsonElement activity)
+            && (activity.ValueKind == JsonValueKind.String)
+            && ActivityArbiter.All.Any(known => activity.ValueEquals(known.Id))
+            && payload.TryGetProperty("open", out JsonElement open)
+            && (open.ValueKind is JsonValueKind.True or JsonValueKind.False))
+        {
+            ActivityReported?.Invoke(activity.GetString()!, open.GetBoolean());
+        }
+        else
+        {
+            Refuse(MalformedReason, ActivityChangedType);
+        }
+    }
+
+    private void ReadResize(JsonElement payload)
+    {
+        if ((payload.ValueKind == JsonValueKind.Object)
+            && TryReadLength(payload, "width", out int width)
+            && TryReadLength(payload, "height", out int height))
+        {
+            ResizeRequested?.Invoke(new Size(width, height));
+        }
+        else
+        {
+            Refuse(MalformedReason, RequestResizeType);
+        }
+    }
+
+    private static bool TryReadLength(JsonElement payload, string name, out int length)
+    {
+        length = 0;
+        return payload.TryGetProperty(name, out JsonElement value)
+            && (value.ValueKind == JsonValueKind.Number)
+            && value.TryGetInt32(out length)
+            && (length > 0);
     }
 
     private void SaveProgress(JsonElement payload)
@@ -211,6 +283,13 @@ public sealed class HostBridge : IDisposable
 
     private void SendProgress(string section)
         => Send(ProgressSectionType, Describe(section, _activities.Read(section)));
+
+    private void SendCasts()
+        => Send(CastsChangedType, new JsonObject { ["earned"] = _activities.CastsEarned });
+
+    // The effects channel, for the sounds an activity makes in the page.
+    private void SendSound()
+        => Send(SoundChangedType, new JsonObject { ["effects"] = _settings.Current.EffectsSound.Gain });
 
     private static JsonObject Describe(string name, ProgressSection section)
         => new() { ["section"] = name, ["revision"] = section.Revision, ["data"] = section.Data };
@@ -249,6 +328,11 @@ public sealed class HostBridge : IDisposable
             || !current.Outfits.Equals(previous.Outfits) || (current.Knitting != previous.Knitting))
         {
             SendSettings();
+        }
+
+        if (current.EffectsSound != previous.EffectsSound)
+        {
+            SendSound();
         }
     }
 

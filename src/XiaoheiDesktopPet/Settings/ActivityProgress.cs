@@ -8,6 +8,7 @@ namespace XiaoheiDesktopPet.Settings;
 public sealed class ActivityProgress
 {
     public const string Knitting = "knitting";
+    public const string Fishing = "fishing";
     public const string HatSecondsProperty = "hatSeconds";
     public const string ScarfSecondsProperty = "scarfSeconds";
     // An hour and a half for each item.
@@ -16,10 +17,12 @@ public sealed class ActivityProgress
 
     private static readonly Dictionary<string, Func<JsonObject, bool>> Shapes = new()
     {
-        [Knitting] = data => IsKnittingTime(data[HatSecondsProperty]) && IsKnittingTime(data[ScarfSecondsProperty])
+        [Knitting] = data => IsKnittingTime(data[HatSecondsProperty]) && IsKnittingTime(data[ScarfSecondsProperty]),
+        [Fishing] = FishingShape.Matches
     };
 
     private readonly ProgressStore _store;
+    private readonly TypingProgress? _typing;
 
     // The items just earned; none when items were locked again.
     public event Action<IReadOnlyList<WardrobeItem>>? UnlocksChanged;
@@ -27,10 +30,20 @@ public sealed class ActivityProgress
     // The name of a section that changed without the page asking for it.
     public event Action<string>? Cleared;
 
-    public ActivityProgress(ProgressStore store)
+    public ActivityProgress(ProgressStore store, TypingProgress? typing = null)
     {
         _store = store;
+        _typing = typing;
+        if (typing != null)
+        {
+            typing.CastsChanged += () => CastsChanged?.Invoke();
+        }
     }
+
+    // The fishing section says how many of these are spent.
+    public long CastsEarned => _typing?.CastsEarned ?? TypingProgress.StartingCasts;
+
+    public event Action? CastsChanged;
 
     public static bool HasSection(string name) => Shapes.ContainsKey(name);
 
@@ -59,6 +72,8 @@ public sealed class ActivityProgress
 
     public void Clear()
     {
+        // With the record of the spent casts gone, the earned ones would come back as unspent.
+        _typing?.ResetCasts();
         foreach (string section in Shapes.Keys)
         {
             _store.TrySave(section, _store.Read(section).Revision, new JsonObject(), out _);
@@ -72,6 +87,8 @@ public sealed class ActivityProgress
     {
         EarnedBy.KnittingHat => HasKnitted(HatSecondsProperty),
         EarnedBy.KnittingScarf => HasKnitted(ScarfSecondsProperty),
+        EarnedBy.FishingGoldCrown => HasCaught(FishingShape.GoldCrown),
+        EarnedBy.FishingDiamondCrown => HasCaught(FishingShape.DiamondCrown),
         _ => false
     };
 
@@ -80,6 +97,10 @@ public sealed class ActivityProgress
     // The file can be edited by hand, so anything but a number counts as none.
     private bool HasKnitted(string property)
         => IsKnittingTime(_store.Read(Knitting).Data[property], out double seconds) && (seconds >= KnittingSecondsPerItem);
+
+    private bool HasCaught(string catchId)
+        => (_store.Read(Fishing).Data[FishingShape.CatchesProperty] is JsonObject catches)
+            && (ProgressStore.ReadCount(catches[catchId]) > 0);
 
     private static bool IsKnittingTime(JsonNode? node) => IsKnittingTime(node, out _);
 
