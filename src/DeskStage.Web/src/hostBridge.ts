@@ -5,6 +5,7 @@ import type { HitZone } from './deskHitTest';
 import { toDeskCat } from './deskCats';
 import type { DeskInputEvent } from './deskInput';
 import { toLoadout } from './deskOutfit';
+import type { SectionData } from './progressSection';
 
 const PROTOCOL_VERSION = 1;
 const DESK_READY_TYPE = 'desk_ready';
@@ -18,6 +19,10 @@ const INPUT_RESET_TYPE = 'input_reset';
 const PRIVACY_CHANGED_TYPE = 'privacy_changed';
 const GAME_GUARD_CHANGED_TYPE = 'game_guard_changed';
 const COMPANION_POSE_TYPE = 'companion_pose';
+const LOAD_PROGRESS_TYPE = 'load_progress';
+const SAVE_PROGRESS_TYPE = 'save_progress';
+const PROGRESS_SECTION_TYPE = 'progress_section';
+const SAVE_RESULT_TYPE = 'save_result';
 const MOODS = ['happy', 'love', 'celebrate', 'sad', 'angry', 'surprised', 'sleepy'] as const;
 const ERROR_TYPE = 'bridge_error';
 const MALFORMED_REASON = 'malformed';
@@ -40,13 +45,27 @@ function toInputEvent(payload: unknown): DeskInputEvent | undefined {
   return isValid ? (payload as DeskInputEvent) : undefined;
 }
 
+function toSection(payload: unknown): { section: string; revision: number; data: SectionData } | undefined {
+  const { section, revision, data } = (payload ?? {}) as Record<string, unknown>;
+  const isValid = typeof section === 'string' && typeof revision === 'number'
+    && typeof data === 'object' && data !== null && !Array.isArray(data);
+  return isValid ? { section, revision, data: data as SectionData } : undefined;
+}
+
 export function connectHostBridge(
   host: {
     postMessage(message: BridgeMessage): void;
     addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
   },
   handlers: {
-    onSettings(settings: { cat: CatSkinConfig; loadout: AccessoryLoadout; keyboard: KeyboardLayoutId }): void;
+    onSettings(settings: {
+      cat: CatSkinConfig;
+      loadout: AccessoryLoadout;
+      keyboard: KeyboardLayoutId;
+      knitting: boolean;
+    }): void;
+    onProgress(section: string, revision: number, data: SectionData): void;
+    onSaved(section: string, revision: number, data: SectionData, isSaved: boolean): void;
     onHitTest(x: number, y: number): HitZone;
     onInput(event: DeskInputEvent): void;
     onInputReset(): void;
@@ -54,7 +73,12 @@ export function connectHostBridge(
     onGameGuard(isOn: boolean, isCovered: boolean): void;
     onCompanionPose(isTyping: boolean, mood?: Mood): void;
   },
-): { catPetted(): void; menuRequested(): void } {
+): {
+  catPetted(): void;
+  menuRequested(): void;
+  loadProgress(section: string): void;
+  saveProgress(section: string, revision: number, data: SectionData): void;
+} {
   const send = (type: string, payload: object) => host.postMessage({ version: PROTOCOL_VERSION, type, payload });
 
   const receive = (data: unknown) => {
@@ -105,14 +129,29 @@ export function connectHostBridge(
       } else {
         refuse(MALFORMED_REASON);
       }
+    } else if (type === PROGRESS_SECTION_TYPE) {
+      const progress = toSection(payload);
+      if (progress) {
+        handlers.onProgress(progress.section, progress.revision, progress.data);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === SAVE_RESULT_TYPE) {
+      const progress = toSection(payload);
+      const { saved } = (payload ?? {}) as Record<string, unknown>;
+      if (progress && typeof saved === 'boolean') {
+        handlers.onSaved(progress.section, progress.revision, progress.data, saved);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
     } else if (type !== SETTINGS_SYNC_TYPE) {
       refuse('unknown_type');
     } else {
-      const { skin, outfit, keyboard } = (payload ?? {}) as { skin?: unknown; outfit?: unknown; keyboard?: unknown };
+      const { skin, outfit, keyboard, knitting } = (payload ?? {}) as Record<string, unknown>;
       const cat = toDeskCat(skin);
       if (cat) {
         const layout = isKeyboardLayoutId(keyboard) ? keyboard : '65';
-        handlers.onSettings({ cat, loadout: toLoadout(outfit), keyboard: layout });
+        handlers.onSettings({ cat, loadout: toLoadout(outfit), keyboard: layout, knitting: knitting === true });
       } else {
         refuse(MALFORMED_REASON);
       }
@@ -124,5 +163,7 @@ export function connectHostBridge(
   return {
     catPetted: () => send(CAT_PETTED_TYPE, {}),
     menuRequested: () => send(MENU_REQUESTED_TYPE, {}),
+    loadProgress: (section) => send(LOAD_PROGRESS_TYPE, { section }),
+    saveProgress: (section, revision, data) => send(SAVE_PROGRESS_TYPE, { section, revision, data }),
   };
 }

@@ -55,7 +55,8 @@ public sealed class SettingsWindowHost : ISettingsWindow
             new SystemProcessStarter(),
             () => _runtime.World.Sound.PlayAlert(),
             deskShortcut: _runtime.DeskShortcut,
-            skinThumbnailProvider: ThumbnailOf);
+            skinThumbnailProvider: ThumbnailOf,
+            activities: _runtime.Activities);
         var typing = new TypingViewModel(_runtime.Typing, _runtime.Progress.LoadOutcome);
         var companion = new CompanionViewModel(_runtime.Settings, _runtime.Companion);
         string dataRoot = _runtime.Settings.DataRoot;

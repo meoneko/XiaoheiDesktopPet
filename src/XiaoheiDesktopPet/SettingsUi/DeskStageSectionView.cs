@@ -45,6 +45,8 @@ internal sealed class DeskStageSectionView : StackPanel
         body.Children.Add(SettingsControlFactory.BuildToggleRow(
             SettingLabels.LockDesk, SettingLabels.DeskNote, _model, nameof(SettingsViewModel.DeskLocked)));
         body.Children.Add(taken);
+        body.Children.Add(SettingsControlFactory.BuildToggleRow(
+            SettingLabels.Knitting, SettingLabels.KnittingNote, _model, nameof(SettingsViewModel.Knitting)));
         body.Children.Add(BuildZoom());
         body.Children.Add(BuildLayouts());
         return new GroupBox { Header = SettingLabels.Desk, Content = body };

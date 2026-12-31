@@ -93,6 +93,7 @@ public sealed class SettingsStore : IDisposable
             [Key(nameof(PetSettings.PasswordStyleOnlyApps))] = ToArray(settings.PasswordStyleOnlyApps)
         };
         document[Key(nameof(PetSettings.DeskLocked))] = settings.DeskLocked;
+        document[Key(nameof(PetSettings.Knitting))] = settings.Knitting;
         document[Key(nameof(PetSettings.DeskZoom))] = settings.DeskZoom;
         document[Key(nameof(PetSettings.DeskLayout))] = settings.DeskLayout.ToString();
         document[Key(nameof(PetSettings.Outfits))] = ToObject(settings.Outfits);
@@ -135,6 +136,7 @@ public sealed class SettingsStore : IDisposable
             KeyboardReaction = Value(document, nameof(PetSettings.KeyboardReaction), defaults.KeyboardReaction),
             MenuStyle = EnumValue(document, nameof(PetSettings.MenuStyle), defaults.MenuStyle),
             DeskLocked = Value(document, nameof(PetSettings.DeskLocked), defaults.DeskLocked),
+            Knitting = Value(document, nameof(PetSettings.Knitting), defaults.Knitting),
             DeskZoom = Value(document, nameof(PetSettings.DeskZoom), defaults.DeskZoom),
             DeskLayout = EnumValue(document, nameof(PetSettings.DeskLayout), defaults.DeskLayout),
             Outfits = ReadOutfits(document[Key(nameof(PetSettings.Outfits))] as JsonObject),

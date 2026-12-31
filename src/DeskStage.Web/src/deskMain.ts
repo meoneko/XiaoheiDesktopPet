@@ -6,6 +6,9 @@ import { AccessoryStage3D } from '../kurocat/src/wardrobeAccessories';
 import { hitZone } from './deskHitTest';
 import { connectHostBridge } from './hostBridge';
 import { createDeskInput } from './deskInput';
+import { createKnitting } from './deskKnitting';
+import { createDresser } from './deskOutfit';
+import { createProgressSection } from './progressSection';
 
 declare global {
   interface Window {
@@ -20,11 +23,12 @@ engine.setRenderStyle('3d');
 engine.setPurrAllowed(false);
 let layout: KeyboardLayoutId = '65';
 engine.setKeyboardConfig(layout, 'cat');
-// Knitting keeps the cat awake, at many times the CPU of a sleeping one.
+// Knitting keeps the cat awake, at many times the CPU of a sleeping one, so it waits for the setting.
 engine.setKnittingEnabled(false);
+const KNITTING = 'knitting';
 addEventListener('resize', () => engine.resize());
 
-const wardrobe = new AccessoryStage3D(engine);
+const dresser = createDresser(engine, new AccessoryStage3D(engine));
 let isShown = false;
 let isCovered = false;
 const input = createDeskInput(engine, (vk) => resolveKeyByVk(vk, layout) !== null);
@@ -43,16 +47,25 @@ const playMood = {
 const zoneAt = (x: number, y: number) => (isShown ? hitZone(engine.hitTargets, x, y) : 'none');
 
 const bridge = connectHostBridge(window.chrome.webview, {
-  onSettings({ cat, loadout, keyboard }) {
+  onProgress(section, revision, data) {
+    if (section === KNITTING) {
+      knittingSection.received(revision, data);
+    }
+  },
+  onSaved(section, revision, data, isSaved) {
+    if (section === KNITTING) {
+      knittingSection.saved(revision, data, isSaved);
+    }
+  },
+  onSettings({ cat, loadout, keyboard, knitting: isKnittingOn }) {
     if (keyboard !== layout) {
       layout = keyboard;
       engine.setKeyboardConfig(layout, 'cat');
       engine.setTrackpad(layout === 'macbook');
     }
     engine.setCatSkin(cat);
-    wardrobe.apply(loadout);
-    // The wardrobe takes the collar off; the bell stays unless something else is worn at the neck.
-    engine.setCollar(loadout.neck ? 'none' : 'red');
+    dresser.wear(loadout);
+    engine.setKnittingEnabled(isKnittingOn);
     engine.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: cat.name, withBell: true });
     engine.resize();
     if (!isCovered) {
@@ -90,6 +103,16 @@ const bridge = connectHostBridge(window.chrome.webview, {
     return zone;
   },
 });
+
+const knitting = createKnitting(engine, (data) => knittingSection.save(data), dresser.celebrate);
+const knittingSection = createProgressSection(
+  {
+    load: () => bridge.loadProgress(KNITTING),
+    save: (revision, data) => bridge.saveProgress(KNITTING, revision, data),
+  },
+  knitting.adopt,
+);
+knittingSection.load();
 
 canvas.addEventListener('pointerdown', (event) => {
   if ((event.button !== 0) || (zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat')) {

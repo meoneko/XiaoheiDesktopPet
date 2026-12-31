@@ -23,6 +23,10 @@ public sealed class HostBridge : IDisposable
     private const string PrivacyChangedType = "privacy_changed";
     private const string GameGuardChangedType = "game_guard_changed";
     private const string CompanionPoseType = "companion_pose";
+    private const string LoadProgressType = "load_progress";
+    private const string SaveProgressType = "save_progress";
+    private const string ProgressSectionType = "progress_section";
+    private const string SaveResultType = "save_result";
     private const string CatZone = "cat";
     private const string DeskZone = "desk";
     private const string NoZone = "none";
@@ -33,6 +37,7 @@ public sealed class HostBridge : IDisposable
     private readonly SettingsStore _settings;
     private readonly Func<PetSkin> _skin;
     private readonly Action<string> _send;
+    private readonly ActivityProgress _activities;
 
     // The number of the question and whether something of the desk is there.
     public event Action<int, bool>? HitTested;
@@ -43,15 +48,23 @@ public sealed class HostBridge : IDisposable
 
     public event Action? PageReady;
 
-    public HostBridge(SettingsStore settings, Func<PetSkin> skin, Action<string> send)
+    public HostBridge(SettingsStore settings, Func<PetSkin> skin, Action<string> send, ActivityProgress activities)
     {
         _settings = settings;
         _skin = skin;
         _send = send;
+        _activities = activities;
         settings.Changed += OnSettingsChanged;
+        activities.UnlocksChanged += OnUnlocksChanged;
+        activities.Cleared += SendProgress;
     }
 
-    public void Dispose() => _settings.Changed -= OnSettingsChanged;
+    public void Dispose()
+    {
+        _settings.Changed -= OnSettingsChanged;
+        _activities.UnlocksChanged -= OnUnlocksChanged;
+        _activities.Cleared -= SendProgress;
+    }
 
     public void Receive(string json)
     {
@@ -128,6 +141,20 @@ public sealed class HostBridge : IDisposable
             case MenuRequestedType:
                 MenuRequested?.Invoke();
                 break;
+            case LoadProgressType:
+                if (ReadSection(payload) is string loaded)
+                {
+                    SendProgress(loaded);
+                }
+                else
+                {
+                    Refuse(MalformedReason, type);
+                }
+
+                break;
+            case SaveProgressType:
+                SaveProgress(payload);
+                break;
             default:
                 Refuse(UnknownTypeReason, type);
                 break;
@@ -151,6 +178,42 @@ public sealed class HostBridge : IDisposable
             Refuse(MalformedReason, HitTestResultType);
         }
     }
+
+    private void SaveProgress(JsonElement payload)
+    {
+        if ((ReadSection(payload) is string section)
+            && payload.TryGetProperty("revision", out JsonElement revision)
+            && (revision.ValueKind == JsonValueKind.Number)
+            && revision.TryGetInt64(out long baseRevision)
+            && payload.TryGetProperty("data", out JsonElement data)
+            && (data.ValueKind == JsonValueKind.Object))
+        {
+            bool isSaved = _activities.TrySave(section, baseRevision, JsonObject.Create(data)!, out ProgressSection current);
+            JsonObject result = Describe(section, current);
+            result["saved"] = isSaved;
+            Send(SaveResultType, result);
+        }
+        else
+        {
+            Refuse(MalformedReason, SaveProgressType);
+        }
+    }
+
+    private static string? ReadSection(JsonElement payload)
+    {
+        return (payload.ValueKind == JsonValueKind.Object)
+            && payload.TryGetProperty("section", out JsonElement section)
+            && (section.ValueKind == JsonValueKind.String)
+            && ActivityProgress.HasSection(section.GetString()!)
+            ? section.GetString()
+            : null;
+    }
+
+    private void SendProgress(string section)
+        => Send(ProgressSectionType, Describe(section, _activities.Read(section)));
+
+    private static JsonObject Describe(string name, ProgressSection section)
+        => new() { ["section"] = name, ["revision"] = section.Revision, ["data"] = section.Data };
 
     private static (string? Type, bool IsKnownVersion, JsonElement Payload) ReadEnvelope(string json)
     {
@@ -183,17 +246,19 @@ public sealed class HostBridge : IDisposable
     private void OnSettingsChanged(PetSettings previous, PetSettings current)
     {
         if ((current.SkinId != previous.SkinId) || (current.DeskLayout != previous.DeskLayout)
-            || !current.Outfits.Equals(previous.Outfits))
+            || !current.Outfits.Equals(previous.Outfits) || (current.Knitting != previous.Knitting))
         {
             SendSettings();
         }
     }
 
+    private void OnUnlocksChanged(IReadOnlyList<WardrobeItem> earned) => SendSettings();
+
     public void SendSettings()
     {
         PetSkin skin = _skin();
         var payload = new JsonObject { ["skin"] = Describe(skin) };
-        Outfit worn = WardrobeCatalog.Worn(skin.Id, _settings.Current.Outfits.For(skin.Id));
+        Outfit worn = WardrobeCatalog.Worn(skin.Id, _settings.Current.Outfits.For(skin.Id), _activities);
         if (worn != new Outfit())
         {
             payload["outfit"] = Describe(worn);
@@ -203,6 +268,11 @@ public sealed class HostBridge : IDisposable
         if (layout != DeskLayout.Compact65)
         {
             payload["keyboard"] = KeyboardId(layout);
+        }
+
+        if (_settings.Current.Knitting)
+        {
+            payload["knitting"] = true;
         }
 
         Send(SettingsSyncType, payload);

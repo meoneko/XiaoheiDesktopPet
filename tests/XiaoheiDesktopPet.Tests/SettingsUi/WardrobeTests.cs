@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
+using System.Windows.Controls.Primitives;
 using System.Windows;
 using System.Windows.Controls;
 using XiaoheiDesktopPet.Characters;
@@ -69,7 +71,7 @@ public sealed class WardrobeTests : IDisposable
 
         Assert.Equal(
             new Outfit(Face: "pixel-shades"),
-            WardrobeCatalog.Worn("xiaohei", _settings.Current.Outfits.For("xiaohei")));
+            WardrobeCatalog.Worn("xiaohei", _settings.Current.Outfits.For("xiaohei"), null));
     }
 
     [Fact]
@@ -93,13 +95,74 @@ public sealed class WardrobeTests : IDisposable
             RadioButton[] buttons = Buttons(view);
 
             Assert.Equal(
-                new[] { "Mũ len Giáng sinh - Sắp có", "Vương miện ngư ông - Sắp có", "Khăn len đỏ - Sắp có" },
+                new[]
+                {
+                    "Mũ len Giáng sinh - Đan len để mở",
+                    "Vương miện ngư ông - Sắp có",
+                    "Khăn len đỏ - Đan xong mũ rồi đan tiếp để mở"
+                },
                 buttons.Where(button => !button.IsEnabled).Select(Text));
 
             _settings.Update(s => s with { SkinId = "calico" });
             model.Refresh();
 
             Assert.NotSame(buttons[0], Buttons(view)[0]);
+        });
+    }
+
+    [Fact]
+    public void An_item_just_earned_is_offered_at_once_and_is_locked_again_after_a_clear()
+    {
+        StaThread.Run(() =>
+        {
+            var skin = PetSkin.BuiltInSkins[0];
+            using var progress = new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler());
+            var activities = new ActivityProgress(progress);
+            using var model = new SettingsViewModel(
+                _settings, () => new[] { skin }, () => skin, new FakeProcessStarter(), () => { }, activities: activities);
+            var view = new WardrobeSectionView(model.Wardrobe);
+            var knitted = new JsonObject
+            {
+                [ActivityProgress.HatSecondsProperty] = ActivityProgress.KnittingSecondsPerItem,
+                [ActivityProgress.ScarfSecondsProperty] = 0
+            };
+
+            // Bridge data comes from parsed JSON, so the numbers are read the same way here.
+            Assert.True(activities.TrySave(
+                ActivityProgress.Knitting, 0, JsonNode.Parse(knitted.ToJsonString())!.AsObject(), out _));
+
+            Assert.Contains("Mũ len Giáng sinh", Buttons(view).Where(button => button.IsEnabled).Select(Text));
+
+            model.ClearActivities();
+
+            Assert.Contains(
+                "Mũ len Giáng sinh - Đan len để mở", Buttons(view).Where(button => !button.IsEnabled).Select(Text));
+        });
+    }
+
+    [Fact]
+    public void Clearing_the_activities_asks_first()
+    {
+        StaThread.Run(() =>
+        {
+            var skin = PetSkin.BuiltInSkins[0];
+            using var progress = new ProgressStore(_dataRoot.Path, new ManualDebounceScheduler());
+            var activities = new ActivityProgress(progress);
+            progress.TrySave(ActivityProgress.Knitting, 0, JsonNode.Parse("""{"hatSeconds":5400}""")!.AsObject(), out _);
+            using var model = new SettingsViewModel(
+                _settings, () => new[] { skin }, () => skin, new FakeProcessStarter(), () => { }, activities: activities);
+            using var typing = new TypingViewModel(
+                new TypingProgress(progress, new FakeTimeProvider()), progress.LoadOutcome);
+            var window = new SettingsWindow(model, typing, IdleCompanion.For(_settings));
+            void Click(string name) => SettingsWindowTree.Named<Button>(window, name)
+                .RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            Click(SettingLabels.ClearActivities);
+            Assert.Equal(1, progress.Read(ActivityProgress.Knitting).Revision);
+
+            Click("Xóa hết");
+
+            Assert.Equal("{}", progress.Read(ActivityProgress.Knitting).Data.ToJsonString());
         });
     }
 

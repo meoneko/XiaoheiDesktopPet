@@ -42,6 +42,7 @@ public sealed class RuntimeCoordinator
     public SettingsStore Settings { get; }
     public ProgressStore Progress { get; }
     public TypingProgress Typing { get; }
+    public ActivityProgress Activities { get; }
     public StageMode StageMode => Settings.Current.StageMode;
     public InputLevel InputLevel => _input.Level;
     public bool IsStageVisible => Desktop is { IsVisible: true };
@@ -77,10 +78,12 @@ public sealed class RuntimeCoordinator
         _input = new InputWatch(keyboard, foreground, focus, settings, time, postToUiThread, mouse);
         _guard = new GameGuard(
             foreground, () => settings.Current.GameGuard, () => _stages!.Desk, () => _companionStages!.Overlay);
+        Activities = new ActivityProgress(progress);
+        Activities.UnlocksChanged += OnUnlocksChanged;
         _stages = new StageSwitch(
             settings, time, () => createStage?.Invoke(this), () => createDeskStage?.Invoke(), () => World!.CurrentSkin,
             postToUiThread, RefreshGuard, (message, link) => _trayIcon?.ShowNotice(message, link),
-            () => World!.Sound.PlayPoke(), bridge => new DeskInput(_input, _guard, bridge));
+            () => World!.Sound.PlayPoke(), bridge => new DeskInput(_input, _guard, bridge), Activities);
         _clock = clock;
         Companion = new CompanionHub(
             settings.DataRoot, postToUiThread, () => clock.ElapsedSeconds, () => _companionStages!.IsHidden())
@@ -341,6 +344,14 @@ public sealed class RuntimeCoordinator
     {
         Typing.CountKey();
         World.OnGlobalKeyPressed(isDeskTyping: StageMode == StageMode.DualStage);
+    }
+
+    private void OnUnlocksChanged(IReadOnlyList<WardrobeItem> earned)
+    {
+        if (earned.Count > 0)
+        {
+            _trayIcon?.ShowNotice(SettingLabels.Earned(earned));
+        }
     }
 
     // A skin that is gone shows the default; the saved id is kept, so it returns with its pack.

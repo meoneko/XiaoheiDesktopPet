@@ -207,7 +207,7 @@ public sealed class SettingsViewModelTests : IDisposable
         _skins.Add(new PetSkin { Id = "pack", Name = "Gói mới" });
         using SettingsViewModel viewModel = OpenViewModel();
         int catChanges = 0;
-        viewModel.Wardrobe.CatChanged += () => catChanges++;
+        viewModel.Wardrobe.OfferChanged += () => catChanges++;
 
         _skins[2] = new PetSkin { Id = "pack", Name = "Tên khác" };
         viewModel.RefreshSkins();

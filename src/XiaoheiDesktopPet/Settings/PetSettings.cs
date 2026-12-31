@@ -26,6 +26,7 @@ public sealed record PetSettings
     public bool HasDesktopStage => StageMode != StageMode.DeskOnly;
     public bool HasDeskStage => StageMode != StageMode.DesktopOnly;
     public bool DeskLocked { get; init; }
+    public bool Knitting { get; init; }
     public PetSettings WithDeskLockToggled() => this with { DeskLocked = !DeskLocked };
     public OutfitList Outfits { get; init; } = OutfitList.Empty;
     public int DeskZoom { get; init; } = DeskPlacement.FullZoom;
