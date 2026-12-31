@@ -150,7 +150,8 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 - **While the user does something else**: An activity stays open while the user types elsewhere, and while the stage is locked it runs on without taking clicks. A fullscreen app in front pauses it, and no cast is lost.
 - **Companion Sessions**: The cat acts out no session while an activity is open. The overlay and the alerts are as before.
 - **Clearing**: "Xóa tiến trình hoạt động" in Settings, after a confirmation, empties every activity section and so locks earned items again. "Đặt lại số đếm" resets only the typing counts and leaves casts, fish and earned items alone.
-- **Fishing + aquarium**: The host owns casts earned from typing; the fishing section owns casts spent. The aquarium, a separate window upstream, opens inside the Desk Stage in place of the fishing scene. Only the 3D tank is bundled. The cat fishes by itself unless the user takes the rod.
+- **Fishing + aquarium**: The host owns casts earned from typing; the fishing section owns casts spent. The aquarium, a separate window upstream, opens inside the Desk Stage in place of the fishing scene. Only the 3D tank is bundled. The cat fishes by itself unless the user takes the rod. "Bể cá" in the fishing bar opens the tank and "Về câu cá" goes back; on the way in the cast on the line is given back, and the desk is not drawn while the tank is shown.
+- **Aquarium**: The tank holds one fish for each of the 12 tank species ever caught, derived from the catch counts, so it has no section of its own. Upstream's rule applies: a fish of the tank gives no treat when caught (the drumstick still does), and every duplicate can be traded for the treats of its species. The `fishing` section holds `traded`, the duplicates already traded per species, saved in one step with the treats; the catches never go down, so crowns and their casts stay. The quality star of a fish is not stored, so upstream's extra treat for a three-star fish is not given.
 - **Casts**: A key counts as it does for the typing count, so Anonymous Typing earns and the Privacy Shield does not. A mouse button counts under the same rule; the wheel does not. Inputs count while the Desk Stage is off. A new player starts with 5 casts, and keys typed before milestone 4 earn none.
 - **Catches**: The 15 solo catches at upstream's odds, including the gold crown (1%) and the diamond crown (0.2%), each a wardrobe item. The 10 catches of online co-op fishing are left out.
 - **Cat café**: Each key typed while it is open speeds up the brew, also at Anonymous Typing and never behind the Privacy Shield. Names and notes of the drinks are in Vietnamese without emoji.
@@ -186,7 +187,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 
 - **Location**: `Data/` beside the executable, falling back to `%LocalAppData%\XiaoheiDesktopPet\`. The WebView2 user data folder is set explicitly under the same root.
 - **Files**: Versioned JSON, written to a temporary file and swapped in atomically, with one `.bak`. An unreadable file is set aside and the backup is loaded, with a notice to the user. A file from a newer app version is left untouched and the app runs without saving.
-- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and, with fishing, casts earned) belongs to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving, and refuses a bad save the same way. `typing`, `fishing` and `knitting` are in use; the others come with their activities.
+- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and, with fishing, casts earned) belongs to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving, and refuses a bad save the same way. `typing`, `fishing` and `knitting` are in use; `piano` and `cafe` come with their activities, and `aquarium` is not used.
 
 ### Visual system
 
@@ -243,12 +244,12 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 | 1. Shared core | On `main` | Password fields in Firefox were never tried |
 | 2. AI companion | On `main` for Claude Code and Antigravity | Codex (hooks and MCP entry) is on hold |
 | 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens (73 to 81% of a core in a 5-minute run on Windows 11, above the 60% target; 42 to 49% in a shorter one); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
-| 4. First activities | Started: progress over the Host Bridge and knitting. Fishing is built; then its aquarium, then the cat café | See below |
+| 4. First activities | Started: progress over the Host Bridge and knitting. Fishing and its aquarium are built; then the cat café | See below |
 | 5. Later activities | Not started, no tickets | Its gate |
 
 Milestone 4 still has these gaps in the code:
 
-- The café and aquarium are not vendored. They must come from the same commit, `b83b31b`. Upstream states no source for its fish pictures, so fishing draws its own.
+- The café is not vendored. It must come from the same commit, `b83b31b`. Upstream states no source for its fish pictures, so fishing draws its own.
 - The performance targets of an open activity are proposals until a trial has measured them.
 
 ## Out of Scope

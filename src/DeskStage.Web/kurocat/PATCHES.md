@@ -25,7 +25,7 @@ patches, then run `npm test`, `npm run build` and `dotnet test`.
 | `siameseHandover.ts` | The film between upstream cats and its artwork | Not offered: our two cats never start it |
 | `fishing2dCrown.ts` | The crowns drawn on the 2D engine | The 2D engine is not bundled; only the type of the crown variant is left |
 | `coopFishModelsB.ts` | Models of the online co-op catches, their crown among them | Out of scope |
-| `aquariumTypes.ts` | The aquarium state, species, their 2D tank and picture files | The aquarium comes later; only the colours of the species are kept, with pictures drawn in code, because upstream states no source for its picture files |
+| `aquariumTypes.ts` | The aquarium state, species, their 2D tank and picture files | Upstream states no source for its picture files, so the pictures of the fishing cards are drawn in code. It also holds what the 3D tank needs: the twelve species with the treat a duplicate becomes, the day, sunset and night hours, and the words of the crab board. Upstream's state, storage and window are not bundled; the page derives the tank from the catches |
 
 A tail poked three times still makes the cat cross, without the upstream mouth movement, which
 followed the missing yowl.
@@ -50,5 +50,12 @@ followed the missing yowl.
 | 14 | `fishingDesktop.ts` | A `paused` flag freezes the game, `hasCastOnLine` and `stop` give back a cast at every stage before its end, `refreshSound` applies the volume to what is sounding | No cast is lost to a pause or a close; sound follows the effects channel |
 | 15 | `fishingDesktop.ts`, `fishingCatches3d.ts` | The sail has no KuroCat logo; emoji and Chinese are removed; the crab's board says it in Vietnamese | No emoji or foreign text, and the logo is not ours to use |
 | 16 | `fishingDesktop.ts` | The camera looks higher and from a little further | The window is smaller than upstream's: ears and hats left its top when the cat jumps at a catch |
+| 17 | `fishingDesktop.ts` | A fish of the tank gives no treat when it is caught; its duplicates are traded in the tank | Upstream's rule with an aquarium |
+| 18 | `fishingDesktop.ts` | The bar and the cast gauge are placed by the bar's height | Our bar has two rows |
+| 19 | `aquariumStudio/school.ts` | Remove the nine co-op species, their routes and the two-body swimming of the paired ones; labels take the Vietnamese name | Out of scope |
+| 20 | `aquariumStudio/school.ts`, `reef.ts`, `ribbon.ts`, `stars.ts` | Species ids are plain text and come from the stub; the default language is Vietnamese; no Chinese in comments | The stub holds only the bundled species |
+
+`aquariumStudio/` is upstream's 3D tank: `engine.ts`, `school.ts`, `water.ts`, `garden.ts`, `atlantisCastle.ts`,
+`reef.ts`, `ribbon.ts`, `stars.ts` and `model.ts`. Its demo page `main.ts` and `studio.css` are not bundled.
 
 The engine still compares skin ids with `naiwa` and `dafeiyu`. Our skin ids never equal either, and no model, picture, sound or code of those characters is bundled.
