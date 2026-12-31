@@ -308,7 +308,7 @@ function measureCounterSignLayout(baseW: number, baseH: number): MeasuredSoloSig
   probe.height = 16;
   const ctx = probe.getContext('2d')!;
 
-  const text = 'QUÁN MÈO MUN';
+  const text = 'QUÁN CÀ PHÊ MÈO';
   const maxTextWidth = baseW - 356; // clean breathing room inside left cup & right paw emblems
   const trackingRatio = 0.055;
 
