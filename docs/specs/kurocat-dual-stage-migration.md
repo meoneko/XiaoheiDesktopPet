@@ -136,9 +136,9 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
   | Direction | Messages |
   |---|---|
   | Page to host | `desk_ready`, `load_progress`, `save_progress`, `request_resize`, `activity_changed`, `hit_test_result`, `cat_petted`, `menu_requested`, `bridge_error` |
-  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `open_activity`, `close_activity`, `casts_changed`, `sound_changed`, `bridge_error` |
+  | Host to page | `settings_sync`, `progress_section`, `save_result`, `input_event`, `input_reset`, `privacy_changed`, `game_guard_changed`, `companion_pose`, `hit_test`, `open_activity`, `close_activity`, `casts_changed`, `sound_changed`, `typed`, `bridge_error` |
 
-`load_progress`, `save_progress`, `progress_section`, and `save_result` carry the sections the page owns; `progress_section` is also sent unasked when the user clears them. `open_activity` (`activity`) and `close_activity` carry the choice made in a menu. The page answers with `activity_changed` (`activity`, `open`) once the chunk is open, or with `open` false when it could not open it, and then asks for its size with `request_resize` (`width`, `height`, in pixels at 100% zoom and scale). The host accepts a size only for an activity the page reported open, and holds it between the size of the keyboard layout and 640x520. The page hears of Game Guard through `game_guard_changed`, and pauses the activity while it is on. `casts_changed` (`earned`) and `sound_changed` (`effects`, 0 to 1) answer the load of the `fishing` section and follow every change.
+`load_progress`, `save_progress`, `progress_section`, and `save_result` carry the sections the page owns; `progress_section` is also sent unasked when the user clears them. `open_activity` (`activity`) and `close_activity` carry the choice made in a menu. The page answers with `activity_changed` (`activity`, `open`) once the chunk is open, or with `open` false when it could not open it, and then asks for its size with `request_resize` (`width`, `height`, in pixels at 100% zoom and scale). The host accepts a size only for an activity the page reported open, and holds it between the size of the keyboard layout and 640x520. `typed`, with an empty payload, says that one key of the typing count was pressed. The page hears of Game Guard through `game_guard_changed`, and pauses the activity while it is on. `casts_changed` (`earned`) and `sound_changed` (`effects`, 0 to 1) answer the load of the `fishing` section (the `cafe` section: `sound_changed` alone) and follow every change.
 
 - **`input_event`** covers key down/up, mouse button down/up, wheel, and pointer move. Pointer positions are absolute and normalized to the monitor, not deltas.
 
@@ -154,7 +154,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 - **Aquarium**: The tank holds one fish for each of the 12 tank species ever caught, derived from the catch counts, so it has no section of its own. Upstream's rule applies: a fish of the tank gives no treat when caught (the drumstick still does), and every duplicate can be traded for the treats of its species. The `fishing` section holds `traded`, the duplicates already traded per species, saved in one step with the treats; the catches never go down, so crowns and their casts stay. The quality star of a fish is not stored, so upstream's extra treat for a three-star fish is not given.
 - **Casts**: A key counts as it does for the typing count, so Anonymous Typing earns and the Privacy Shield does not. A mouse button counts under the same rule; the wheel does not. Inputs count while the Desk Stage is off. A new player starts with 5 casts, and keys typed before milestone 4 earn none.
 - **Catches**: The 15 solo catches at upstream's odds, including the gold crown (1%) and the diamond crown (0.2%), each a wardrobe item. The 10 catches of online co-op fishing are left out.
-- **Cat café**: Each key typed while it is open speeds up the brew, also at Anonymous Typing and never behind the Privacy Shield. Names and notes of the drinks are in Vietnamese without emoji.
+- **Cat café**: Each key typed while it is open speeds up the brew by 0.08 seconds, also at Anonymous Typing and never behind the Privacy Shield; the host says only that a key was counted (`typed`), by the rule of the typing count, so a modifier or auto-repeat brews nothing. Names and notes of the 12 drinks are in Vietnamese without emoji. A fullscreen app stops the brewing. Behind the Privacy Shield the scene stands still, as upstream. Closing drops the brew in progress; the cups on the tray, the counts and the log stay, but a tray cup drawn by hand shows the printed art afterwards. The page owns the `cafe` section: the date of the counts, cups today and in total, cups per drink, the last 24 cups of today, the three cups of the tray, the chosen drink and the ambience. The counts of today start over at local midnight. Online co-op latte art is left out.
 - **Piano**: Free play takes keyboard focus while the piano is open and reads keys from the page, not from the global hook, so notes are not typed into another app. Closing it gives focus back.
 - **Teaser wand**: Works only inside the Desk Stage and is drawn there. It does not replace the system cursor as upstream does, so there is nothing to restore after a crash.
 - **Unlocks**: Upstream rules are kept: 5,400 seconds of knitting each for the Santa hat and scarf, and the crowns from fishing. The host derives them from the `knitting` and `fishing` sections, so nothing is stored twice.
@@ -187,7 +187,7 @@ Extend XiaoheiDesktopPet into a unified **C# (.NET 10 LTS)** desktop pet platfor
 
 - **Location**: `Data/` beside the executable, falling back to `%LocalAppData%\XiaoheiDesktopPet\`. The WebView2 user data folder is set explicitly under the same root.
 - **Files**: Versioned JSON, written to a temporary file and swapped in atomically, with one `.bak`. An unreadable file is set aside and the backup is loaded, with a notice to the user. A file from a newer app version is left untouched and the app runs without saving.
-- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and, with fishing, casts earned) belongs to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving, and refuses a bad save the same way. `typing`, `fishing` and `knitting` are in use; `piano` and `cafe` come with their activities, and `aquarium` is not used.
+- **Section ownership**: Each Progress Store section has one writer. `typing` (counts and, with fishing, casts earned) belongs to the host; `fishing`, `aquarium`, `piano`, `cafe`, and `knitting` belong to the page. `save_progress` carries one section and the revision it was based on. A stale revision is refused, and the reply includes the current section. The host validates size and shape before saving, and refuses a bad save the same way. `typing`, `fishing`, `cafe` and `knitting` are in use; `piano` comes with its activity, and `aquarium` is not used.
 
 ### Visual system
 
@@ -244,12 +244,12 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 | 1. Shared core | On `main` | Password fields in Firefox were never tried |
 | 2. AI companion | On `main` for Claude Code and Antigravity | Codex (hooks and MCP entry) is on hold |
 | 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens (73 to 81% of a core in a 5-minute run on Windows 11, above the 60% target; 42 to 49% in a shorter one); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
-| 4. First activities | Started: progress over the Host Bridge and knitting. Fishing and its aquarium are built; then the cat café | See below |
+| 4. First activities | Started: progress over the Host Bridge and knitting. Fishing, its aquarium and the cat café are built; measuring is left | See below |
 | 5. Later activities | Not started, no tickets | Its gate |
 
 Milestone 4 still has these gaps in the code:
 
-- The café is not vendored. It must come from the same commit, `b83b31b`. Upstream states no source for its fish pictures, so fishing draws its own.
+- Upstream states no source for its fish pictures, so fishing draws its own.
 - The performance targets of an open activity are proposals until a trial has measured them.
 
 ## Out of Scope

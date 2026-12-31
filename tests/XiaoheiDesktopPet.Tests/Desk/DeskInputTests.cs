@@ -138,6 +138,24 @@ public sealed class DeskInputTests : IDisposable
     }
 
     [Fact]
+    public void Each_counted_key_is_told_without_its_code_by_the_rule_of_the_typing_count()
+    {
+        Start();
+
+        _keyboard.Down(Shift);
+        _keyboard.Down(LetterB);
+        _keyboard.Down(LetterB);
+        _keyboard.Up(LetterB);
+        _keyboard.Up(Shift);
+        SwitchTo(_terminal);
+        Press(LetterB);
+        SwitchTo(_passwords);
+        Press(LetterB);
+
+        Assert.Equal(new[] { "{}", "{}" }, Messages().Where(m => m.Type == "typed").Select(m => m.Payload.ToJsonString()));
+    }
+
+    [Fact]
     public void Safe_mode_resets_the_page_and_stops_reading_the_mouse()
     {
         Start();

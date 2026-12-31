@@ -30,6 +30,7 @@ const REQUEST_RESIZE_TYPE = 'request_resize';
 const MOODS = ['happy', 'love', 'celebrate', 'sad', 'angry', 'surprised', 'sleepy'] as const;
 const CASTS_CHANGED_TYPE = 'casts_changed';
 const SOUND_CHANGED_TYPE = 'sound_changed';
+const TYPED_TYPE = 'typed';
 const ERROR_TYPE = 'bridge_error';
 const MALFORMED_REASON = 'malformed';
 
@@ -82,6 +83,7 @@ export function connectHostBridge(
     onCloseActivity(): void;
     onCasts(earned: number): void;
     onSound(effects: number): void;
+    onTyped(): void;
   },
 ): {
   catPetted(): void;
@@ -118,6 +120,8 @@ export function connectHostBridge(
       } else {
         refuse(MALFORMED_REASON);
       }
+    } else if (type === TYPED_TYPE) {
+      handlers.onTyped();
     } else if (type === INPUT_RESET_TYPE) {
       handlers.onInputReset();
     } else if (type === PRIVACY_CHANGED_TYPE) {

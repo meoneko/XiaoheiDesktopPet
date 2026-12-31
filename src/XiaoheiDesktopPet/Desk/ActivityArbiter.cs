@@ -7,8 +7,12 @@ public sealed class ActivityArbiter
 {
     // The names the page of the stage knows them by.
     public const string Fishing = "fishing";
+    public const string Cafe = "cafe";
 
-    public static readonly IReadOnlyList<(string Id, string Name)> All = new[] { (Fishing, SettingLabels.Fishing) };
+    public static readonly IReadOnlyList<(string Id, string Name)> All = new[]
+    {
+        (Fishing, SettingLabels.Fishing), (Cafe, SettingLabels.Cafe)
+    };
 
     private readonly SettingsStore _settings;
 

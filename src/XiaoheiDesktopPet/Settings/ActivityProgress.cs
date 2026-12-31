@@ -9,6 +9,7 @@ public sealed class ActivityProgress
 {
     public const string Knitting = "knitting";
     public const string Fishing = "fishing";
+    public const string Cafe = "cafe";
     public const string HatSecondsProperty = "hatSeconds";
     public const string ScarfSecondsProperty = "scarfSeconds";
     // An hour and a half for each item.
@@ -18,7 +19,8 @@ public sealed class ActivityProgress
     private static readonly Dictionary<string, Func<JsonObject, bool>> Shapes = new()
     {
         [Knitting] = data => IsKnittingTime(data[HatSecondsProperty]) && IsKnittingTime(data[ScarfSecondsProperty]),
-        [Fishing] = FishingShape.Matches
+        [Fishing] = FishingShape.Matches,
+        [Cafe] = CafeShape.Matches
     };
 
     private readonly ProgressStore _store;
