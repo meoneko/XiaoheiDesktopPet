@@ -18,13 +18,20 @@ internal static class FishingShape
         "arowana", "manta", "narwhal", "angler", "oarfish"
     };
 
+    // The catches that swim in the tank, whose duplicates can become treats.
+    private static readonly string[] TankIds =
+    {
+        "puffer", "salmon", "turtle", "koi", "octopus", "lobster", "crab",
+        "arowana", "manta", "narwhal", "angler", "oarfish"
+    };
+
     private static readonly string[] Treats = { "chicken", "salmon", "lobster" };
     private static readonly string[] Rules = { "focus", "casual" };
     private static readonly string[] Players = { "companion", "manual" };
 
     public static bool Matches(JsonObject data)
     {
-        return (data.Count == 6)
+        return (data.Count == 7)
             && IsCount(data["spent"])
             && IsOneOf(data["rule"], Rules)
             && IsOneOf(data["play"], Players)
@@ -32,8 +39,15 @@ internal static class FishingShape
             && (data["treats"] is JsonObject treats) && (treats.Count == Treats.Length)
             && Treats.All(treat => IsCount(treats[treat]))
             && (data[CatchesProperty] is JsonObject catches)
-            && catches.All(entry => CatchIds.Contains(entry.Key) && IsCount(entry.Value));
+            && catches.All(entry => CatchIds.Contains(entry.Key) && IsCount(entry.Value))
+            && (data["traded"] is JsonObject traded)
+            && traded.All(entry => IsDuplicates(entry.Key, entry.Value, catches));
     }
+
+    // One fish of each species stays in the tank, so fewer can be traded than were caught.
+    private static bool IsDuplicates(string catchId, JsonNode? traded, JsonObject catches)
+        => TankIds.Contains(catchId) && IsCount(traded)
+            && (ProgressStore.ReadCount(traded) < ProgressStore.ReadCount(catches[catchId]));
 
     private static bool IsCount(JsonNode? node)
         => (node?.GetValueKind() == JsonValueKind.Number) && node.AsValue().TryGetValue(out long count) && (count >= 0);

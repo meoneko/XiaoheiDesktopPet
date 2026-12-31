@@ -45,6 +45,7 @@ import {
   type FishingTreatFlavor,
   type FishingVisualBounds,
 } from './fishingTypes';
+import { TANK_SPECIES } from './aquariumTypes';
 import {
   createCatchModelsBundle,
   drawCatchMiniIcon,
@@ -4645,7 +4646,8 @@ export class DesktopFishingController {
 
     let ingredientFlavor: FishingTreatFlavor | null = null;
     let ingredientCount = 0;
-    if (fish.treatIngredient) {
+    // A fish of the tank is traded for treats there, as a duplicate, not when it is caught.
+    if (fish.treatIngredient && !(fish.id in TANK_SPECIES)) {
       ingredientFlavor = fish.treatIngredient;
       ingredientCount = qTier === 3 ? 2 : 1;
       this.treatBag[ingredientFlavor] += ingredientCount;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FISH_CATALOG } from '../kurocat/src/fishingDesktop';
-import { toSection, toSnapshot } from './fishingState';
+import { duplicateCount, tankSpecies, toSection, toSnapshot, tradeDuplicates } from './fishingState';
 
 // Upstream's weights, the plain one and the one with luck, for the catches one cat can make alone.
 const ODDS = [
@@ -62,5 +62,42 @@ describe('fishing', () => {
 
     expect(snapshot).toMatchObject({ fishingCasts: 44, crownUnlocked: true, diamondCrownUnlocked: true });
     expect(toSection(snapshot, 5, false).spent).toBe(1);
+  });
+});
+
+describe('aquarium', () => {
+  const caught = { ...saved, traded: {}, catches: { drumstick: 4, salmon: 3, oarfish: 1, crown: 3 } };
+
+  it('holds one fish for each tank species caught, and no drumstick or crown', () => {
+    expect(tankSpecies(caught)).toEqual(['oarfish', 'salmon']);
+    expect(tankSpecies({})).toEqual([]);
+  });
+
+  it('turns duplicates into the treats of their species, once', () => {
+    const data = { ...saved, catches: { salmon: 3, oarfish: 2, koi: 1 } };
+
+    const traded = tradeDuplicates(data, 9);
+
+    // Two salmon give a salmon treat each, one oarfish gives five lobster treats.
+    expect(traded.treats).toEqual({ chicken: 0, salmon: 6, lobster: 6 });
+    expect(traded.traded).toEqual({ salmon: 2, oarfish: 1 });
+    expect(duplicateCount(traded)).toBe(0);
+    expect(tradeDuplicates(traded, 9)).toEqual(traded);
+    expect(tankSpecies(traded)).toEqual(tankSpecies(data));
+  });
+
+  it('keeps the catches, the crowns and their casts when duplicates are traded', () => {
+    const before = toSnapshot(caught, 9);
+
+    const after = toSnapshot(tradeDuplicates(caught, 9), 9);
+
+    expect(after.dexCounts).toEqual(before.dexCounts);
+    expect(after).toMatchObject({ crownUnlocked: true, fishingCasts: before.fishingCasts });
+  });
+
+  it('counts a fish caught after a trade as one more duplicate', () => {
+    const traded = tradeDuplicates({ ...saved, catches: { salmon: 3 } }, 9);
+
+    expect(duplicateCount({ ...traded, catches: { salmon: 4 } })).toBe(1);
   });
 });

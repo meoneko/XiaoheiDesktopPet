@@ -110,6 +110,25 @@ public sealed class HostBridgeFishingTests : IDisposable
             SettingLabels.Earned(new[] { WardrobeCatalog.Items.Single(item => item.Id == "gold-crown") }));
     }
 
+    [Fact]
+    public void Trading_the_duplicates_keeps_the_crowns_and_takes_no_fish_off_the_catches()
+    {
+        JsonObject data = Section();
+        data["catches"] = JsonNode.Parse("""{"koi":3,"crown":2}""");
+        _bridge.Receive(Save(0, data));
+
+        data["traded"] = JsonNode.Parse("""{"koi":2}""");
+        data["treats"] = JsonNode.Parse("""{"chicken":2,"salmon":6,"lobster":2}""");
+        _bridge.Receive(Save(1, data));
+
+        Assert.Contains("\"saved\":true", Last("save_result"));
+        Assert.True(_activities.HasEarned(WardrobeCatalog.Items.Single(item => item.Id == "gold-crown")));
+        Assert.Equal("""{"koi":3,"crown":2}""", _progress.Read("fishing").Data["catches"]!.ToJsonString());
+
+        _activities.Clear();
+        Assert.Equal("{}", _progress.Read("fishing").Data.ToJsonString());
+    }
+
     [Theory]
     [InlineData("spent", "-1")]
     [InlineData("spent", "1.5")]
@@ -119,6 +138,11 @@ public sealed class HostBridgeFishingTests : IDisposable
     [InlineData("treats", "{\"chicken\":1,\"salmon\":1}")]
     [InlineData("catches", "{\"yin_yang_koi\":1}")]
     [InlineData("catches", "{\"crown\":\"1\"}")]
+    [InlineData("traded", "[]")]
+    [InlineData("traded", "{\"koi\":1}")]
+    [InlineData("traded", "{\"crown\":1}")]
+    [InlineData("traded", "{\"salmon\":0}")]
+    [InlineData("traded", "{\"koi\":-1}")]
     [InlineData("extra", "1")]
     public void A_misshapen_save_is_refused(string property, string value)
     {
@@ -132,7 +156,7 @@ public sealed class HostBridgeFishingTests : IDisposable
 
     private static JsonObject Section() => (JsonObject)JsonNode.Parse("""
         {"spent":2,"rule":"focus","play":"companion","lucky":3,
-        "treats":{"chicken":2,"salmon":2,"lobster":2},"catches":{"koi":1}}
+        "treats":{"chicken":2,"salmon":2,"lobster":2},"catches":{"koi":1},"traded":{}}
         """)!;
 
     private static string Save(long revision, JsonObject data)

@@ -1,5 +1,8 @@
-// Stub (see ../PATCHES.md): of the aquarium only the pictures the fishing catches are shown with. Upstream's
-// picture files are not bundled; these are drawn here.
+// Stub (see ../PATCHES.md): of the aquarium the pictures the fishing catches are shown with, drawn here because
+// upstream's picture files are not bundled, and what the 3D tank and the trade of duplicates need.
+import { t } from './i18n';
+import type { FishingTreatFlavor } from './fishingTypes';
+
 export type AquariumSpeciesId =
   | 'puffer' | 'turtle' | 'koi' | 'octopus' | 'crab' | 'arowana' | 'manta' | 'narwhal' | 'angler' | 'oarfish';
 
@@ -177,4 +180,65 @@ export function drawCrabSignText(ctx: CanvasRenderingContext2D, width: number, h
   ctx.fillStyle = '#8b1e16';
   ctx.fillText('Nghỉ tay', 0, 0.5, 0.44 * width);
   ctx.restore();
+}
+
+// The tank species of upstream without the co-op ones: the treat a duplicate becomes, and the pace of the tail.
+const TANK: [id: string, flavor: FishingTreatFlavor, treats: number, waveFreq: number][] = [
+  ['oarfish', 'lobster', 5, 7.4],
+  ['angler', 'lobster', 4, 4.4],
+  ['narwhal', 'salmon', 4, 4.8],
+  ['manta', 'lobster', 3, 3.8],
+  ['arowana', 'lobster', 3, 5.2],
+  ['lobster', 'lobster', 2, 4],
+  ['crab', 'lobster', 2, 0],
+  ['turtle', 'chicken', 2, 3.4],
+  ['koi', 'salmon', 2, 5],
+  ['octopus', 'salmon', 2, 4.2],
+  ['salmon', 'salmon', 1, 5.4],
+  ['puffer', 'chicken', 1, 4.5],
+];
+
+// The id of a tank species. Plain text, as the tank engine also compares it with ids that are not bundled.
+export type TankSpeciesId = string;
+export type AquariumTimeTheme = 'day' | 'sunset' | 'night';
+export type AquariumDockSide = 'left' | 'right';
+
+export interface AquariumSpeciesSpec {
+  id: TankSpeciesId;
+  name: string;
+  bio: string;
+  treatFlavor: FishingTreatFlavor;
+  treatYield: number;
+  waveFreq: number;
+}
+
+export interface AquariumFishEntry {
+  speciesId: TankSpeciesId;
+}
+
+export const TANK_SPECIES: Record<TankSpeciesId, AquariumSpeciesSpec> = Object.fromEntries(
+  TANK.map(([id, treatFlavor, treatYield, waveFreq]) => [
+    id,
+    {
+      id,
+      name: t(`fishing.catch_${id}_short`),
+      bio: t(`fishing.catch_${id}_desc`),
+      treatFlavor,
+      treatYield,
+      waveFreq,
+    },
+  ]),
+);
+
+export function resolveAquariumThemeByClock(now = new Date()): AquariumTimeTheme {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  // Day from 6:00, sunset from 17:00, night from 19:30.
+  if ((minutes >= 360) && (minutes < 1020)) {
+    return 'day';
+  }
+  return (minutes >= 1020) && (minutes < 1170) ? 'sunset' : 'night';
+}
+
+export function getCrabSignText(_locale: string): string {
+  return 'Nghỉ tay';
 }

@@ -80,7 +80,7 @@ export function open(container: HTMLElement, desk: FishingDesk): Activity {
     }
     const snapshot = controller.getSnapshot();
     render(snapshot);
-    const section = toSection(snapshot, earned, controller.hasCastOnLine());
+    const section = toSection(snapshot, earned, controller.hasCastOnLine(), data?.traded);
     const text = JSON.stringify(section);
     if (text !== saved) {
       saved = text;
@@ -104,7 +104,7 @@ export function open(container: HTMLElement, desk: FishingDesk): Activity {
       return;
     }
     const snapshot = dressed(toSnapshot(data, earned));
-    saved = JSON.stringify(toSection(snapshot, earned, false));
+    saved = JSON.stringify(toSection(snapshot, earned, false, data.traded));
     controller = new DesktopFishingController(engine, hud, bar, crownPrompt, snapshot, {
       onSnapshotChange: persist,
       onStartTreatFeeding: () => {},
