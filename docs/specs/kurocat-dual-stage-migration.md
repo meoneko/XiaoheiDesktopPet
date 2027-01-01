@@ -264,7 +264,7 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 5. **Later activities**: Piano and teaser wand.
    *Gate*: same as milestone 4, plus cleared piano assets and a prototype of keyboard focus.
 
-### State on 2026-12-31
+### State on 2027-01-01
 
 | Milestone | State | Open |
 |---|---|---|
@@ -272,7 +272,7 @@ Each milestone ships on its own. Later milestones do not start until the gate be
 | 2. AI companion | On `main` for Claude Code and Antigravity | Codex (hooks and MCP entry) is on hold |
 | 3. Desk Stage | On `main` | Sharpness at 150% with the finished cat; typing CPU in Dual Stage across two screens with a longer run (57 to 58% in 30-second runs on 2026-12-31; 73 to 81% in an earlier 5-minute run is not explained); FPS and typing CPU on the reference machine with a physical 60 Hz screen; hours-long use; the text of the missing-page and missing-Runtime notices |
 | 4. First activities | On `main`, tried by hand, measured over Remote Desktop | Frame rates and CPU of the other activities at a physical 60 Hz screen; all of them on the reference machine |
-| 5. Later activities | Not started, no tickets | Its gate |
+| 5. Later activities | On `main`. The teaser wand and a trial of the piano were played by hand | Real keys in "Gõ thành nhạc"; an input method swallowing notes in "Tự chơi"; the wand at 125% scale; both on the reference machine and over a long run |
 
 Milestone 4 still has these gaps in the code:
 
@@ -306,4 +306,4 @@ Milestone 4 still has these gaps in the code:
   This is a reading of the published licenses, not legal advice.
 - **Build tooling**: Node.js is required only at build time to bundle the Desk Stage assets, with its own command. The bundle is not committed. `dotnet build` works without Node.js; the Desktop Stage then runs as usual and the Desk Stage reports that its files are missing. End users need no Node.js. The WebView2 Runtime is not present on every Windows 10 machine, hence story 37.
 - **Packaging**: The README builds the portable folder; it replaced the single-file instructions in milestone 3.
-- **Not yet verified**: Firefox password fields, hours-long or in-game runs, and independent builds of the activities. Measured since: a password field raises the shield in 6 to 21 ms in the apps tried, and the Hook Relay adds a median of 174 ms per event (worst 206 ms), but 4.2 to 4.6 s on the first run of a new copy of the executable.
+- **Not yet verified**: Firefox password fields, and hours-long or in-game runs. Measured since: a password field raises the shield in 6 to 21 ms in the apps tried, and the Hook Relay adds a median of 174 ms per event (worst 206 ms), but 4.2 to 4.6 s on the first run of a new copy of the executable.
