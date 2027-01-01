@@ -13,6 +13,7 @@ internal static class NativeMethods
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_LAYERED = 0x00080000;
+    private const int WS_EX_NOACTIVATE = 0x08000000;
     private const uint LWA_ALPHA = 0x2;
     private const byte Opaque = 255;
     private const int LockShortcutId = 1;
@@ -43,6 +44,13 @@ internal static class NativeMethods
 
     public static void SendToBottom(nint window)
         => SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+
+    // Leaves the other styles, the click-through ones among them, as they are.
+    public static void SetNoActivate(nint window, bool refusesFocus)
+    {
+        int style = GetWindowLong(window, GWL_EXSTYLE);
+        SetWindowLong(window, GWL_EXSTYLE, refusesFocus ? style | WS_EX_NOACTIVATE : style & ~WS_EX_NOACTIVATE);
+    }
 
     // A layered window that is also transparent passes every click to what is beneath it.
     public static void SetClickThrough(nint window, bool isClickThrough)

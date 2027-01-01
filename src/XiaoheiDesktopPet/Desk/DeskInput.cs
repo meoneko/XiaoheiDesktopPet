@@ -42,6 +42,8 @@ public sealed class DeskInput : IDisposable
     public bool MayPlay
         => (_input.ReadPointer() != null) && (_input.Level < InputLevel.Shield) && !_guard.IsOn && !_guard.IsDeskCovered;
 
+    public bool MayTakeKeyboard => (_input.Level < InputLevel.Shield) && !_guard.IsOn && !_guard.IsDeskCovered;
+
     public void Tick()
     {
         PointF? pointer = _input.ReadPointer();

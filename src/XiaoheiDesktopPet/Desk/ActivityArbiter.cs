@@ -9,10 +9,11 @@ public sealed class ActivityArbiter
     public const string Fishing = "fishing";
     public const string Cafe = "cafe";
     public const string Wand = "wand";
+    public const string Piano = "piano";
 
     public static readonly IReadOnlyList<(string Id, string Name)> All = new[]
     {
-        (Fishing, SettingLabels.Fishing), (Cafe, SettingLabels.Cafe), (Wand, SettingLabels.Wand)
+        (Fishing, SettingLabels.Fishing), (Cafe, SettingLabels.Cafe), (Wand, SettingLabels.Wand), (Piano, SettingLabels.Piano)
     };
 
     private readonly SettingsStore _settings;

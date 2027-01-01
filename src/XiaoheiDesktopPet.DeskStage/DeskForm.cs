@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -20,6 +21,20 @@ internal sealed class DeskForm : Form
     private Point _locationBeforeMove;
 
     public bool IsBeingMoved { get; private set; }
+
+    private bool _takesKeyboard;
+
+    // Only while the piano is open; at any other time the window refuses the focus.
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool TakesKeyboard
+    {
+        get => _takesKeyboard;
+        set
+        {
+            _takesKeyboard = value;
+            NativeMethods.SetNoActivate(Handle, !value);
+        }
+    }
 
     public event Action? Moved;
 
@@ -46,7 +61,7 @@ internal sealed class DeskForm : Form
         get
         {
             CreateParams parameters = base.CreateParams;
-            parameters.ExStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+            parameters.ExStyle |= WS_EX_TOOLWINDOW | (_takesKeyboard ? 0 : WS_EX_NOACTIVATE);
             return parameters;
         }
     }
@@ -60,7 +75,7 @@ internal sealed class DeskForm : Form
             case WM_CLOSE:
                 // The owner ends the window with Dispose and would not hear that it is gone.
                 return;
-            case WM_MOUSEACTIVATE:
+            case WM_MOUSEACTIVATE when !_takesKeyboard:
                 m.Result = MA_NOACTIVATE;
                 return;
             case WM_CONTEXTMENU:

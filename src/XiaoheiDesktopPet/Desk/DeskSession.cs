@@ -177,6 +177,11 @@ public sealed class DeskSession : IDisposable
                 _wandView = null;
                 Desk.StartWand();
             }
+            // Taken once, on the user's choosing it, and not over a fullscreen app or behind the Privacy Shield.
+            else if (activity == ActivityArbiter.Piano)
+            {
+                Desk.HoldKeyboard(_input?.MayTakeKeyboard ?? true);
+            }
         }
         else
         {
@@ -219,6 +224,7 @@ public sealed class DeskSession : IDisposable
     private void TakeWindowBack()
     {
         Desk.EndWand();
+        Desk.HoldKeyboard(false);
         Desk.Resize(null);
     }
 

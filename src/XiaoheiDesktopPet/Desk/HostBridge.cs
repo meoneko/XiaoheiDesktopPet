@@ -248,8 +248,9 @@ public sealed class HostBridge : IDisposable
             && payload.TryGetProperty("open", out JsonElement open)
             && (open.ValueKind is JsonValueKind.True or JsonValueKind.False))
         {
-            // The wand loads no section, whose answer is how the other activities learn the level.
-            if (open.GetBoolean() && activity.ValueEquals(ActivityArbiter.Wand))
+            // These load no section, whose answer is how the other activities learn the level.
+            if (open.GetBoolean()
+                && (activity.ValueEquals(ActivityArbiter.Wand) || activity.ValueEquals(ActivityArbiter.Piano)))
             {
                 SendSound();
             }

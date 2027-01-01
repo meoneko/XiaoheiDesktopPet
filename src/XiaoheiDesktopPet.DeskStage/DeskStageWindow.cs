@@ -123,6 +123,29 @@ public sealed class DeskStageWindow : IDeskStage
         }
     }
 
+    public void HoldKeyboard(bool isHeld)
+    {
+        if (_isClosed || (_form == null) || (_form.TakesKeyboard == isHeld))
+        {
+            return;
+        }
+
+        if (isHeld)
+        {
+            // The app in use now is the one to return to.
+            ReturnFocus();
+            _form.TakesKeyboard = true;
+            // Asked once. When Windows refuses, the page shows that it is not listening and a click mends it.
+            NativeMethods.SetForegroundWindow(_form.Handle);
+            FocusPage();
+        }
+        else
+        {
+            _form.TakesKeyboard = false;
+            ReturnFocus();
+        }
+    }
+
     public void StartWand()
     {
         if (_isClosed || (_form == null) || (_wand != null))
@@ -267,6 +290,8 @@ public sealed class DeskStageWindow : IDeskStage
 
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _menu?.Close();
+        // Before the window goes, or Windows would pick which app gets the keyboard.
+        HandBack();
         _wand?.Dispose();
         _wand = null;
         CloseController(_controller);
@@ -320,6 +345,8 @@ public sealed class DeskStageWindow : IDeskStage
         IsLockShortcutTaken = !NativeMethods.HoldLockShortcut(window);
         form.ShortcutPressed += () => _dispatcher.BeginInvoke(() => LockShortcutPressed?.Invoke());
         form.MenuRequested += OpenMenu;
+        // A click on the title area or the end of a menu brings the window up without the page having the keys.
+        form.Activated += (_, _) => FocusPage();
         form.Moved += OnMoved;
         form.SizeChanged += (_, _) => FitPage();
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -382,7 +409,7 @@ public sealed class DeskStageWindow : IDeskStage
 
         nint window = _form.Handle;
         nint front = NativeMethods.GetForegroundWindow();
-        nint previous = (front == window) ? _previousForeground : front;
+        nint previous = ((front == window) && !_form.TakesKeyboard) ? _previousForeground : front;
         ContextMenuStrip menu = _createMenu();
         _menu = menu;
         // Without the front, a click outside does not close a menu. It is held only while the menu is up.
@@ -439,8 +466,7 @@ public sealed class DeskStageWindow : IDeskStage
         }
     }
 
-    // Opening, a click or a drag can take the keyboard from the app in use. The stage itself is never
-    // remembered, or a return that failed once would keep the keyboard here for good.
+    // Opening, a click or a drag can take the keyboard from the app in use.
     private void ReturnFocus()
     {
         if (_form == null)
@@ -449,13 +475,39 @@ public sealed class DeskStageWindow : IDeskStage
         }
 
         nint front = NativeMethods.GetForegroundWindow();
-        if (front == _form.Handle)
+        (_previousForeground, bool isGivenBack) =
+            DeskFocus.Judge(front, _form.Handle, _previousForeground, _form.TakesKeyboard);
+        if (isGivenBack)
         {
             NativeMethods.SetForegroundWindow(_previousForeground);
         }
-        else if (front != 0)
+    }
+
+    private void HandBack()
+    {
+        if (_form is { TakesKeyboard: true })
         {
-            _previousForeground = front;
+            _form.TakesKeyboard = false;
+            ReturnFocus();
+        }
+    }
+
+    // The window in front is not enough: the browser has to be told that the keys are for the page.
+    private void FocusPage()
+    {
+        if ((_controller == null) || (_form is not { TakesKeyboard: true })
+            || (NativeMethods.GetForegroundWindow() != _form.Handle))
+        {
+            return;
+        }
+
+        try
+        {
+            _controller.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
+        }
+        catch (Exception exception) when (exception is COMException or InvalidOperationException)
+        {
+            // The browser is gone; ProcessFailed handles that.
         }
     }
 

@@ -29,6 +29,10 @@ public interface IDeskStage
     // Grows the window for an activity, to a size at 100% zoom and scale; null takes it back.
     void Resize(Size? size);
 
+    // While held, the window takes the keyboard: it is brought to the front once, and a click brings it back.
+    // Letting go returns the keyboard to the app that had it, if the window still has it.
+    void HoldKeyboard(bool isHeld);
+
     // A game of the teaser wand on the screen the window stands on: it may move over that screen, and a wand
     // hangs from the pointer.
     void StartWand();
