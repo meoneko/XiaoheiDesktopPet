@@ -31,6 +31,10 @@
 
 .piano-status {
   padding: 0 8px;
+  color: #ddd;
+}
+
+.piano-status.deaf {
   color: #ffb4a8;
 }
 

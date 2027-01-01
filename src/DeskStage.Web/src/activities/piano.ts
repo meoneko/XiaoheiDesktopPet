@@ -38,6 +38,7 @@ export function open(container: HTMLElement, desk: PianoDesk): Activity {
     status.textContent = !isFree ? 'Mèo đang đàn Für Elise'
       : isListening ? 'Đang nghe bàn phím' : 'Không nghe bàn phím, bấm vào đàn';
     status.classList.toggle('listening', isFree && isListening);
+    status.classList.toggle('deaf', isFree && !isListening);
     hint.classList.toggle('hidden', !isFree);
     hint.hidden = !isFree;
     free.ariaPressed = String(isFree);

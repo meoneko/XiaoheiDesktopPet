@@ -252,7 +252,8 @@ const sections: Record<string, ReturnType<typeof createProgressSection>> = {
 };
 
 canvas.addEventListener('pointerdown', (event) => {
-  if ((event.button !== 0) || (zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat')) {
+  // A click on the piano plays a key; it is not a pat.
+  if (pianoDesk.listener || (event.button !== 0) || (zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat')) {
     return;
   }
   // The paws are not among the parts the engine knows as the cat.
