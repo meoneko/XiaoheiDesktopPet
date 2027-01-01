@@ -123,7 +123,7 @@ public sealed class DeskStageWindow : IDeskStage
         }
     }
 
-    public void HoldKeyboard(bool isHeld)
+    public void HoldKeyboard(bool isHeld, bool takeNow)
     {
         if (_isClosed || (_form == null) || (_form.TakesKeyboard == isHeld))
         {
@@ -136,8 +136,12 @@ public sealed class DeskStageWindow : IDeskStage
             ReturnFocus();
             _form.TakesKeyboard = true;
             // Asked once. When Windows refuses, the page shows that it is not listening and a click mends it.
-            NativeMethods.SetForegroundWindow(_form.Handle);
-            FocusPage();
+            // The click that chose free play was on the page, whose process is the browser's, hence TakeForeground.
+            if (takeNow)
+            {
+                NativeMethods.TakeForeground(_form.Handle);
+                FocusPage();
+            }
         }
         else
         {

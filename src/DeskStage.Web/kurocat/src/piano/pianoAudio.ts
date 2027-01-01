@@ -299,6 +299,18 @@ async function loadPackedStepsForPiece(
       const m = await import('./pianoClassicalScores');
       return m.PACKED_CLASSICAL_SCORES[id as keyof typeof m.PACKED_CLASSICAL_SCORES] ?? [];
     }
+    case 'lyrical': {
+      const m = await import('./pianoMasterpiecesLyricalScores');
+      return m.MASTERPIECE_LYRICAL_SCORES[id] ?? [];
+    }
+    case 'virtuosoMaster': {
+      const m = await import('./pianoMasterpiecesVirtuosoScores');
+      return m.MASTERPIECE_VIRTUOSO_SCORES[id] ?? [];
+    }
+    case 'lively': {
+      const m = await import('./pianoMasterpiecesLivelyScores');
+      return m.MASTERPIECE_LIVELY_SCORES[id] ?? [];
+    }
     default:
       return [];
   }

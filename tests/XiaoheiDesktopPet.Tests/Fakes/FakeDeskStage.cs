@@ -51,7 +51,14 @@ internal sealed class FakeDeskStage : IDeskStage
 
     public bool HasKeyboard { get; private set; }
 
-    public void HoldKeyboard(bool isHeld) => HasKeyboard = isHeld;
+    // Whether the window was also brought to the front.
+    public bool TookKeyboard { get; private set; }
+
+    public void HoldKeyboard(bool isHeld, bool takeNow)
+    {
+        HasKeyboard = isHeld;
+        TookKeyboard = isHeld && takeNow;
+    }
 
     public bool HasWand { get; private set; }
     public WandView? Wand { get; set; }

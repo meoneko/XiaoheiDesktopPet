@@ -46,6 +46,7 @@ public sealed class DeskSession : IDisposable
         _bridge.ActivityReported += OnActivityReported;
         _bridge.ResizeRequested += OnResizeRequested;
         _bridge.PlaceRequested += OnPlaceRequested;
+        _bridge.KeyboardRequested += OnKeyboardRequested;
         arbiter.Changed += SyncActivity;
         desk.MessageReceived += _bridge.Receive;
         desk.Moved += OnMoved;
@@ -177,15 +178,20 @@ public sealed class DeskSession : IDisposable
                 _wandView = null;
                 Desk.StartWand();
             }
-            // Taken once, on the user's choosing it, and not over a fullscreen app or behind the Privacy Shield.
-            else if (activity == ActivityArbiter.Piano)
-            {
-                Desk.HoldKeyboard(_input?.MayTakeKeyboard ?? true);
-            }
         }
         else
         {
             EndActivity();
+        }
+    }
+
+    // The page of the piano says whether its way of playing reads the keyboard. Over a fullscreen app or behind
+    // the Privacy Shield nothing is taken, and a click works once that has ended.
+    private void OnKeyboardRequested(bool isWanted)
+    {
+        if (_isActivityOpen && (_asked == ActivityArbiter.Piano))
+        {
+            Desk.HoldKeyboard(isWanted, takeNow: _input?.MayTakeKeyboard ?? true);
         }
     }
 
@@ -224,7 +230,7 @@ public sealed class DeskSession : IDisposable
     private void TakeWindowBack()
     {
         Desk.EndWand();
-        Desk.HoldKeyboard(false);
+        Desk.HoldKeyboard(false, takeNow: false);
         Desk.Resize(null);
     }
 

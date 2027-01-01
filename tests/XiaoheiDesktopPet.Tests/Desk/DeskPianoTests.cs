@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 using System.Windows.Forms;
 using XiaoheiDesktopPet.Characters;
 using XiaoheiDesktopPet.Desk;
@@ -41,15 +42,66 @@ public sealed class DeskPianoTests : IDisposable
     }
 
     [Fact]
-    public void The_keyboard_is_held_only_once_the_piano_is_open()
+    public void The_keyboard_is_held_only_while_the_open_piano_asks_for_it()
     {
         _arbiter.Choose(ActivityArbiter.Piano);
+        _desk.Receive(Wanted(true));
         Assert.False(_desk.HasKeyboard);
 
         _desk.Receive(Loaded);
+        Assert.False(_desk.HasKeyboard);
 
-        Assert.True(_desk.HasKeyboard);
+        foreach (bool isWanted in new[] { true, false, true })
+        {
+            _desk.Receive(Wanted(isWanted));
+
+            Assert.Equal(isWanted, _desk.HasKeyboard);
+            Assert.Equal(isWanted, _desk.TookKeyboard);
+        }
     }
+
+    [Fact]
+    public void Another_activity_cannot_ask_for_the_keyboard()
+    {
+        _arbiter.Choose(ActivityArbiter.Cafe);
+        _desk.Receive("""{"version":1,"type":"activity_changed","payload":{"activity":"cafe","open":true}}""");
+
+        _desk.Receive(Wanted(true));
+
+        Assert.False(_desk.HasKeyboard);
+    }
+
+    [Theory]
+    [InlineData("""{}""")]
+    [InlineData("""{"held":"yes"}""")]
+    public void A_request_that_does_not_say_whether_is_refused(string payload)
+    {
+        _desk.Receive($$"""{"version":1,"type":"request_keyboard","payload":{{payload}}}""");
+
+        Assert.Contains(_desk.Posted, json => json.Contains("bridge_error") && json.Contains("malformed"));
+    }
+
+    [Fact]
+    public void The_section_is_saved_and_read_back_and_a_bad_one_is_refused()
+    {
+        var activities = new ActivityProgress(_progress);
+        // Parsed, as what the page sends is.
+        JsonObject Section(string mode, string piece) => JsonNode.Parse(
+            """{"mode":"MODE","piece":"PIECE","plays":{"fur-elise":2}}""".Replace("MODE", mode).Replace("PIECE", piece))!.AsObject();
+        long revision = activities.Read("piano").Revision;
+
+        Assert.False(activities.TrySave("piano", revision, Section("rhythm", "fur-elise"), out _));
+        Assert.False(activities.TrySave("piano", revision, Section("free", "river-flows"), out _));
+        Assert.True(activities.TrySave("piano", revision, Section("type", "canon-d"), out _));
+        Assert.Equal(Section("type", "canon-d").ToJsonString(), activities.Read("piano").Data.ToJsonString());
+
+        activities.Clear();
+        Assert.Equal("{}", activities.Read("piano").Data.ToJsonString());
+    }
+
+    private static string Wanted(bool isHeld)
+        => """{"version":1,"type":"request_keyboard","payload":{"held":HELD}}"""
+            .Replace("HELD", isHeld ? "true" : "false");
 
     [Fact]
     public void Every_ending_of_the_piano_lets_the_keyboard_go()
@@ -65,6 +117,7 @@ public sealed class DeskPianoTests : IDisposable
         {
             _arbiter.Choose(ActivityArbiter.Piano);
             _desk.Receive(Loaded);
+            _desk.Receive(Wanted(true));
             Assert.True(_desk.HasKeyboard);
 
             end();
