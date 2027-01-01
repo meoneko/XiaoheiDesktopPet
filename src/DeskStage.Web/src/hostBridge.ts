@@ -33,6 +33,7 @@ const SOUND_CHANGED_TYPE = 'sound_changed';
 const TYPED_TYPE = 'typed';
 const WAND_VIEW_TYPE = 'wand_view';
 const REQUEST_PLACE_TYPE = 'request_place';
+const REQUEST_KEYBOARD_TYPE = 'request_keyboard';
 const ERROR_TYPE = 'bridge_error';
 const MALFORMED_REASON = 'malformed';
 
@@ -116,6 +117,7 @@ export function connectHostBridge(
   activityChanged(activity: string, open: boolean): void;
   requestResize(width: number, height: number): void;
   requestPlace(x: number, y: number): void;
+  requestKeyboard(held: boolean): void;
 } {
   const send = (type: string, payload: object) => host.postMessage({ version: PROTOCOL_VERSION, type, payload });
 
@@ -238,5 +240,6 @@ export function connectHostBridge(
     activityChanged: (activity, open) => send(ACTIVITY_CHANGED_TYPE, { activity, open }),
     requestResize: (width, height) => send(REQUEST_RESIZE_TYPE, { width, height }),
     requestPlace: (x, y) => send(REQUEST_PLACE_TYPE, { x, y }),
+    requestKeyboard: (held) => send(REQUEST_KEYBOARD_TYPE, { held }),
   };
 }

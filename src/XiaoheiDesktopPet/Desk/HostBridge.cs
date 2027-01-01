@@ -34,6 +34,7 @@ public sealed class HostBridge : IDisposable
     private const string ActivityChangedType = "activity_changed";
     private const string RequestResizeType = "request_resize";
     private const string RequestPlaceType = "request_place";
+    private const string RequestKeyboardType = "request_keyboard";
     private const string WandViewType = "wand_view";
     private const string CastsChangedType = "casts_changed";
     private const string SoundChangedType = "sound_changed";
@@ -66,6 +67,9 @@ public sealed class HostBridge : IDisposable
 
     // The corner the teaser wand wants the window at, counted as WandView counts. Not bounded here either.
     public event Action<PointF>? PlaceRequested;
+
+    // Whether the piano's way of playing reads the keyboard.
+    public event Action<bool>? KeyboardRequested;
 
     public HostBridge(SettingsStore settings, Func<PetSkin> skin, Action<string> send, ActivityProgress activities)
     {
@@ -192,7 +196,7 @@ public sealed class HostBridge : IDisposable
                         SendSound();
                         SendCasts();
                     }
-                    else if (loaded == ActivityProgress.Cafe)
+                    else if (loaded is ActivityProgress.Cafe or ActivityProgress.Piano)
                     {
                         SendSound();
                     }
@@ -214,6 +218,9 @@ public sealed class HostBridge : IDisposable
                 break;
             case RequestPlaceType:
                 ReadPlace(payload);
+                break;
+            case RequestKeyboardType:
+                ReadKeyboard(payload);
                 break;
             default:
                 Refuse(UnknownTypeReason, type);
@@ -287,6 +294,20 @@ public sealed class HostBridge : IDisposable
         else
         {
             Refuse(MalformedReason, RequestPlaceType);
+        }
+    }
+
+    private void ReadKeyboard(JsonElement payload)
+    {
+        if ((payload.ValueKind == JsonValueKind.Object)
+            && payload.TryGetProperty("held", out JsonElement held)
+            && (held.ValueKind is JsonValueKind.True or JsonValueKind.False))
+        {
+            KeyboardRequested?.Invoke(held.GetBoolean());
+        }
+        else
+        {
+            Refuse(MalformedReason, RequestKeyboardType);
         }
     }
 

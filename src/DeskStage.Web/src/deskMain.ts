@@ -11,6 +11,7 @@ import { createDeskInput } from './deskInput';
 import { createKnitting } from './deskKnitting';
 import { createDresser } from './deskOutfit';
 import type { FishingDesk } from './fishingState';
+import type { PianoDesk } from './pianoState';
 import { createProgressSection } from './progressSection';
 import type { WandDesk } from './activities/wand';
 
@@ -33,12 +34,17 @@ const KNITTING = 'knitting';
 const FISHING = 'fishing';
 const CAFE = 'cafe';
 const WAND = 'wand';
+const PIANO = 'piano';
 addEventListener('resize', () => engine.resize());
 
 const dresser = createDresser(engine, new AccessoryStage3D(engine));
 let isShown = false;
 let isCovered = false;
 let isEngineHeld = false;
+let isGameOn = false;
+let isSlowed = false;
+// 0 leaves the frame rate to the engine.
+const capFrames = () => engine.setFpsCap(isGameOn || isSlowed ? 30 : 0);
 // Draws unless a fullscreen app covers the window or an activity draws in place of the desk.
 const runEngine = () => {
   if (isCovered || isEngineHeld) {
@@ -105,6 +111,7 @@ const bridge = connectHostBridge(window.chrome.webview, {
   onPrivacy(isShielded) {
     input.setShield(isShielded);
     engine.setPrivacyMode(isShielded);
+    pianoDesk.listener?.privacy();
   },
   onCompanionPose(isTyping, mood) {
     input.setAgentCoding(isTyping);
@@ -114,8 +121,8 @@ const bridge = connectHostBridge(window.chrome.webview, {
     }
   },
   onGameGuard(isOn, covered) {
-    // 0 leaves the frame rate to the engine.
-    engine.setFpsCap(isOn ? 30 : 0);
+    isGameOn = isOn;
+    capFrames();
     activities.setPaused(isOn);
     isCovered = covered;
     runEngine();
@@ -134,8 +141,12 @@ const bridge = connectHostBridge(window.chrome.webview, {
     effectsGain = effects;
     fishingDesk.listener?.sound();
     cafeDesk.listener?.sound();
+    pianoDesk.listener?.sound();
   },
-  onTyped: () => cafeDesk.listener?.typed(),
+  onTyped() {
+    cafeDesk.listener?.typed();
+    pianoDesk.listener?.typed();
+  },
   onWandView: (view) => wandDesk.listener?.view(view),
 });
 
@@ -192,6 +203,26 @@ const wandDesk: WandDesk = {
   },
 };
 
+const pianoSection = createProgressSection(
+  {
+    load: () => bridge.loadProgress(PIANO),
+    save: (revision, data) => bridge.saveProgress(PIANO, revision, data),
+  },
+  (data) => pianoDesk.listener?.progress(data),
+);
+const pianoDesk: PianoDesk = {
+  engine,
+  canvas,
+  load: pianoSection.load,
+  save: pianoSection.save,
+  sound: () => effectsGain,
+  keyboard: (isHeld) => bridge.requestKeyboard(isHeld),
+  exit() {
+    activities.close();
+    bridge.activityChanged(PIANO, false);
+  },
+};
+
 const activities = createActivities(
   {
     fishing: async () => {
@@ -205,6 +236,26 @@ const activities = createActivities(
     wand: async () => {
       const { size, open } = await import('./activities/wand');
       return { size, open: (container) => open(container, wandDesk) };
+    },
+    piano: async () => {
+      const { size, open } = await import('./activities/piano');
+      return {
+        size,
+        // At 30 frames a second while open: the concert grand at every refresh is past the budget.
+        open(container) {
+          const piano = open(container, pianoDesk);
+          isSlowed = true;
+          capFrames();
+          return {
+            ...piano,
+            close() {
+              piano.close();
+              isSlowed = false;
+              capFrames();
+            },
+          };
+        },
+      };
     },
   },
   activityRoot,
@@ -231,10 +282,12 @@ const sections: Record<string, ReturnType<typeof createProgressSection>> = {
   [KNITTING]: knittingSection,
   [FISHING]: fishingSection,
   [CAFE]: cafeSection,
+  [PIANO]: pianoSection,
 };
 
 canvas.addEventListener('pointerdown', (event) => {
-  if ((event.button !== 0) || (zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat')) {
+  // A click on the piano plays a key; it is not a pat.
+  if (pianoDesk.listener || (event.button !== 0) || (zoneAt(event.clientX / innerWidth, event.clientY / innerHeight) !== 'cat')) {
     return;
   }
   // The paws are not among the parts the engine knows as the cat.

@@ -31,6 +31,26 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Salamander Grand Piano samples
+
+Salamander Grand Piano V3 (Yamaha C5) by Alexander Holm, retuning reference by Markus Fiedler, mastered by
+KuroCat. Licensed under Creative Commons Attribution 3.0 Unported,
+<https://creativecommons.org/licenses/by/3.0/>. Source: <https://archive.org/details/SalamanderGrandPianoV3>.
+The piano of the Desk Stage plays these samples.
+
+## Piano scores
+
+The piano of the Desk Stage plays scores taken from KuroCat, which compiled them from these sources:
+
+- Creative Commons Attribution 4.0, <https://creativecommons.org/licenses/by/4.0/>: Chopin, Nocturne Op. 9 No. 2,
+  and Liszt, Liebestraum No. 3, from the ATEPP dataset by Zhang et al. (ISMIR 2022),
+  <https://doi.org/10.5281/zenodo.7088404>, converted from MIDI.
+- Public domain or Creative Commons Attribution, as upstream states for the file as a whole: Beethoven, Für Elise
+  and the first movement of Op. 27 No. 2, Bach and Petzold, Minuet BWV Anh. 114, and Pachelbel, Canon in D, from
+  the Mutopia Project, <https://www.mutopiaproject.org/>, converted from MIDI.
+- Public domain or CC0: the other twelve pieces, from the sources named at the top of
+  `src/DeskStage.Web/kurocat/src/piano/pianoMasterpieces*Scores.ts`.
+
 ## three
 
 <https://threejs.org>

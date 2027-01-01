@@ -10,6 +10,7 @@ public sealed class ActivityProgress
     public const string Knitting = "knitting";
     public const string Fishing = "fishing";
     public const string Cafe = "cafe";
+    public const string Piano = "piano";
     public const string HatSecondsProperty = "hatSeconds";
     public const string ScarfSecondsProperty = "scarfSeconds";
     // An hour and a half for each item.
@@ -20,7 +21,8 @@ public sealed class ActivityProgress
     {
         [Knitting] = data => IsKnittingTime(data[HatSecondsProperty]) && IsKnittingTime(data[ScarfSecondsProperty]),
         [Fishing] = FishingShape.Matches,
-        [Cafe] = CafeShape.Matches
+        [Cafe] = CafeShape.Matches,
+        [Piano] = PianoShape.Matches
     };
 
     private readonly ProgressStore _store;
