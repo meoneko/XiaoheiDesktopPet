@@ -24,6 +24,7 @@ public sealed class DeskSession : IDisposable
     // What the page was last asked to open, and whether it said it has.
     private string? _asked;
     private bool _isActivityOpen;
+    private WandView? _wandView;
 
     public IDeskStage Desk { get; }
     public bool IsReady { get; private set; }
@@ -44,6 +45,7 @@ public sealed class DeskSession : IDisposable
         _bridge.MenuRequested += desk.OpenMenu;
         _bridge.ActivityReported += OnActivityReported;
         _bridge.ResizeRequested += OnResizeRequested;
+        _bridge.PlaceRequested += OnPlaceRequested;
         arbiter.Changed += SyncActivity;
         desk.MessageReceived += _bridge.Receive;
         desk.Moved += OnMoved;
@@ -69,6 +71,7 @@ public sealed class DeskSession : IDisposable
 
         _hitTest.Tick(_settings.Current.DeskLocked);
         _input?.Tick();
+        TickWand();
     }
 
     public void SendSettings() => _bridge.SendSettings();
@@ -138,8 +141,7 @@ public sealed class DeskSession : IDisposable
 
         _asked = chosen;
         _isActivityOpen = false;
-        // The next activity asks for its own size.
-        Desk.Resize(null);
+        TakeWindowBack();
         if (chosen == null)
         {
             _bridge.SendCloseActivity();
@@ -155,7 +157,7 @@ public sealed class DeskSession : IDisposable
     {
         _asked = null;
         _isActivityOpen = false;
-        Desk.Resize(null);
+        TakeWindowBack();
         _arbiter.Close();
     }
 
@@ -170,6 +172,11 @@ public sealed class DeskSession : IDisposable
         if (isOpen)
         {
             _isActivityOpen = true;
+            if (activity == ActivityArbiter.Wand)
+            {
+                _wandView = null;
+                Desk.StartWand();
+            }
         }
         else
         {
@@ -183,6 +190,36 @@ public sealed class DeskSession : IDisposable
         {
             Desk.Resize(size);
         }
+    }
+
+    private void OnPlaceRequested(System.Drawing.PointF place)
+    {
+        if (_isActivityOpen && (_asked == ActivityArbiter.Wand))
+        {
+            Desk.MoveWand(place);
+        }
+    }
+
+    private void TickWand()
+    {
+        if (!_isActivityOpen || (_asked != ActivityArbiter.Wand))
+        {
+            return;
+        }
+
+        WandView? view = Desk.UpdateWand(_input?.MayPlay ?? true);
+        if ((view != null) && (view != _wandView))
+        {
+            _wandView = view;
+            _bridge.SendWandView(view);
+        }
+    }
+
+    // The next activity asks for its own size.
+    private void TakeWindowBack()
+    {
+        Desk.EndWand();
+        Desk.Resize(null);
     }
 
     private void ToggleLock() => _settings.Update(settings => settings.WithDeskLockToggled());

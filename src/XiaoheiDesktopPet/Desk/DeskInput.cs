@@ -37,6 +37,11 @@ public sealed class DeskInput : IDisposable
         _bridge.PageReady -= OnPageReady;
     }
 
+    // Whether a game that follows the pointer may run: not behind the Privacy Shield, under a fullscreen app
+    // or wherever the pointer is not read.
+    public bool MayPlay
+        => (_input.ReadPointer() != null) && (_input.Level < InputLevel.Shield) && !_guard.IsOn && !_guard.IsDeskCovered;
+
     public void Tick()
     {
         PointF? pointer = _input.ReadPointer();

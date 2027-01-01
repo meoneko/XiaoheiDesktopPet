@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,6 +38,9 @@ public sealed class DeskStageWindow : IDeskStage
     private int _zoom = DeskPlacement.FullZoom;
     private DeskLayout _layout;
     private Size? _activitySize;
+    private WandForm? _wand;
+    // The screen of the game in play.
+    private string? _wandMonitor;
     private nint _previousForeground;
     private int _browserProcessId;
     private bool _isCounted;
@@ -119,6 +123,75 @@ public sealed class DeskStageWindow : IDeskStage
         }
     }
 
+    public void StartWand()
+    {
+        if (_isClosed || (_form == null) || (_wand != null))
+        {
+            return;
+        }
+
+        using (ThreadDpi.PerMonitor())
+        {
+            _wandMonitor = DeskPlacement.Nearest(_form.Bounds, DeskMonitors.All()).Name;
+            _wand = new WandForm();
+        }
+    }
+
+    public WandView? UpdateWand(bool isPlaying)
+    {
+        if (_isClosed || (_form == null) || (_wand == null))
+        {
+            return null;
+        }
+
+        using (ThreadDpi.PerMonitor())
+        {
+            DeskMonitor monitor = WandMonitor();
+            Point? pointer = isPlaying && NativeMethods.GetCursorPos(out Point cursor) ? cursor : null;
+            if ((pointer is Point at) && monitor.Bounds.Contains(at) && (_menu is not { Visible: true }))
+            {
+                _wand.Follow(at, monitor.Dpi);
+            }
+            else
+            {
+                _wand.Conceal();
+            }
+
+            return DeskPlacement.View(_form.Bounds, pointer, monitor);
+        }
+    }
+
+    public void MoveWand(PointF place)
+    {
+        if (_isClosed || (_form == null) || (_wand == null))
+        {
+            return;
+        }
+
+        using (ThreadDpi.PerMonitor())
+        {
+            Point corner = DeskPlacement.Roam(place, _form.Size, WandMonitor());
+            if (corner != _form.Location)
+            {
+                _form.Location = corner;
+                _controller?.NotifyParentWindowPositionChanged();
+            }
+        }
+    }
+
+    public void EndWand()
+    {
+        if (_wand == null)
+        {
+            return;
+        }
+
+        _wand.Dispose();
+        _wand = null;
+        ApplyPlace();
+        _controller?.NotifyParentWindowPositionChanged();
+    }
+
     public PointF? ReadPointer()
     {
         if (_isClosed || (_form == null) || !_form.Visible || _form.IsBeingMoved)
@@ -154,6 +227,11 @@ public sealed class DeskStageWindow : IDeskStage
         if (!_isClosed && (_form != null) && (_menu is not { Visible: true }))
         {
             _keepOnTop(_form.Handle);
+            // Raised after the cat, so that the wand is over it.
+            if (_wand is { IsUp: true })
+            {
+                _keepOnTop(_wand.Handle);
+            }
         }
     }
 
@@ -189,6 +267,8 @@ public sealed class DeskStageWindow : IDeskStage
 
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _menu?.Close();
+        _wand?.Dispose();
+        _wand = null;
         CloseController(_controller);
         if (_form != null)
         {
@@ -266,6 +346,14 @@ public sealed class DeskStageWindow : IDeskStage
         page.ProcessFailed += OnProcessFailed;
         page.NavigationCompleted += OnNavigationCompleted;
         page.Navigate(DeskPage.Url);
+    }
+
+    // Read again each time: a screen of the game can change its work area, or be unplugged.
+    private DeskMonitor WandMonitor()
+    {
+        IReadOnlyList<DeskMonitor> monitors = DeskMonitors.All();
+        return monitors.FirstOrDefault(monitor => monitor.Name == _wandMonitor)
+            ?? DeskPlacement.Nearest(_form!.Bounds, monitors);
     }
 
     private void OnMoved()

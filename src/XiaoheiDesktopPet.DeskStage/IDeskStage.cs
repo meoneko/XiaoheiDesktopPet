@@ -29,6 +29,19 @@ public interface IDeskStage
     // Grows the window for an activity, to a size at 100% zoom and scale; null takes it back.
     void Resize(Size? size);
 
+    // A game of the teaser wand on the screen the window stands on: it may move over that screen, and a wand
+    // hangs from the pointer.
+    void StartWand();
+
+    // Called every frame of a game. With the scene stopped, the wand is hidden and the pointer is not told.
+    WandView? UpdateWand(bool isPlaying);
+
+    // Moves the window inside the work area; nothing without a game. The place is never the user's.
+    void MoveWand(PointF place);
+
+    // Takes the wand away and puts the window back where it was.
+    void EndWand();
+
     // Where the cursor is as fractions of the window, or null while it is outside.
     PointF? ReadPointer();
 

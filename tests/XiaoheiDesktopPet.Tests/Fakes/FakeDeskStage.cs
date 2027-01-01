@@ -49,6 +49,18 @@ internal sealed class FakeDeskStage : IDeskStage
 
     public void Resize(Size? size) => Sizes.Add(size);
 
+    public bool HasWand { get; private set; }
+    public WandView? Wand { get; set; }
+    public List<PointF> WandPlaces { get; } = new();
+
+    public void StartWand() => HasWand = true;
+
+    public WandView? UpdateWand(bool isPlaying) => HasWand ? Wand : null;
+
+    public void MoveWand(PointF place) => WandPlaces.Add(place);
+
+    public void EndWand() => HasWand = false;
+
     public PointF? ReadPointer() => Pointer;
 
     public void SetClickThrough(bool isClickThrough) => IsClickThrough = isClickThrough;

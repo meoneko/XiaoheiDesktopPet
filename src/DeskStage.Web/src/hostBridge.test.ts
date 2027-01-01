@@ -41,6 +41,7 @@ function connect() {
       onOpenActivity: (activity) => told.push({ activity }),
       onCloseActivity: () => told.push('close'),
       onCasts: (earned) => told.push({ earned }),
+      onWandView: () => {},
       onSound: (effects) => told.push({ effects }),
     },
   );

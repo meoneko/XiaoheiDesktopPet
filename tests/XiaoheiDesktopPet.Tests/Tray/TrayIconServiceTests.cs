@@ -86,7 +86,7 @@ public sealed class TrayIconServiceTests
         WinForms.ToolStripMenuItem menu = tray.ContextMenu.Items.OfType<WinForms.ToolStripMenuItem>()
             .Single(item => item.Text == SettingLabels.ActivityMenu);
         Assert.Equal(
-            new[] { SettingLabels.Fishing, SettingLabels.Cafe },
+            new[] { SettingLabels.Fishing, SettingLabels.Cafe, SettingLabels.Wand },
             menu.DropDownItems.Cast<WinForms.ToolStripItem>().Select(i => i.Text));
 
         menu.DropDownItems[0].PerformClick();
@@ -94,8 +94,8 @@ public sealed class TrayIconServiceTests
         tray.RefreshMenuState();
 
         Assert.Equal(StageMode.DualStage, settings.Current.StageMode);
-        Assert.Equal(SettingLabels.CloseActivity, menu.DropDownItems[2].Text);
-        menu.DropDownItems[2].PerformClick();
+        Assert.Equal(SettingLabels.CloseActivity, menu.DropDownItems[3].Text);
+        menu.DropDownItems[3].PerformClick();
         Assert.Null(arbiter.Chosen);
     }
 

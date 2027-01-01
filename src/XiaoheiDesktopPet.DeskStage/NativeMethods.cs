@@ -120,7 +120,7 @@ internal static class NativeMethods
     private static extern bool SetLayeredWindowAttributes(nint window, uint key, byte alpha, uint flags);
 
     [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out Point point);
+    public static extern bool GetCursorPos(out Point point);
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(nint window, out NativeRect area);

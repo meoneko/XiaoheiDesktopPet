@@ -4,9 +4,10 @@ export interface Activity {
   close(): void;
 }
 
-// What the chunk of an activity exports: the window size it needs at 100% zoom, and how to open it.
+// What the chunk of an activity exports: the window size it needs at 100% zoom, none for one that keeps the
+// usual window, and how to open it.
 export interface ActivityModule {
-  size: { width: number; height: number };
+  size?: { width: number; height: number };
   open(container: HTMLElement): Activity;
 }
 
@@ -50,7 +51,9 @@ export function createActivities(
             current.pause();
           }
           host.activityChanged(id, true);
-          host.requestResize(module.size.width, module.size.height);
+          if (module.size) {
+            host.requestResize(module.size.width, module.size.height);
+          }
         })
         .catch((error: unknown) => {
           console.warn('The activity did not open.', error);
