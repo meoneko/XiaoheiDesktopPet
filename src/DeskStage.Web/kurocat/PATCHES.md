@@ -62,7 +62,6 @@ followed the missing yowl.
 | 26 | `catCafeAudio.ts` | An ambience chosen while muted starts when the sound comes back | Sound follows the effects channel |
 | 27 | `aquariumStudio/engine.ts`, `aquariumStudio/frameGate.ts` (our file) | The tank in its window draws 30 frames a second on average, counted from when each was due | Waiting 33 ms after each frame gave 16-23 a second on a 32 Hz display and would give 25 at 75 Hz |
 | 28 | `teaserWandBT.ts` | A `maxSulkSec` setting ends a sulk after that many seconds of waving | A sulk grows with every new one and had no limit |
-| 29 | `teaserWandVfx.ts` | The canvas goes where it is told, and the marks are drawn around the box of the cat | Upstream's window holds only the cat; ours is the play area |
 
 `catCafeDesktop.ts`, upstream's toolbar and menu, is not bundled: the activity draws its own controls.
 
@@ -73,4 +72,4 @@ The engine still compares skin ids with `naiwa` and `dafeiyu`. Our skin ids neve
 
 `teaserWandBT.ts`, `pounceTrajectories.ts` and `teaserWandVfx.ts` are upstream's teaser wand. Its controller, which moves the window and polls the
 system pointer, and `src-tauri/src/teaser_wand.rs`, which replaces the pointer, are not bundled: `../src/activities/wand.ts` does the
-same sums inside the page and moves the view of the camera where upstream moves the window.
+same sums inside the page and asks the host to move the window; the host draws the wand in a window that lets clicks through.

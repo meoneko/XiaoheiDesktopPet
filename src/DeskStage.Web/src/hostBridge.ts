@@ -31,6 +31,8 @@ const MOODS = ['happy', 'love', 'celebrate', 'sad', 'angry', 'surprised', 'sleep
 const CASTS_CHANGED_TYPE = 'casts_changed';
 const SOUND_CHANGED_TYPE = 'sound_changed';
 const TYPED_TYPE = 'typed';
+const WAND_VIEW_TYPE = 'wand_view';
+const REQUEST_PLACE_TYPE = 'request_place';
 const ERROR_TYPE = 'bridge_error';
 const MALFORMED_REASON = 'malformed';
 
@@ -59,6 +61,26 @@ function toSection(payload: unknown): { section: string; revision: number; data:
   return isValid ? { section, revision, data: data as SectionData } : undefined;
 }
 
+// The screen of a game of the teaser wand, in pixels at 100% scale from the corner of its work area: the size of
+// the work area, the window of the cat, and the pointer unless it is away or the scene stands still.
+export interface WandView {
+  areaWidth: number;
+  areaHeight: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  pointer: { x: number; y: number } | null;
+}
+
+function toWandView(payload: unknown): WandView | undefined {
+  const view = (payload ?? {}) as WandView;
+  const isNumber = (value: unknown) => Number.isFinite(value);
+  const isValid = [view.areaWidth, view.areaHeight, view.left, view.top, view.width, view.height].every(isNumber)
+    && ((view.pointer === null) || (isNumber(view.pointer?.x) && isNumber(view.pointer?.y)));
+  return isValid ? view : undefined;
+}
+
 export function connectHostBridge(
   host: {
     postMessage(message: BridgeMessage): void;
@@ -84,6 +106,7 @@ export function connectHostBridge(
     onCasts(earned: number): void;
     onSound(effects: number): void;
     onTyped(): void;
+    onWandView(view: WandView): void;
   },
 ): {
   catPetted(): void;
@@ -92,6 +115,7 @@ export function connectHostBridge(
   saveProgress(section: string, revision: number, data: SectionData): void;
   activityChanged(activity: string, open: boolean): void;
   requestResize(width: number, height: number): void;
+  requestPlace(x: number, y: number): void;
 } {
   const send = (type: string, payload: object) => host.postMessage({ version: PROTOCOL_VERSION, type, payload });
 
@@ -117,6 +141,13 @@ export function connectHostBridge(
       const event = toInputEvent(payload);
       if (event) {
         handlers.onInput(event);
+      } else {
+        refuse(MALFORMED_REASON);
+      }
+    } else if (type === WAND_VIEW_TYPE) {
+      const view = toWandView(payload);
+      if (view) {
+        handlers.onWandView(view);
       } else {
         refuse(MALFORMED_REASON);
       }
@@ -206,5 +237,6 @@ export function connectHostBridge(
     saveProgress: (section, revision, data) => send(SAVE_PROGRESS_TYPE, { section, revision, data }),
     activityChanged: (activity, open) => send(ACTIVITY_CHANGED_TYPE, { activity, open }),
     requestResize: (width, height) => send(REQUEST_RESIZE_TYPE, { width, height }),
+    requestPlace: (x, y) => send(REQUEST_PLACE_TYPE, { x, y }),
   };
 }

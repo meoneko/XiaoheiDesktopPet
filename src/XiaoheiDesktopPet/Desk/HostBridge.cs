@@ -33,6 +33,8 @@ public sealed class HostBridge : IDisposable
     private const string CloseActivityType = "close_activity";
     private const string ActivityChangedType = "activity_changed";
     private const string RequestResizeType = "request_resize";
+    private const string RequestPlaceType = "request_place";
+    private const string WandViewType = "wand_view";
     private const string CastsChangedType = "casts_changed";
     private const string SoundChangedType = "sound_changed";
     private const string CatZone = "cat";
@@ -61,6 +63,9 @@ public sealed class HostBridge : IDisposable
 
     // At 100% zoom and scale. Not bounded here: the window bounds it.
     public event Action<Size>? ResizeRequested;
+
+    // The corner the teaser wand wants the window at, counted as WandView counts. Not bounded here either.
+    public event Action<PointF>? PlaceRequested;
 
     public HostBridge(SettingsStore settings, Func<PetSkin> skin, Action<string> send, ActivityProgress activities)
     {
@@ -137,6 +142,18 @@ public sealed class HostBridge : IDisposable
         Send(CompanionPoseType, payload);
     }
 
+    public void SendWandView(WandView view)
+        => Send(WandViewType, new JsonObject
+        {
+            ["areaWidth"] = view.Area.Width,
+            ["areaHeight"] = view.Area.Height,
+            ["left"] = view.Window.Left,
+            ["top"] = view.Window.Top,
+            ["width"] = view.Window.Width,
+            ["height"] = view.Window.Height,
+            ["pointer"] = view.Pointer is PointF at ? new JsonObject { ["x"] = at.X, ["y"] = at.Y } : null
+        });
+
     public void SendOpenActivity(string activity)
         => Send(OpenActivityType, new JsonObject { ["activity"] = activity });
 
@@ -194,6 +211,9 @@ public sealed class HostBridge : IDisposable
                 break;
             case RequestResizeType:
                 ReadResize(payload);
+                break;
+            case RequestPlaceType:
+                ReadPlace(payload);
                 break;
             default:
                 Refuse(UnknownTypeReason, type);
@@ -254,6 +274,29 @@ public sealed class HostBridge : IDisposable
         {
             Refuse(MalformedReason, RequestResizeType);
         }
+    }
+
+    private void ReadPlace(JsonElement payload)
+    {
+        if ((payload.ValueKind == JsonValueKind.Object)
+            && TryReadNumber(payload, "x", out float x)
+            && TryReadNumber(payload, "y", out float y))
+        {
+            PlaceRequested?.Invoke(new PointF(x, y));
+        }
+        else
+        {
+            Refuse(MalformedReason, RequestPlaceType);
+        }
+    }
+
+    private static bool TryReadNumber(JsonElement payload, string name, out float number)
+    {
+        number = 0;
+        return payload.TryGetProperty(name, out JsonElement value)
+            && (value.ValueKind == JsonValueKind.Number)
+            && value.TryGetSingle(out number)
+            && float.IsFinite(number);
     }
 
     private static bool TryReadLength(JsonElement payload, string name, out int length)

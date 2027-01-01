@@ -12,7 +12,7 @@ public static class DeskPlacement
     public const int FullZoom = 100;
     private const int DotsPerInchAtFullSize = 96;
     // The largest an activity may ask for, at 100% zoom and scale.
-    private static readonly Size LargestActivity = new(860, 560);
+    private static readonly Size LargestActivity = new(640, 520);
 
     public static Size SizeAt(int dpi, int zoom = FullZoom, DeskLayout layout = DeskLayout.Compact65)
     {
@@ -59,6 +59,28 @@ public static class DeskPlacement
         return IsCovered(grown, monitors) ? grown : PushInside(grown, Nearest(grown, monitors).WorkArea);
     }
 
+    // Where a game of the teaser wand may put the window: the wanted corner, counted as WandView counts, held so
+    // that all of the window stays in the work area.
+    public static Point Roam(PointF wanted, Size window, DeskMonitor monitor)
+    {
+        Rectangle area = monitor.WorkArea;
+        double scale = monitor.Dpi / (double)DotsPerInchAtFullSize;
+        double x = Math.Clamp(area.Left + (wanted.X * scale), area.Left, Math.Max(area.Left, area.Right - window.Width));
+        double y = Math.Clamp(area.Top + (wanted.Y * scale), area.Top, Math.Max(area.Top, area.Bottom - window.Height));
+        return new Point((int)Math.Round(x), (int)Math.Round(y));
+    }
+
+    public static WandView View(Rectangle window, Point? pointer, DeskMonitor monitor)
+    {
+        Rectangle area = monitor.WorkArea;
+        float scale = monitor.Dpi / (float)DotsPerInchAtFullSize;
+        PointF At(Point point) => new((point.X - area.Left) / scale, (point.Y - area.Top) / scale);
+        return new WandView(
+            new SizeF(area.Width / scale, area.Height / scale),
+            new RectangleF(At(window.Location), new SizeF(window.Width / scale, window.Height / scale)),
+            (pointer is Point on) && monitor.Bounds.Contains(on) ? At(on) : null);
+    }
+
     public static DeskPlace PlaceOf(Rectangle window, IReadOnlyList<DeskMonitor> monitors)
     {
         DeskMonitor monitor = Nearest(window, monitors);
@@ -77,7 +99,7 @@ public static class DeskPlacement
     };
 
     // The one that shows most of the window, or else the one closest to it.
-    private static DeskMonitor Nearest(Rectangle window, IReadOnlyList<DeskMonitor> monitors) => monitors
+    public static DeskMonitor Nearest(Rectangle window, IReadOnlyList<DeskMonitor> monitors) => monitors
         .OrderByDescending(monitor => Area(Rectangle.Intersect(monitor.WorkArea, window)))
         .ThenBy(monitor => SquaredDistance(monitor.WorkArea, window))
         .First();

@@ -1,10 +1,10 @@
-import { PerspectiveCamera } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { TeaserWandBT } from '../../kurocat/src/teaserWandBT';
 import type { TeaserWandVisualState } from '../../kurocat/src/teaserWandTypes';
+import type { WandView } from '../hostBridge';
 import { fakeDocument, FakeElement } from './fakeDom';
 import { open, type WandDesk } from './wand';
-import { clampCat, SCREEN, toArea, toScreen } from './wandScene';
+import { boundsOf, centreOf, isOverBar } from './wandScene';
 
 vi.mock('../../kurocat/src/teaserWandVfx', () => ({
   TeaserWandComicVfx: class {
@@ -14,17 +14,16 @@ vi.mock('../../kurocat/src/teaserWandVfx', () => ({
   },
 }));
 
-const AREA = { width: 860, height: 560 };
 const FRAME = 1 / 60;
+const VIEW: WandView =
+  { areaWidth: 1920, areaHeight: 1040, left: 1400, top: 600, width: 420, height: 440, pointer: null };
 
 describe('teaser wand', () => {
-  it('counts a point of the window as the same point of a screen twice as large', () => {
-    expect(toScreen({ x: 430, y: 560 }, AREA)).toEqual({ x: SCREEN.width / 2, y: SCREEN.height });
-    expect(toArea(toScreen({ x: 100, y: 200 }, AREA), AREA)).toEqual({ x: 100, y: 200 });
-    // The cat is held so that all of it stays in the window.
-    const corner = toArea(clampCat({ x: -500, y: 5000 }), AREA);
-    expect(corner.x).toBeGreaterThan(90);
-    expect(corner.y).toBeLessThan(AREA.height - 100);
+  it('counts the cat as the middle of its window and holds the whole window on the screen', () => {
+    expect(centreOf(VIEW)).toEqual({ x: 1610, y: 820 });
+    expect(boundsOf(VIEW)).toEqual({ minX: 210, maxX: 1710, minY: 220, maxY: 820 });
+    expect(isOverBar(VIEW, { x: 1610, y: 1020 })).toBe(true);
+    expect(isOverBar(VIEW, { x: 1610, y: 820 })).toBe(false);
   });
 
   it('ends a sulk that has been waved at for as long as the limit', () => {
@@ -43,17 +42,15 @@ describe('teaser wand', () => {
     expect(wave(2)).toBe('focused');
   });
 
-  it('leaves the cat, camera and keyboard as before when closed in the middle of a pounce', () => {
+  it('moves the window after the pointer and leaves the cat and keyboard as before when closed in a pounce', () => {
     vi.stubGlobal('document', fakeDocument);
-    const camera = new PerspectiveCamera(22, AREA.width / AREA.height, 0.1, 100);
-    camera.position.set(0, 1, 8);
     let hook: ((dt: number) => void) | null = null;
     let isKeyboardHidden = false;
     let visuals: TeaserWandVisualState | undefined;
+    const places: { x: number; y: number }[] = [];
     const desk: WandDesk = {
       engine: {
         privacyMode: false,
-        hitTargets: { camera } as unknown as WandDesk['engine']['hitTargets'],
         setExternalRenderHook: (next) => {
           hook = next;
         },
@@ -65,26 +62,27 @@ describe('teaser wand', () => {
         },
       },
       sound: () => 0,
+      move: (x, y) => places.push({ x, y }),
       exit: () => {},
     };
     const container = new FakeElement();
     const activity = open(container as unknown as HTMLElement, desk);
-    const layer = container.byClass('wand-area')!;
-    Object.assign(layer, { clientWidth: AREA.width, clientHeight: AREA.height });
 
-    for (let frame = 0; (frame < 3000) && (visuals?.btState !== 'pounce'); frame++) {
-      layer.emit('pointermove', { clientX: 430 + 300 * Math.sin(frame / 12), clientY: 200 });
+    for (let frame = 0; (frame < 3000) && ((visuals?.btState !== 'pounce') || (places.length < 5)); frame++) {
+      desk.listener!.view({ ...VIEW, pointer: { x: 700 + 500 * Math.sin(frame / 12), y: 300 } });
       hook!(FRAME);
     }
     expect(visuals?.btState).toBe('pounce');
     expect(isKeyboardHidden).toBe(true);
-    expect(camera.view?.enabled).toBe(true);
+    for (const { x, y } of places) {
+      expect(x >= 0 && x <= VIEW.areaWidth - VIEW.width && y >= 0 && y <= VIEW.areaHeight - VIEW.height).toBe(true);
+    }
 
     activity.close();
 
     expect(hook).toBeNull();
+    expect(desk.listener).toBeUndefined();
     expect(isKeyboardHidden).toBe(false);
-    expect(camera.view?.enabled).toBeFalsy();
     expect(visuals?.active).toBe(false);
     expect(container.children).toHaveLength(0);
     vi.unstubAllGlobals();

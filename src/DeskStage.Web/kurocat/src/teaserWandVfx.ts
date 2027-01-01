@@ -55,7 +55,7 @@ export class TeaserWandComicVfx {
     }
   }
 
-  public mount(parent: HTMLElement = document.body): void {
+  public mount(): void {
     if (this.canvas) return;
     const c = document.createElement('canvas');
     c.id = 'teaser-wand-vfx-canvas';
@@ -71,7 +71,7 @@ export class TeaserWandComicVfx {
       'pointer-events:none',
       'z-index:9990',
     ].join(';');
-    parent.appendChild(c);
+    document.body.appendChild(c);
     this.canvas = c;
     this.ctx = c.getContext('2d');
     this.syncSize();
@@ -137,12 +137,7 @@ export class TeaserWandComicVfx {
     }
   }
 
-  /** `cat` is where the cat is drawn on the canvas, in its pixels; upstream's window holds only the cat. */
-  public step(
-    state: TeaserWandVisualState,
-    dt: number,
-    cat?: { x: number; y: number; width: number; height: number },
-  ): void {
+  public step(state: TeaserWandVisualState, dt: number): void {
     if (!this.canvas || !this.ctx) return;
     const safeDt = Math.max(0.001, Math.min(0.05, dt));
     const { w, h, dpr } = this.syncSize();
@@ -151,10 +146,10 @@ export class TeaserWandComicVfx {
     this.dustCooldown = Math.max(0, this.dustCooldown - safeDt);
     this.speedCooldown = Math.max(0, this.speedCooldown - safeDt);
 
-    const box = cat ?? { x: 0, y: 0, width: w, height: h };
-    const cx = box.x + box.width * 0.5;
-    const footY = box.y + box.height * 0.78;
-    const headY = box.y + box.height * 0.34;
+    const cx = w * 0.5;
+    const footY = h * 0.78;
+    const hipY = h * 0.62;
+    const headY = h * 0.34;
 
     // 1) One-shot state transition bursts
     if (state.btState === 'bonk' && this.prevState !== 'bonk') {
@@ -183,7 +178,7 @@ export class TeaserWandComicVfx {
         this.spawn(
           'feather',
           cx + (Math.random() - 0.5) * 36,
-          box.y + box.height * 0.48,
+          h * 0.48,
           Math.cos(ang) * spd,
           Math.sin(ang) * spd - 25,
           10 + Math.random() * 5,
@@ -260,7 +255,7 @@ export class TeaserWandComicVfx {
       this.spawn(
         'speedline',
         cx - dirX * (22 + Math.random() * 26),
-        box.y + box.height * (0.36 + Math.random() * 0.34),
+        h * (0.36 + Math.random() * 0.34),
         -dirX * (150 + Math.random() * 90),
         0,
         24 + Math.random() * 18,

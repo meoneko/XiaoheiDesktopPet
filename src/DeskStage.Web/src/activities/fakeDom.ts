@@ -5,8 +5,6 @@ export class FakeElement {
   type = '';
   hidden = false;
   disabled = false;
-  clientWidth = 0;
-  clientHeight = 0;
   ariaPressed: string | null = null;
   style: Record<string, string> = {};
   children: FakeElement[] = [];
@@ -20,7 +18,7 @@ export class FakeElement {
       this.className = (isOn ? [...others, name] : others).join(' ');
     },
   };
-  private listeners: Record<string, (event?: object) => void> = {};
+  private listeners: Record<string, () => void> = {};
 
   append(child: FakeElement) {
     child.parent = this;
@@ -32,25 +30,14 @@ export class FakeElement {
     this.parent = undefined;
   }
 
-  addEventListener(type: string, listener: (event?: object) => void) {
+  addEventListener(type: string, listener: () => void) {
     this.listeners[type] = listener;
-  }
-
-  emit(type: string, event: object = {}) {
-    this.listeners[type]?.(event);
   }
 
   click() {
     if (!this.disabled) {
       this.listeners.click?.();
     }
-  }
-
-  byClass(name: string): FakeElement | undefined {
-    if (this.classList.contains(name)) {
-      return this;
-    }
-    return this.children.map((child) => child.byClass(name)).find(Boolean);
   }
 
   find(text: string): FakeElement | undefined {

@@ -1,36 +1,33 @@
 import type { TeaserWandBlackboard } from '../../kurocat/src/teaserWandBT';
 import type { TeaserWandVisualState } from '../../kurocat/src/teaserWandTypes';
+import type { WandView } from '../hostBridge';
 
 export interface Point {
   x: number;
   y: number;
 }
 
-// The rules count in pixels of a full screen: catch radius, longest jump, chase speeds. The play area stands
-// for such a screen at half its size, so positions are scaled on their way in and out.
-export const SCREEN = { width: 1720, height: 1120 };
-// What the cat needs around the middle of its body, in pixels of that screen: its width, the room above it for
-// the tallest hat, and the room below it, which the crouch of a stalk needs more of than sitting does.
-export const CAT_BOX = { width: 400, above: 240, below: 290 };
-
-export const toScreen = ({ x, y }: Point, area: { width: number; height: number }): Point =>
-  ({ x: (x * SCREEN.width) / area.width, y: (y * SCREEN.height) / area.height });
-
-export const toArea = ({ x, y }: Point, area: { width: number; height: number }): Point =>
-  ({ x: (x * area.width) / SCREEN.width, y: (y * area.height) / SCREEN.height });
-
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
-// Where the middle of the cat may be, so that all of it stays in the window.
-export const BOUNDS = {
-  minX: CAT_BOX.width / 2,
-  maxX: SCREEN.width - CAT_BOX.width / 2,
-  minY: CAT_BOX.above,
-  maxY: SCREEN.height - CAT_BOX.below,
-};
+// The strip at the bottom of the window where the bar with Đóng is. The cat waits while the pointer is on it,
+// or the window would run off with the button.
+const BAR_HEIGHT = 44;
 
-export const clampCat = ({ x, y }: Point): Point =>
-  ({ x: clamp(x, BOUNDS.minX, BOUNDS.maxX), y: clamp(y, BOUNDS.minY, BOUNDS.maxY) });
+export const centreOf = ({ left, top, width, height }: WandView): Point => ({ x: left + width / 2, y: top + height / 2 });
+
+// Where the middle of the window may be, so that all of the window stays in the work area.
+export const boundsOf = ({ areaWidth, areaHeight, width, height }: WandView) => ({
+  minX: width / 2,
+  maxX: areaWidth - width / 2,
+  minY: height / 2,
+  maxY: areaHeight - height / 2,
+});
+
+export const isOverWindow = ({ left, top, width, height }: WandView, pointer: Point | null) => (pointer !== null)
+  && (pointer.x >= left) && (pointer.x < left + width) && (pointer.y >= top) && (pointer.y < top + height);
+
+export const isOverBar = (view: WandView, pointer: Point) =>
+  isOverWindow(view, pointer) && (pointer.y >= view.top + view.height - BAR_HEIGHT);
 
 // The cat with no wand in the window: it sits and waits.
 export const waiting = (facing: -1 | 1): TeaserWandVisualState => ({
@@ -55,7 +52,8 @@ export const waiting = (facing: -1 | 1): TeaserWandVisualState => ({
 
 // The sums of upstream's controller: gaze, velocity, facing, skid and drift, from which the engine poses the cat.
 export function visualsOf(
-  board: TeaserWandBlackboard, wand: Point, before: Point, cat: Point, dt: number, lastFacing: -1 | 1,
+  board: TeaserWandBlackboard, screen: WandView, wand: Point, before: Point, cat: Point, dt: number,
+  lastFacing: -1 | 1,
 ): TeaserWandVisualState {
   const { state } = board;
   const isAloof = (state === 'watch') && (board.watchMode === 'aloof');
@@ -70,7 +68,7 @@ export function visualsOf(
 
   const vx = (cat.x - before.x) / dt;
   const vy = (cat.y - before.y) / dt;
-  const referenceSpeed = Math.max(900, Math.hypot(SCREEN.width, SCREEN.height) * 0.65);
+  const referenceSpeed = Math.max(900, Math.hypot(screen.areaWidth, screen.areaHeight) * 0.65);
   let facing = lastFacing;
   if ((state === 'pounce') || (state === 'chase')) {
     if (Math.abs(vx) > 65) {

@@ -41,7 +41,8 @@ function connect() {
       onOpenActivity: (activity) => told.push({ activity }),
       onCloseActivity: () => told.push('close'),
       onCasts: (earned) => told.push({ earned }),
-      onSound: (effects) => told.push({ effects }),
+      onWandView: () => {},
+    onSound: (effects) => told.push({ effects }),
     },
   );
   return { bridge, sent, applied, worn, boards, knits, asked, told, receive: (data: unknown) => listener({ data }) };

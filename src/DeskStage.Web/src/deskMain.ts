@@ -136,6 +136,7 @@ const bridge = connectHostBridge(window.chrome.webview, {
     cafeDesk.listener?.sound();
   },
   onTyped: () => cafeDesk.listener?.typed(),
+  onWandView: (view) => wandDesk.listener?.view(view),
 });
 
 const fishingSection = createProgressSection(
@@ -184,6 +185,7 @@ const cafeDesk: CafeDesk = {
 const wandDesk: WandDesk = {
   engine,
   sound: () => effectsGain,
+  move: (x, y) => bridge.requestPlace(x, y),
   exit() {
     activities.close();
     bridge.activityChanged(WAND, false);
