@@ -12,6 +12,10 @@ public sealed class DeskStageContentTests
     private static readonly string[] AssetsNeverBundled =
         { ".mp3", ".wav", ".ogg", ".m4a", ".glb", ".gltf", ".webp" };
 
+    // The one exception: the Salamander piano samples (CC BY 3.0), by the names they have and are built under.
+    private static readonly Regex PianoSample = new(
+        @"^(([cfad]s?[1-7])|damper_rel)(-[\w-]{8})?\.mp3$", RegexOptions.Compiled);
+
     // The engine still compares skin ids with the excluded characters, so only their files are matched.
     private static readonly Regex ExcludedContent = new(
         @"@tauri-apps|localStorage|naiwa[\w-]*\.(glb|webp|mp3|json)|eyeShell|notail_|bigfish|keys hidden|(?-i:MAGURO|SASAMI|SALMON|KATSUO|LOBSTER)",
@@ -44,6 +48,11 @@ public sealed class DeskStageContentTests
         var offenders = new List<string>();
         foreach (string file in files)
         {
+            if (PianoSample.IsMatch(Path.GetFileName(file)))
+            {
+                continue;
+            }
+
             if (AssetsNeverBundled.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)
                 || Regex.IsMatch(Path.GetFileName(file), "naiwa|dafeiyu|bigfish", RegexOptions.IgnoreCase))
             {

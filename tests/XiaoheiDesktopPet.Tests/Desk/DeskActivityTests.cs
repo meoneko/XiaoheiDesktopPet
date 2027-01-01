@@ -147,7 +147,7 @@ public sealed class DeskActivityTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{"activity":"piano","open":true}""")]
+    [InlineData("""{"activity":"chess","open":true}""")]
     [InlineData("""{"activity":"fishing","open":"yes"}""")]
     [InlineData("""{}""")]
     public void A_malformed_report_is_refused(string payload)

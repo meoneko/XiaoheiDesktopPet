@@ -12,6 +12,7 @@ import { createKnitting } from './deskKnitting';
 import { createDresser } from './deskOutfit';
 import type { FishingDesk } from './fishingState';
 import { createProgressSection } from './progressSection';
+import type { PianoDesk } from './activities/piano';
 import type { WandDesk } from './activities/wand';
 
 declare global {
@@ -33,6 +34,7 @@ const KNITTING = 'knitting';
 const FISHING = 'fishing';
 const CAFE = 'cafe';
 const WAND = 'wand';
+const PIANO = 'piano';
 addEventListener('resize', () => engine.resize());
 
 const dresser = createDresser(engine, new AccessoryStage3D(engine));
@@ -105,6 +107,7 @@ const bridge = connectHostBridge(window.chrome.webview, {
   onPrivacy(isShielded) {
     input.setShield(isShielded);
     engine.setPrivacyMode(isShielded);
+    pianoDesk.listener?.privacy();
   },
   onCompanionPose(isTyping, mood) {
     input.setAgentCoding(isTyping);
@@ -134,6 +137,7 @@ const bridge = connectHostBridge(window.chrome.webview, {
     effectsGain = effects;
     fishingDesk.listener?.sound();
     cafeDesk.listener?.sound();
+    pianoDesk.listener?.sound();
   },
   onTyped: () => cafeDesk.listener?.typed(),
   onWandView: (view) => wandDesk.listener?.view(view),
@@ -192,6 +196,16 @@ const wandDesk: WandDesk = {
   },
 };
 
+const pianoDesk: PianoDesk = {
+  engine,
+  canvas,
+  sound: () => effectsGain,
+  exit() {
+    activities.close();
+    bridge.activityChanged(PIANO, false);
+  },
+};
+
 const activities = createActivities(
   {
     fishing: async () => {
@@ -205,6 +219,10 @@ const activities = createActivities(
     wand: async () => {
       const { size, open } = await import('./activities/wand');
       return { size, open: (container) => open(container, wandDesk) };
+    },
+    piano: async () => {
+      const { size, open } = await import('./activities/piano');
+      return { size, open: (container) => open(container, pianoDesk) };
     },
   },
   activityRoot,

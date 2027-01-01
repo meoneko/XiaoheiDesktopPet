@@ -31,6 +31,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Salamander Grand Piano samples
+
+Salamander Grand Piano V3 (Yamaha C5) by Alexander Holm, retuning reference by Markus Fiedler, mastered by
+KuroCat. Licensed under Creative Commons Attribution 3.0 Unported,
+<https://creativecommons.org/licenses/by/3.0/>. Source: <https://archive.org/details/SalamanderGrandPianoV3>.
+The piano of the Desk Stage plays these samples.
+
 ## three
 
 <https://threejs.org>
