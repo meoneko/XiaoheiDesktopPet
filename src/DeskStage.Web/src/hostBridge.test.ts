@@ -42,7 +42,7 @@ function connect() {
       onCloseActivity: () => told.push('close'),
       onCasts: (earned) => told.push({ earned }),
       onWandView: () => {},
-    onSound: (effects) => told.push({ effects }),
+      onSound: (effects) => told.push({ effects }),
     },
   );
   return { bridge, sent, applied, worn, boards, knits, asked, told, receive: (data: unknown) => listener({ data }) };

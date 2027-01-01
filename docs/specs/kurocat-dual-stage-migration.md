@@ -207,7 +207,7 @@ Reference machine: Windows 10, Intel UHD 630, 100% scale. Measured values come f
 | WebView2 private memory, no activity open | at most 300 MB | 189–221 MB | 180–208 MB |
 | Open Desk Stage | at most 5 s | 3–4 s | 0.7–1.5 s |
 | Release after closing | at most 5 s | 0.5–2.6 s, simple test scene | Up to 0.9 s, from three normal closes |
-| Desk Activity open | at least 30 FPS, at most 60% of one core and 500 MB for WebView2 | Not measured | 2026-12-31: 17–18% and at most 377 MB; 30.7 FPS fishing and cat café; aquarium 16–23 FPS at 32 Hz before its frame limiter was changed, 30 FPS at 59 Hz, see below |
+| Desk Activity open | at least 30 FPS, at most 60% of one core and 500 MB for WebView2 | Not measured | 2026-12-31: 17–18% and at most 377 MB; 30.7 FPS fishing and cat café; aquarium 16–23 FPS at 32 Hz before its frame limiter was changed, 30 FPS at 59 Hz, see below. 2027-01-01, teaser wand in a chase, one run of a minute: 59.9 FPS, 51%, 244 MB |
 | After closing an activity | back under the 300 MB above within 10 s | Not measured | 2026-12-31: 229–284 MB at 10 s, 222–264 MB at 60 s; after ten openings 218–238 MB |
 | Desktop Only | No WebView2 process; startup and memory no worse than before this work | Baseline to be recorded in milestone 1 | No WebView2; opens in 0.8 s, 39–49 MB; before: 0.8–1.1 s, 49 MB |
 
