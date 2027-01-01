@@ -64,8 +64,8 @@ followed the missing yowl.
 | 27 | `aquariumStudio/engine.ts`, `aquariumStudio/frameGate.ts` (our file) | The tank in its window draws 30 frames a second on average, counted from when each was due | Waiting 33 ms after each frame gave 16-23 a second on a 32 Hz display and would give 25 at 75 Hz |
 | 28 | `teaserWandBT.ts` | A `maxSulkSec` setting ends a sulk after that many seconds of waving | A sulk grows with every new one and had no limit |
 | 29 | `piano/pianoStage3d.ts` | Imports the stubs; no KuroCat logo on the fallboard; the Chinese skin name, emoji and note signs are replaced, floating notes are drawn in code | No foreign text or emoji, and the logo is not ours to use |
-| 30 | `piano/pianoAudio.ts` | Loads only the classical pack; status text without Chinese or emoji | The other packs are not bundled |
-| 31 | `piano/pianoPieceMeta.ts`, `piano/pianoClassicalScores.ts` | Only "Für Elise", with German title and composer | One public-domain piece; `featured` and `time-machine` have no cleared licence |
+| 30 | `piano/pianoAudio.ts` | Loads only the classical, lyrical, virtuoso and lively packs; status text without Chinese or emoji | `featured` and `time-machine` have no cleared licence |
+| 31 | `piano/pianoPieceMeta.ts`, `piano/piano*Scores.ts` | Eighteen pieces with Vietnamese or original titles and no vocal stems. `bumblebee` (no source of its own), `chopin-waltz-aminor` (no licence), `moonlight-3rd` (fan arrangement), `featured` and `time-machine` are left out; the other exports of the pack files and their Chinese comments are dropped | Only scores whose source states public domain, CC0 or CC BY |
 
 `piano/` is upstream's 3D concert grand and its sound. `assets/audio/piano/` holds the 19 Salamander samples and their
 `ATTRIBUTION.txt`. `catPianoDesktop.ts`, upstream's window and toolbar, is not bundled: `../src/activities/piano.ts` draws its own.

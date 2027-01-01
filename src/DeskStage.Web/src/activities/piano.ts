@@ -140,7 +140,8 @@ export function open(container: HTMLElement, desk: PianoDesk): Activity {
   // Keys come from the page's own focus alone, never from what the host's global hook saw.
   const onKeyDown = (event: KeyboardEvent) => {
     const isShortcut = event.ctrlKey || event.altKey || event.metaKey;
-    if (!event.isTrusted || isShortcut || !PIANO_KEY_BY_CODE.has(event.code)) {
+    // Only free play reads the keyboard, so that no key sounds twice.
+    if (perf.mode !== 'free' || !event.isTrusted || isShortcut || !PIANO_KEY_BY_CODE.has(event.code)) {
       return;
     }
     // By the physical key, so that an input method changing the letter changes nothing.

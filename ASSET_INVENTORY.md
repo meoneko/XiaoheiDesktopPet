@@ -11,7 +11,8 @@ work are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 | `src/DeskStage.Web/kurocat/src/*.ts`, `src/DeskStage.Web/kurocat/src/handoverLite/*.ts`, `src/DeskStage.Web/kurocat/src/handoverLite/yowl.json` | 3D cat, keyboards and wardrobe, with their procedural models and textures | KuroCat at `b83b31b`, patched and in part stubbed (`src/DeskStage.Web/kurocat/PATCHES.md`) | MIT |
 | `src/DeskStage.Web/kurocat/src/catCafe*.ts` | The cat café: counter, cups, latte art and sounds, all made in code | KuroCat at `b83b31b`, patched (`src/DeskStage.Web/kurocat/PATCHES.md`) | MIT |
 | `src/DeskStage.Web/kurocat/src/aquariumStudio/*.ts` | The 3D aquarium: tank, water, plants, castle and twelve fish, all built in code | KuroCat at `b83b31b`, patched (`src/DeskStage.Web/kurocat/PATCHES.md`) | MIT |
-| `src/DeskStage.Web/kurocat/src/piano/*.ts` | The 3D concert grand, its sound engine and the score of "Für Elise" (public domain, Mutopia Project) | KuroCat at `b83b31b`, patched (`src/DeskStage.Web/kurocat/PATCHES.md`) | MIT |
+| `src/DeskStage.Web/kurocat/src/piano/*.ts` | The 3D concert grand and its sound engine | KuroCat at `b83b31b`, patched (`src/DeskStage.Web/kurocat/PATCHES.md`) | MIT |
+| `src/DeskStage.Web/kurocat/src/piano/piano*Scores.ts` | Scores of 18 classical pieces; each source is named at the top of its file | KuroCat at `b83b31b`, trimmed (`src/DeskStage.Web/kurocat/PATCHES.md`) | Public domain, CC0, CC BY (credits in `THIRD_PARTY_NOTICES.md`) |
 | `src/DeskStage.Web/kurocat/src/assets/audio/piano/*.mp3` | 19 piano samples: Salamander Grand Piano V3 by Alexander Holm, retuning by Markus Fiedler, adapted by KuroCat | KuroCat at `b83b31b`; see `ATTRIBUTION.txt` beside them | CC BY 3.0 |
 | `src/DeskStage.Web/kurocat/src/assets/audio/piano/ATTRIBUTION.txt` | Credit of the piano samples | KuroCat at `b83b31b` | CC BY 3.0 |
 | `Assets/Characters/*/rig.json` | Where the parts of a 2D character join | This project | This project's |
